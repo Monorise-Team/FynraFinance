@@ -1,6 +1,7 @@
-# Lokalna baza do pracy nad FynraFinance:
-# - PostgreSQL (pnpm db:up, potem pnpm db:migrate) na porcie 5438, żeby nie zderzyć się z Core (5433), AvenMail (5434), TimoTime (5435) KivoTasks (5436) i HiraHR (5437).
-# Kontener i wolumen mają przedrostek fynra-finance (małe litery, wyrazy z myślnikiem).
+# Lokalne usługi do pracy nad FynraFinance:
+# - PostgreSQL (pnpm db:up, potem pnpm db:migrate) na porcie 5438, żeby nie zderzyć się z Core (5433), AvenMail (5434), TimoTime (5435) KivoTasks (5436) i HiraHR (5437),
+# - magazyn plików MinIO zgodny z S3 (pnpm storage:up) na portach 9040 (API) i 9041 (konsola).
+# Kontenery i wolumeny mają przedrostek fynra-finance (małe litery, wyrazy z myślnikiem).
 name: fynra-finance
 
 services:
@@ -15,5 +16,19 @@ services:
       - ./docker/postgres-init.sql:/docker-entrypoint-initdb.d/init.sql:ro
       - fynra-finance-postgres:/var/lib/postgresql/data
 
+  file-storage:
+    container_name: fynra-finance-file-storage
+    image: cgr.dev/chainguard/minio:latest@sha256:b288eaa709ba2f799a39e9a8ceda71a08fabf90109b12c90badba9afff29485c
+    command: ["server", "/data", "--console-address", ":9001"]
+    environment:
+      MINIO_ROOT_USER: fynra_finance_storage
+      MINIO_ROOT_PASSWORD: fynra_finance_storage_local
+    ports:
+      - "127.0.0.1:9040:9000"
+      - "127.0.0.1:9041:9001"
+    volumes:
+      - fynra-finance-file-storage:/data
+
 volumes:
   fynra-finance-postgres:
+  fynra-finance-file-storage:

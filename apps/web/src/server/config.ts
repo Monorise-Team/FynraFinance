@@ -1,4 +1,5 @@
 import "server-only";
+import { MULTIPART_CONTENT_LENGTH_OVERHEAD_BYTES } from "./document-helpers";
 
 const list = (value: string | undefined, fallback = "") =>
   (value ?? fallback)
@@ -13,6 +14,39 @@ const parseEventFeedIntervalMs = (value: string | undefined, fallback: number): 
   const parsed = Number(trimmed);
   return Number.isSafeInteger(parsed) ? parsed : 0;
 };
+
+const parseBoolean = (value: string | undefined, fallback: boolean): boolean => {
+  if (value === undefined) return fallback;
+  const normalized = value.trim().toLowerCase();
+  if (normalized === "true") return true;
+  if (normalized === "false") return false;
+  return fallback;
+};
+
+const parsePositiveSafeInt = (value: string | undefined, fallback: number): number => {
+  if (value === undefined) return fallback;
+  const trimmed = value.trim();
+  if (!/^[1-9][0-9]*$/.test(trimmed)) return fallback;
+  const parsed = Number(trimmed);
+  return Number.isSafeInteger(parsed) && parsed > 0 ? parsed : fallback;
+};
+
+/** Limit bufora treści w `apps/web/next.config.ts` (`experimental.proxyClientMaxBodySize: "27mb"`). */
+export const PROXY_CLIENT_MAX_BODY_SIZE_BYTES = 27 * 1024 * 1024;
+
+/** Maksymalny bezpieczny limit pojedynczego dokumentu w ramach limitu proxy Next.js. */
+export const MAX_ALLOWED_DOCUMENT_MAX_BYTES =
+  PROXY_CLIENT_MAX_BODY_SIZE_BYTES - MULTIPART_CONTENT_LENGTH_OVERHEAD_BYTES;
+
+/** Domyślny maksymalny rozmiar pojedynczego dokumentu: 25 MB. */
+export const DEFAULT_DOCUMENT_MAX_BYTES = 26_214_400;
+
+let documentMaxBytesClampWarned = false;
+
+/** Resetuje jednorazowe ostrzeżenie o obcięciu `FYNRAFINANCE_DOCUMENT_MAX_BYTES` (do testów). */
+export function resetConfigWarningsForTests(): void {
+  documentMaxBytesClampWarned = false;
+}
 
 /** Ustawienia serwera ze zmiennych środowiskowych (lokalnie `.env.local`, tworzy go `pnpm setup:env`). */
 export const config = {
@@ -61,5 +95,51 @@ export const config = {
   get eventFeedIntervalMs() {
     const fallback = process.env.NODE_ENV === "development" ? 5000 : 0;
     return parseEventFeedIntervalMs(process.env.FYNRAFINANCE_EVENT_FEED_INTERVAL_MS, fallback);
+  },
+
+  // ── Kursy walut NBP (etap 1c, ADR-0111) ───────────────────────────────────────────────────────────
+  /** Adres bazowy API NBP (domyślnie https://api.nbp.pl). */
+  get nbpApiUrl() {
+    return (process.env.FYNRAFINANCE_NBP_API_URL?.trim() || "https://api.nbp.pl").replace(/\/+$/, "");
+  },
+
+  // ── Magazyn plików zgodny z S3 (etap 1b, ADR-0111) ─────────────────────────────────────────────────
+  /** Adres punktu końcowego S3 (pusty = domyślny AWS S3; lokalnie http://127.0.0.1:9040 dla MinIO). */
+  get s3Endpoint() {
+    return process.env.FYNRAFINANCE_S3_ENDPOINT?.trim() || "";
+  },
+  /** Region S3 (domyślnie eu-central-1). */
+  get s3Region() {
+    return process.env.FYNRAFINANCE_S3_REGION?.trim() || "eu-central-1";
+  },
+  /** Nazwa zasobnika (bucket) na dokumenty wydatków. */
+  get s3Bucket() {
+    return process.env.FYNRAFINANCE_S3_BUCKET?.trim() || "fynra-finance-documents";
+  },
+  /** Czy wymuszać adresowanie ścieżkowe S3 (`true` dla lokalnego MinIO, domyślnie `false`). */
+  get s3ForcePathStyle() {
+    return parseBoolean(process.env.FYNRAFINANCE_S3_FORCE_PATH_STYLE, false);
+  },
+  /** Statyczny klucz dostępu S3 (oba puste = domyślny łańcuch poświadczeń AWS, np. rola IAM). */
+  get s3AccessKeyId() {
+    return process.env.FYNRAFINANCE_S3_ACCESS_KEY_ID?.trim() || "";
+  },
+  /** Statyczny sekret dostępu S3 (oba puste = domyślny łańcuch poświadczeń AWS, np. rola IAM). */
+  get s3SecretAccessKey() {
+    return process.env.FYNRAFINANCE_S3_SECRET_ACCESS_KEY?.trim() || "";
+  },
+  /** Maksymalny rozmiar pojedynczego dokumentu w bajtach (domyślnie 25 MB; maks. limit proxy minus narzut multipart). */
+  get documentMaxBytes() {
+    const configured = parsePositiveSafeInt(process.env.FYNRAFINANCE_DOCUMENT_MAX_BYTES, DEFAULT_DOCUMENT_MAX_BYTES);
+    if (configured > MAX_ALLOWED_DOCUMENT_MAX_BYTES) {
+      if (!documentMaxBytesClampWarned) {
+        documentMaxBytesClampWarned = true;
+        console.warn(
+          `[fynrafinance.config] FYNRAFINANCE_DOCUMENT_MAX_BYTES (${configured} B) przekracza limit proxy Next.js (${PROXY_CLIENT_MAX_BODY_SIZE_BYTES} B minus narzut multipart); ograniczono do ${MAX_ALLOWED_DOCUMENT_MAX_BYTES} B.`,
+        );
+      }
+      return MAX_ALLOWED_DOCUMENT_MAX_BYTES;
+    }
+    return configured;
   },
 };

@@ -1,8 +1,8 @@
 #!/usr/bin/env node
 /**
  * Ustawienia do pracy lokalnej:
- * - apps/web/.env.local: sekret sesji, baza (rola aplikacji), adresy MonoriseCore i sekret klienta
- *   fynrafinance-web z Core (z pliku, który zapisuje `pnpm oauth:seed` w MonoriseCore),
+ * - apps/web/.env.local: sekret sesji, baza (rola aplikacji), adresy MonoriseCore, sekret klienta
+ *   fynrafinance-web z Core (z pliku, który zapisuje `pnpm oauth:seed` w MonoriseCore), magazyn plików MinIO oraz NBP API,
  * - packages/db/.env: baza dla migracji (właściciel tabel).
  * Istniejących wartości nie zmienia: dopisuje tylko brakujące.
  */
@@ -40,6 +40,13 @@ ensure("apps/web/.env.local", "# Tylko lokalnie. Nigdy nie commituj tego pliku."
   CORE_API_URL: "http://localhost:3200",
   FYNRAFINANCE_OAUTH_CLIENT_ID: "fynrafinance-web",
   FYNRAFINANCE_OAUTH_CLIENT_SECRET: coreSecret,
+  FYNRAFINANCE_S3_ENDPOINT: "http://127.0.0.1:9040",
+  FYNRAFINANCE_S3_REGION: "eu-central-1",
+  FYNRAFINANCE_S3_BUCKET: "fynra-finance-documents",
+  FYNRAFINANCE_S3_FORCE_PATH_STYLE: "true",
+  FYNRAFINANCE_S3_ACCESS_KEY_ID: "fynra_finance_storage",
+  FYNRAFINANCE_S3_SECRET_ACCESS_KEY: "fynra_finance_storage_local",
+  FYNRAFINANCE_NBP_API_URL: "https://api.nbp.pl",
 });
 ensure("packages/db/.env", "# Tylko lokalnie: właściciel tabel, do migracji.", {
   DATABASE_URL: "postgresql://fynra_finance_owner:fynra_finance_owner@localhost:5438/fynra_finance",

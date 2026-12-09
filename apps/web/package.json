@@ -17,11 +17,11 @@
   },
   "dependencies": {
     "@aws-sdk/client-s3": "^3.1176.0",
-    "@monorise-team/auth": "0.0.1-dev.37",
-    "@monorise-team/events": "0.0.1-dev.37",
-    "@monorise-team/permissions": "0.0.1-dev.37",
-    "@monorise-team/sdk": "0.0.1-dev.37",
-    "@monorise-team/ui": "0.0.1-dev.37",
+    "@monorise-team/auth": "0.0.1-dev.38",
+    "@monorise-team/events": "0.0.1-dev.38",
+    "@monorise-team/permissions": "0.0.1-dev.38",
+    "@monorise-team/sdk": "0.0.1-dev.38",
+    "@monorise-team/ui": "0.0.1-dev.38",
     "@fynrafinance/client": "workspace:*",
     "@fynrafinance/contracts": "workspace:*",
     "@fynrafinance/db": "workspace:*",
@@ -34,8 +34,8 @@
     "zod": "^4.6.7"
   },
   "devDependencies": {
-    "@monorise-team/config": "0.0.1-dev.37",
-    "@monorise-team/testing": "0.0.1-dev.37",
+    "@monorise-team/config": "0.0.1-dev.38",
+    "@monorise-team/testing": "0.0.1-dev.38",
     "@tailwindcss/postcss": "^4.3.5",
     "@types/node": "^24.10.0",
     "@types/react": "^19.3.0",

@@ -29,6 +29,7 @@ Core jest źródłem tożsamości, pracowników, jednostek i przełożonych; jed
   - `createUserCoreClient(session)`: wywołania w imieniu zalogowanej osoby (`GET /core/v1/me` dla `GET /api/v1/me`).
   - `getMachineCoreClient()`: token maszynowy OAuth 2.1 (`client_credentials`, zakresy `core:permissions.read core:directory.read core:events.read core:events.publish core:notifications.send`), buforowany do 30 s przed wygaśnięciem z pojedynczym odświeżaniem w locie (`single-flight`).
   - Oba klienty ponawiają żądania przy krótkich błędach sieci i statusach `429`, `502`, `503`, `504` (`DEFAULT_CORE_RETRY`: 3 próby, 200 do 2000 ms). Przy trwałej awarii serwer odmawia bezpiecznie kodem `503` (fail-closed).
+- **E-maile o wydatkach (`src/server/expense-notifications.ts`, kategoria `fynrafinance.expenses`):** po złożeniu wydatku do aktywnych kierowników (`LEADER`) jednostki wydatku i jednostek nad nią, którzy mają FynraFinance i `expenses.approve` obejmujące tę jednostkę (bez autora); po akceptacji albo odrzuceniu do autora (z powodem odrzucenia). Wysyłka po zapisaniu zmiany, z limitem 3 s; błąd Core trafia tylko do logu i nie cofa zmiany. Klucz idempotencji zawiera czas złożenia albo decyzji, więc ponowne złożenie wydatku daje nowy e-mail.
 
 ## Uprawnienia, role i kanał zdarzeń
 

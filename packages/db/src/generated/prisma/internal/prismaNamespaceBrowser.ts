@@ -53,7 +53,13 @@ export const AnyNull = runtime.AnyNull
 export const ModelName = {
   Session: 'Session',
   EventFeedCursor: 'EventFeedCursor',
-  ProcessedEvent: 'ProcessedEvent'
+  ProcessedEvent: 'ProcessedEvent',
+  ExpenseCategory: 'ExpenseCategory',
+  Expense: 'Expense',
+  ExpenseLine: 'ExpenseLine',
+  ExpenseDocument: 'ExpenseDocument',
+  ExpenseEvent: 'ExpenseEvent',
+  ExchangeRate: 'ExchangeRate'
 } as const
 
 export type ModelName = (typeof ModelName)[keyof typeof ModelName]
@@ -103,6 +109,110 @@ export const ProcessedEventScalarFieldEnum = {
 export type ProcessedEventScalarFieldEnum = (typeof ProcessedEventScalarFieldEnum)[keyof typeof ProcessedEventScalarFieldEnum]
 
 
+export const ExpenseCategoryScalarFieldEnum = {
+  id: 'id',
+  organizationId: 'organizationId',
+  name: 'name',
+  active: 'active',
+  position: 'position',
+  createdAt: 'createdAt',
+  updatedAt: 'updatedAt'
+} as const
+
+export type ExpenseCategoryScalarFieldEnum = (typeof ExpenseCategoryScalarFieldEnum)[keyof typeof ExpenseCategoryScalarFieldEnum]
+
+
+export const ExpenseScalarFieldEnum = {
+  id: 'id',
+  organizationId: 'organizationId',
+  accountId: 'accountId',
+  employeeId: 'employeeId',
+  unitId: 'unitId',
+  categoryId: 'categoryId',
+  merchantName: 'merchantName',
+  merchantTaxId: 'merchantTaxId',
+  documentNumber: 'documentNumber',
+  documentDate: 'documentDate',
+  description: 'description',
+  currency: 'currency',
+  exchangeRate: 'exchangeRate',
+  exchangeRateDate: 'exchangeRateDate',
+  exchangeRateTable: 'exchangeRateTable',
+  exchangeRateSource: 'exchangeRateSource',
+  status: 'status',
+  submittedAt: 'submittedAt',
+  decidedByAccountId: 'decidedByAccountId',
+  decidedAt: 'decidedAt',
+  rejectionReason: 'rejectionReason',
+  settledByAccountId: 'settledByAccountId',
+  settledAt: 'settledAt',
+  createdAt: 'createdAt',
+  updatedAt: 'updatedAt'
+} as const
+
+export type ExpenseScalarFieldEnum = (typeof ExpenseScalarFieldEnum)[keyof typeof ExpenseScalarFieldEnum]
+
+
+export const ExpenseLineScalarFieldEnum = {
+  id: 'id',
+  organizationId: 'organizationId',
+  expenseId: 'expenseId',
+  position: 'position',
+  description: 'description',
+  netAmount: 'netAmount',
+  vatRate: 'vatRate',
+  vatAmount: 'vatAmount',
+  grossAmount: 'grossAmount',
+  netAmountPln: 'netAmountPln',
+  vatAmountPln: 'vatAmountPln',
+  grossAmountPln: 'grossAmountPln',
+  createdAt: 'createdAt',
+  updatedAt: 'updatedAt'
+} as const
+
+export type ExpenseLineScalarFieldEnum = (typeof ExpenseLineScalarFieldEnum)[keyof typeof ExpenseLineScalarFieldEnum]
+
+
+export const ExpenseDocumentScalarFieldEnum = {
+  id: 'id',
+  organizationId: 'organizationId',
+  expenseId: 'expenseId',
+  fileName: 'fileName',
+  contentType: 'contentType',
+  sizeBytes: 'sizeBytes',
+  sha256: 'sha256',
+  storageKey: 'storageKey',
+  uploadedByAccountId: 'uploadedByAccountId',
+  createdAt: 'createdAt'
+} as const
+
+export type ExpenseDocumentScalarFieldEnum = (typeof ExpenseDocumentScalarFieldEnum)[keyof typeof ExpenseDocumentScalarFieldEnum]
+
+
+export const ExpenseEventScalarFieldEnum = {
+  id: 'id',
+  organizationId: 'organizationId',
+  expenseId: 'expenseId',
+  actorAccountId: 'actorAccountId',
+  type: 'type',
+  note: 'note',
+  createdAt: 'createdAt'
+} as const
+
+export type ExpenseEventScalarFieldEnum = (typeof ExpenseEventScalarFieldEnum)[keyof typeof ExpenseEventScalarFieldEnum]
+
+
+export const ExchangeRateScalarFieldEnum = {
+  currency: 'currency',
+  effectiveDate: 'effectiveDate',
+  rate: 'rate',
+  tableNumber: 'tableNumber',
+  fetchedAt: 'fetchedAt'
+} as const
+
+export type ExchangeRateScalarFieldEnum = (typeof ExchangeRateScalarFieldEnum)[keyof typeof ExchangeRateScalarFieldEnum]
+
+
 export const SortOrder = {
   asc: 'asc',
   desc: 'desc'
@@ -117,4 +227,12 @@ export const QueryMode = {
 } as const
 
 export type QueryMode = (typeof QueryMode)[keyof typeof QueryMode]
+
+
+export const NullsOrder = {
+  first: 'first',
+  last: 'last'
+} as const
+
+export type NullsOrder = (typeof NullsOrder)[keyof typeof NullsOrder]
 

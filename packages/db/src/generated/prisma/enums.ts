@@ -9,7 +9,46 @@
 * 🟢 You can import this file directly.
 */
 
+export const ExpenseStatus = {
+  DRAFT: 'DRAFT',
+  SUBMITTED: 'SUBMITTED',
+  APPROVED: 'APPROVED',
+  REJECTED: 'REJECTED',
+  SETTLED: 'SETTLED'
+} as const
+
+export type ExpenseStatus = (typeof ExpenseStatus)[keyof typeof ExpenseStatus]
 
 
-// This file is empty because there are no enums in the schema.
-export {}
+export const VatRate = {
+  RATE_23: 'RATE_23',
+  RATE_8: 'RATE_8',
+  RATE_5: 'RATE_5',
+  RATE_0: 'RATE_0',
+  EXEMPT: 'EXEMPT',
+  NOT_SUBJECT: 'NOT_SUBJECT',
+  REVERSE_CHARGE: 'REVERSE_CHARGE'
+} as const
+
+export type VatRate = (typeof VatRate)[keyof typeof VatRate]
+
+
+export const ExchangeRateSource = {
+  NBP: 'NBP',
+  MANUAL: 'MANUAL'
+} as const
+
+export type ExchangeRateSource = (typeof ExchangeRateSource)[keyof typeof ExchangeRateSource]
+
+
+export const ExpenseEventType = {
+  CREATED: 'CREATED',
+  SUBMITTED: 'SUBMITTED',
+  WITHDRAWN: 'WITHDRAWN',
+  APPROVED: 'APPROVED',
+  REJECTED: 'REJECTED',
+  SETTLED: 'SETTLED',
+  RATE_CHANGED: 'RATE_CHANGED'
+} as const
+
+export type ExpenseEventType = (typeof ExpenseEventType)[keyof typeof ExpenseEventType]

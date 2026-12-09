@@ -1,4 +1,4 @@
-// Baza fynra_finance (ADR-0096, ADR-0111): sesje przeglądarki i kanał zdarzeń Core (etap 0).
+// Baza fynra_finance (ADR-0096, ADR-0111): sesje przeglądarki i kanał zdarzeń Core (etap 0), wydatki (etap 1).
 // Osoba, pracownik i firma pochodzą z MonoriseCore (sub, employee_id i org_id z tokenu), więc FynraFinance nie ma własnych kont.
 // Schemat "auth": sesje przeglądarki (BFF, @monorise-team/auth). Szukamy ich po skrócie identyfikatora z ciasteczka,
 // zanim wiadomo, czyja to sesja, więc są bez RLS; tokeny w środku są zaszyfrowane.
@@ -58,5 +58,210 @@ model ProcessedEvent {
   @@id([consumer, eventId])
   @@index([processedAt])
   @@map("processed_events")
+  @@schema("public")
+}
+
+// ── Etap 1: wydatki (ADR-0111) ───────────────────────────────────────────────────────────────────────
+// Kwoty zawsze w najmniejszej jednostce waluty (grosze, centy) jako liczby całkowite, waluta według ISO 4217.
+// Kolumny kwot są BIGINT; serwer zamienia je na number (ograniczenie CHECK trzyma je poniżej 2^53).
+
+/// Stan wydatku: szkic osoby, złożony do akceptacji, zaakceptowany albo odrzucony, rozliczony przez księgowość.
+enum ExpenseStatus {
+  DRAFT
+  SUBMITTED
+  APPROVED
+  REJECTED
+  SETTLED
+
+  @@schema("public")
+}
+
+/// Stawka VAT pozycji: 23%, 8%, 5%, 0%, zwolniona (zw), niepodlegająca (np), odwrotne obciążenie (oo).
+enum VatRate {
+  RATE_23
+  RATE_8
+  RATE_5
+  RATE_0
+  EXEMPT
+  NOT_SUBJECT
+  REVERSE_CHARGE
+
+  @@schema("public")
+}
+
+/// Skąd kurs waluty obcej: średni kurs NBP (tabela A) albo wpisany ręcznie przez księgowość.
+enum ExchangeRateSource {
+  NBP
+  MANUAL
+
+  @@schema("public")
+}
+
+/// Zdarzenie w historii wydatku.
+enum ExpenseEventType {
+  CREATED
+  SUBMITTED
+  WITHDRAWN
+  APPROVED
+  REJECTED
+  SETTLED
+  RATE_CHANGED
+
+  @@schema("public")
+}
+
+/// Kategoria wydatku firmy, np. „Materiały magazynowe”. Nowa firma dostaje gotową listę; kategorii z wydatkami
+/// się nie usuwa, tylko wyłącza. Nazwa jest unikalna w firmie bez względu na wielkość liter (indeks w migracji).
+model ExpenseCategory {
+  id             String    @id @db.Uuid
+  organizationId String    @map("organization_id") @db.Uuid
+  name           String
+  active         Boolean   @default(true)
+  /// Kolejność na liście (rosnąco).
+  position       Int       @default(0)
+  createdAt      DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt      DateTime  @updatedAt @map("updated_at") @db.Timestamptz(3)
+  expenses       Expense[]
+
+  @@unique([organizationId, id])
+  @@index([organizationId, position])
+  @@map("expense_categories")
+  @@schema("public")
+}
+
+/// Wydatek osoby z firmy: dokument (faktura, paragon) z kategorią, jednostką Core i kwotami w pozycjach.
+/// Szkic może być niepełny; od złożenia wymagane są jednostka, kategoria, kontrahent i data dokumentu.
+/// Dla waluty obcej kurs (NBP albo ręczny) jest wymagany do rozliczenia. Nikt nie akceptuje własnego wydatku.
+model Expense {
+  id                 String              @id @db.Uuid
+  organizationId     String              @map("organization_id") @db.Uuid
+  /// Autor: konto Monorise (sub z tokenu Core); tylko on tworzy swój wydatek (polityka RLS).
+  accountId          String              @map("account_id") @db.Uuid
+  /// Pracownik w Core, jeśli konto jest z nim powiązane.
+  employeeId         String?             @map("employee_id") @db.Uuid
+  /// Jednostka Core (np. „Oddział Kraków”), której koszt dotyczy; od niej zależy, kto akceptuje.
+  unitId             String?             @map("unit_id") @db.Uuid
+  categoryId         String?             @map("category_id") @db.Uuid
+  merchantName       String?             @map("merchant_name")
+  /// NIP albo europejski numer VAT kontrahenta (opcjonalnie).
+  merchantTaxId      String?             @map("merchant_tax_id")
+  documentNumber     String?             @map("document_number")
+  documentDate       DateTime?           @map("document_date") @db.Date
+  description        String?
+  /// Kod waluty ISO 4217, np. PLN, EUR.
+  currency           String              @default("PLN") @db.Char(3)
+  /// Kurs: ile złotych za 1 jednostkę waluty; tylko dla waluty obcej.
+  exchangeRate       Decimal?            @map("exchange_rate") @db.Decimal(14, 8)
+  /// Dzień, z którego pochodzi kurs (dla NBP: dzień publikacji tabeli).
+  exchangeRateDate   DateTime?           @map("exchange_rate_date") @db.Date
+  /// Numer tabeli NBP, np. „236/A/NBP/2026”.
+  exchangeRateTable  String?             @map("exchange_rate_table")
+  exchangeRateSource ExchangeRateSource? @map("exchange_rate_source")
+  status             ExpenseStatus       @default(DRAFT)
+  submittedAt        DateTime?           @map("submitted_at") @db.Timestamptz(3)
+  /// Kto i kiedy zaakceptował albo odrzucił wydatek.
+  decidedByAccountId String?             @map("decided_by_account_id") @db.Uuid
+  decidedAt          DateTime?           @map("decided_at") @db.Timestamptz(3)
+  rejectionReason    String?             @map("rejection_reason")
+  settledByAccountId String?             @map("settled_by_account_id") @db.Uuid
+  settledAt          DateTime?           @map("settled_at") @db.Timestamptz(3)
+  createdAt          DateTime            @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt          DateTime            @updatedAt @map("updated_at") @db.Timestamptz(3)
+  category           ExpenseCategory?    @relation(fields: [organizationId, categoryId], references: [organizationId, id], onDelete: Restrict)
+  lines              ExpenseLine[]
+  documents          ExpenseDocument[]
+  events             ExpenseEvent[]
+
+  @@unique([organizationId, id])
+  @@index([organizationId, accountId, createdAt, id])
+  @@index([organizationId, status, documentDate])
+  @@index([organizationId, unitId, documentDate])
+  @@index([organizationId, categoryId])
+  @@map("expenses")
+  @@schema("public")
+}
+
+/// Pozycja wydatku: netto, VAT i brutto w walucie dokumentu oraz w złotych (po kursie, gdy jest znany).
+/// Na start jedna pozycja na wydatek; tabela pozwala dodać więcej (np. różne stawki VAT na jednej fakturze).
+model ExpenseLine {
+  id             String   @id @db.Uuid
+  organizationId String   @map("organization_id") @db.Uuid
+  expenseId      String   @map("expense_id") @db.Uuid
+  /// Numer pozycji od 1.
+  position       Int
+  description    String?
+  netAmount      BigInt   @map("net_amount")
+  vatRate        VatRate  @map("vat_rate")
+  vatAmount      BigInt   @map("vat_amount")
+  grossAmount    BigInt   @map("gross_amount")
+  /// Kwoty w groszach: dla PLN równe kwotom dokumentu, dla waluty obcej puste, dopóki nie ma kursu.
+  netAmountPln   BigInt?  @map("net_amount_pln")
+  vatAmountPln   BigInt?  @map("vat_amount_pln")
+  grossAmountPln BigInt?  @map("gross_amount_pln")
+  createdAt      DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt      DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+  expense        Expense  @relation(fields: [organizationId, expenseId], references: [organizationId, id], onDelete: Cascade)
+
+  @@unique([organizationId, id])
+  @@unique([organizationId, expenseId, position])
+  @@map("expense_lines")
+  @@schema("public")
+}
+
+/// Dokument wydatku (zdjęcie albo PDF faktury) w magazynie zgodnym z S3; w bazie tylko metadane.
+/// Klucz obiektu wynika z wiersza: expenses/<firma>/<wydatek>/<dokument>. Przed usunięciem szkicu serwer
+/// usuwa obiekty z magazynu (wiersze znikają kaskadowo razem z wydatkiem).
+model ExpenseDocument {
+  id                  String   @id @db.Uuid
+  organizationId      String   @map("organization_id") @db.Uuid
+  expenseId           String   @map("expense_id") @db.Uuid
+  fileName            String   @map("file_name")
+  contentType         String   @map("content_type")
+  sizeBytes           Int      @map("size_bytes")
+  /// SHA-256 pliku (hex), do ETag i kontroli spójności.
+  sha256              String
+  storageKey          String   @unique @map("storage_key")
+  uploadedByAccountId String   @map("uploaded_by_account_id") @db.Uuid
+  createdAt           DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  expense             Expense  @relation(fields: [organizationId, expenseId], references: [organizationId, id], onDelete: Cascade)
+
+  @@unique([organizationId, id])
+  @@index([organizationId, expenseId, createdAt, id])
+  @@map("expense_documents")
+  @@schema("public")
+}
+
+/// Historia wydatku: kto, kiedy i co zrobił. Tylko dopisywanie, zawsze w imieniu zalogowanej osoby.
+model ExpenseEvent {
+  id             String           @id @db.Uuid
+  organizationId String           @map("organization_id") @db.Uuid
+  expenseId      String           @map("expense_id") @db.Uuid
+  actorAccountId String           @map("actor_account_id") @db.Uuid
+  type           ExpenseEventType
+  /// Np. powód odrzucenia albo poprzedni i nowy kurs.
+  note           String?
+  createdAt      DateTime         @default(now()) @map("created_at") @db.Timestamptz(3)
+  expense        Expense          @relation(fields: [organizationId, expenseId], references: [organizationId, id], onDelete: Cascade)
+
+  @@unique([organizationId, id])
+  @@index([organizationId, expenseId, createdAt, id])
+  @@map("expense_events")
+  @@schema("public")
+}
+
+/// Pamięć średnich kursów NBP (tabela A). Dane publiczne, wspólne dla wszystkich firm, więc bez RLS.
+model ExchangeRate {
+  /// Kod waluty ISO 4217.
+  currency      String   @db.Char(3)
+  /// Dzień publikacji tabeli NBP.
+  effectiveDate DateTime @map("effective_date") @db.Date
+  /// Ile złotych za 1 jednostkę waluty.
+  rate          Decimal  @db.Decimal(14, 8)
+  /// Numer tabeli, np. „236/A/NBP/2026”.
+  tableNumber   String   @map("table_number")
+  fetchedAt     DateTime @default(now()) @map("fetched_at") @db.Timestamptz(3)
+
+  @@id([currency, effectiveDate])
+  @@map("exchange_rates")
   @@schema("public")
 }

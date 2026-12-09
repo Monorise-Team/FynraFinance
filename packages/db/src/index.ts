@@ -4,6 +4,7 @@ import { PrismaClient, type Prisma } from "./generated/prisma/client.js";
 export { Prisma, PrismaClient } from "./generated/prisma/client.js";
 export type * from "./generated/prisma/models.js";
 export { uuidv7 } from "./ids.js";
+export { DEFAULT_EXPENSE_CATEGORIES, ensureDefaultExpenseCategories } from "./expense-categories.js";
 
 /** Klient transakcji: to samo API co PrismaClient, bez metod sterujących połączeniem. */
 export type Tx = Prisma.TransactionClient;

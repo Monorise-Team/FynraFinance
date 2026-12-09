@@ -68,9 +68,13 @@ Core jest źródłem tożsamości, pracowników, jednostek i przełożonych; jed
 ## Powłoka aplikacji (`apps/web/src/app/app/`)
 
 - Korzysta wyłącznie z `@monorise-team/ui` i tokenów `@monorise-team/tokens` (ADR-0091).
-- `FynraFinanceApp.tsx`: zarządza stanem sesji (`LoadingView`, `SignedOutView` z bezpiecznym powrotem `sanitizeReturnTo`, `LoadErrorView`, `NoAccessView`) i wyborem widoku z fragmentu URL (`app-views.ts`: `#moje-wydatki`, `#wydatki`, `#budzety`, `#wyglad`). Do aplikacji wystarcza dostęp do produktu (własne wydatki).
-- `FynraFinanceShell.tsx`: `AppShell`, zwijany `SidebarShell`, paleta poleceń `⌘K` (`CommandPalette`), pomoc skrótów (`ShortcutsHelp` pod `?`) i skróty `g m` (Moje wydatki), `g e` (Wydatki), `g b` (Budżety), `g w` (Wygląd).
-- W etapie 0 widoki „Moje wydatki”, „Wydatki” i „Budżety” wyświetlają stan pusty z zapowiedzią etapów 1 i 2, a „Wygląd” (`AppearanceView.tsx`) udostępnia ustawienia motywu (`AppearanceControls`).
+- `FynraFinanceApp.tsx`: zarządza stanem sesji (`LoadingView`, `SignedOutView` z bezpiecznym powrotem `sanitizeReturnTo`, `LoadErrorView`, `NoAccessView`) i wyborem widoku z fragmentu URL (`app-views.ts`: `#moje-wydatki`, `#wydatki`, `#budzety`, `#ustawienia`, `#wyglad`). Do aplikacji wystarcza dostęp do produktu (własne wydatki). Po zalogowaniu `SignedInApp` wczytuje jednostki i kategorie oraz trzyma stan karty wydatku i formularza, bo otwiera je też paleta poleceń.
+- `FynraFinanceShell.tsx`: `AppShell`, zwijany `SidebarShell`, paleta poleceń `⌘K` (`CommandPalette`), pomoc skrótów (`ShortcutsHelp` pod `?`) i skróty `g m` (Moje wydatki), `g e` (Wydatki), `g a` (Wydatki do akceptacji), `g b` (Budżety), `g s` (Ustawienia), `g w` (Wygląd) oraz `n` (Dodaj wydatek). Pozycje menu, palety i skróty zależą od `capabilities`: „Wydatki” widzi osoba z `expenses.read`, `expenses.approve` albo `entries.manage`, „Ustawienia” osoba z `settings.manage`.
+- `components/ExpenseViews.tsx`: „Moje wydatki” (własne, filtr stanu) i „Wydatki” (`scope=all`, filtry stanu, jednostki z poddrzewem, kategorii i miesiąca dokumentu; osoba z `expenses.approve` zaczyna od „Do akceptacji”). Listy (`ExpenseList.tsx`, `use-load.ts`) doczytują kolejne strony kursorem.
+- `components/ExpenseEditorDialog.tsx`: formularz nowego wydatku i szkicu (także odrzuconego, który po zapisie wraca do szkicu). VAT liczy się sam z netto i stawki (`computeVatMinor` w `expense-ui.ts`, zaokrąglenie jak na serwerze), a po ręcznej poprawie zostaje wpisana kwota. Zapis tworzy albo poprawia szkic, usuwa zaznaczone dokumenty, wysyła nowy plik i opcjonalnie składa wydatek; po błędzie kolejny zapis poprawia ten sam szkic.
+- `components/ExpenseDetailDialog.tsx`: karta wydatku z kwotami (i przeliczeniem na złote), kursem, podglądem zdjęć dokumentów, historią i przyciskami według flag `can…` z API: poprawa, złożenie, wycofanie, usunięcie szkicu, akceptacja, odrzucenie z wymaganym powodem, ręczny kurs i rozliczenie.
+- `components/CategoriesView.tsx`: Ustawienia → Kategorie wydatków (dodanie, zmiana nazwy, wyłączenie, usunięcie nieużywanej).
+- „Budżety” to nadal stan pusty z zapowiedzią etapu 2, a „Wygląd” (`AppearanceView.tsx`) udostępnia ustawienia motywu (`AppearanceControls`).
 
 ## Polecenia robocze
 

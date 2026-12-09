@@ -4,9 +4,10 @@
  */
 import { z } from "zod";
 
+export { DEFAULT_PAGE_LIMIT, MAX_PAGE_LIMIT, PageCursor, PageLimit } from "./pagination.js";
 export const API_PREFIX = "/api/v1";
 
-// ── Odpowiedzi i błędy ──────────────────────────────────────────────────────
+// ── Odpowiedzi, błędy i stronicowanie ───────────────────────────────────────
 
 export const ERROR_CODES = [
   "UNAUTHENTICATED",
@@ -15,6 +16,10 @@ export const ERROR_CODES = [
   "NOT_FOUND",
   "VALIDATION_FAILED",
   "CONFLICT",
+  "SELF_APPROVAL_FORBIDDEN",
+  "CATEGORY_IN_USE",
+  "EXCHANGE_RATE_REQUIRED",
+  "PAYLOAD_TOO_LARGE",
   "RATE_LIMITED",
   "INTERNAL_ERROR",
 ] as const;
@@ -39,11 +44,25 @@ export const ApiMeta = z.object({
 });
 export type ApiMeta = z.infer<typeof ApiMeta>;
 
+export const ApiListMeta = ApiMeta.extend({
+  nextCursor: z.string().nullable(),
+});
+export type ApiListMeta = z.infer<typeof ApiListMeta>;
+
 /** Koperta udanej odpowiedzi API FynraFinance: `{ data, meta, error: null }` (ADR-0044). */
 export function apiSuccessSchema<T extends z.ZodType>(data: T) {
   return z.object({
     data,
     meta: ApiMeta,
+    error: z.null(),
+  });
+}
+
+/** Koperta udanej odpowiedzi listy ze stronicowaniem kursorowym (`meta.nextCursor`). */
+export function apiListSuccessSchema<T extends z.ZodType>(data: T) {
+  return z.object({
+    data,
+    meta: ApiListMeta,
     error: z.null(),
   });
 }
@@ -62,8 +81,13 @@ export type ApiErrorResponse = z.infer<typeof ApiErrorResponse>;
 
 export interface ApiResponse<T> {
   data: T | null;
-  meta: { requestId?: string; [key: string]: unknown };
+  meta: { requestId?: string; nextCursor?: string | null; [key: string]: unknown };
   error: ApiErrorBody | null;
+}
+
+export interface PaginatedResult<T> {
+  items: T[];
+  nextCursor: string | null;
 }
 
 export const Health = z.object({
@@ -112,4 +136,5 @@ export const Me = z.object({
 });
 export type Me = z.infer<typeof Me>;
 
+export * from "./expenses.js";
 export * from "./permissions.js";

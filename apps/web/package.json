@@ -16,6 +16,7 @@
     "permissions:register": "pnpm --filter @fynrafinance/contracts build && node scripts/register-permissions.mjs"
   },
   "dependencies": {
+    "@aws-sdk/client-s3": "^3.1176.0",
     "@monorise-team/auth": "0.0.1-dev.37",
     "@monorise-team/events": "0.0.1-dev.37",
     "@monorise-team/permissions": "0.0.1-dev.37",

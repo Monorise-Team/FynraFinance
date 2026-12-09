@@ -11,12 +11,29 @@ import {
   ApiErrorBody,
   ApiErrorDetail,
   ApiErrorResponse,
+  ApiListMeta,
+  apiListSuccessSchema,
   ApiMeta,
   apiSuccessSchema,
   Capabilities,
+  Currency,
+  DateOnly,
+  DocumentContentType,
   ErrorCode,
+  ExchangeRateSource,
+  ExpenseDocument,
+  ExpenseEvent,
+  ExpenseEventType,
+  ExpenseLine,
+  ExpenseLineInput,
+  ExpenseListItem,
+  ExpenseScope,
+  ExpenseStatus,
   Health,
   Me,
+  Unit,
+  VatRate,
+  YearMonth,
 } from "@fynrafinance/contracts";
 import { z } from "zod";
 import {
@@ -35,10 +52,11 @@ const ERROR_STATUS_SUMMARY: Record<ErrorStatus, string> = {
   403: "Brak dostępu do produktu albo brak uprawnienia",
   404: "Nie znaleziono zasobu",
   409: "Konflikt stanu zasobu",
+  413: "Plik przekracza dopuszczalny rozmiar",
   422: "Błędne dane wejściowe",
   429: "Przekroczony limit zapytań",
   500: "Wewnętrzny błąd serwera",
-  503: "Usługa zależna (MonoriseCore) chwilowo niedostępna",
+  503: "Usługa zależna (MonoriseCore / magazyn plików) chwilowo niedostępna",
 };
 
 const METHOD_ORDER = ["get", "post", "put", "patch", "delete"] as const;
@@ -89,20 +107,22 @@ export interface OpenApiParameterObject {
 export interface OpenApiRequestBodyObject {
   required: boolean;
   description?: string;
-  content: {
-    "application/json": {
-      schema: { $ref: string };
-    };
-  };
+  content: Record<
+    string,
+    {
+      schema: Record<string, unknown>;
+    }
+  >;
 }
 
 export interface OpenApiResponseObject {
   description: string;
-  content?: {
-    "application/json": {
-      schema: { $ref: string };
-    };
-  };
+  content?: Record<
+    string,
+    {
+      schema: Record<string, unknown>;
+    }
+  >;
 }
 
 export interface OpenApiOperation {
@@ -148,10 +168,26 @@ function buildSchemaRegistry(routes: readonly RouteDefinition[]) {
   register("ApiErrorDetail", ApiErrorDetail);
   register("ApiErrorBody", ApiErrorBody);
   register("ApiMeta", ApiMeta);
+  register("ApiListMeta", ApiListMeta);
   register("ApiErrorResponse", ApiErrorResponse);
   register("Health", Health);
   register("Capabilities", Capabilities);
   register("Me", Me);
+  register("Unit", Unit);
+  register("Currency", Currency);
+  register("VatRate", VatRate);
+  register("ExpenseStatus", ExpenseStatus);
+  register("ExchangeRateSource", ExchangeRateSource);
+  register("ExpenseEventType", ExpenseEventType);
+  register("DocumentContentType", DocumentContentType);
+  register("ExpenseScope", ExpenseScope);
+  register("DateOnly", DateOnly);
+  register("YearMonth", YearMonth);
+  register("ExpenseLine", ExpenseLine);
+  register("ExpenseLineInput", ExpenseLineInput);
+  register("ExpenseDocument", ExpenseDocument);
+  register("ExpenseEvent", ExpenseEvent);
+  register("ExpenseListItem", ExpenseListItem);
 
   const responseEnvelopes = new Map<string, z.ZodType>();
   for (const route of routes) {
@@ -161,7 +197,9 @@ function buildSchemaRegistry(routes: readonly RouteDefinition[]) {
     if (route.dataSchemaName && route.dataSchema) {
       register(route.dataSchemaName, route.dataSchema);
       if (route.envelope && route.responseSchemaName && !responseEnvelopes.has(route.responseSchemaName)) {
-        const envelopeSchema = apiSuccessSchema(route.dataSchema);
+        const envelopeSchema = route.paginated
+          ? apiListSuccessSchema(route.dataSchema)
+          : apiSuccessSchema(route.dataSchema);
         responseEnvelopes.set(route.responseSchemaName, envelopeSchema);
         register(route.responseSchemaName, envelopeSchema);
       }
@@ -224,6 +262,22 @@ function buildOperation(route: RouteDefinition, idBySchema: ReadonlyMap<z.ZodTyp
     responses["204"] = {
       description: route.responseDescription,
     };
+  } else if (route.binaryResponse) {
+    const content: Record<string, { schema: Record<string, unknown> }> = {};
+    for (const contentType of route.binaryResponse.contentTypes) {
+      content[contentType] = {
+        schema: { type: "string", contentMediaType: contentType },
+      };
+    }
+    responses[String(route.successStatus)] = {
+      description: route.responseDescription,
+      content,
+    };
+    if (route.binaryResponse.notModifiedDescription) {
+      responses["304"] = {
+        description: route.binaryResponse.notModifiedDescription,
+      };
+    }
   } else {
     const successSchemaName =
       route.envelope && route.responseSchemaName ? route.responseSchemaName : route.dataSchemaName;
@@ -262,17 +316,28 @@ function buildOperation(route: RouteDefinition, idBySchema: ReadonlyMap<z.ZodTyp
       ? route.parameters.map((param) => buildParameter(param, idBySchema))
       : undefined;
 
+  const requestBodyContentType = route.requestBodyContentType ?? "application/json";
   const requestBody: OpenApiRequestBodyObject | undefined = route.requestBodySchemaName
     ? {
         required: route.requestBodyRequired ?? true,
         ...(route.requestBodyDescription ? { description: route.requestBodyDescription } : {}),
         content: {
-          "application/json": {
+          [requestBodyContentType]: {
             schema: { $ref: `#/components/schemas/${route.requestBodySchemaName}` },
           },
         },
       }
-    : undefined;
+    : route.requestBodyRawSchema
+      ? {
+          required: route.requestBodyRequired ?? true,
+          ...(route.requestBodyDescription ? { description: route.requestBodyDescription } : {}),
+          content: {
+            [requestBodyContentType]: {
+              schema: route.requestBodyRawSchema,
+            },
+          },
+        }
+      : undefined;
 
   const security = buildSecurity(route.auth);
 
@@ -327,7 +392,7 @@ export function buildOpenApiDocument(): OpenApiSpec {
     info: {
       title: "FynraFinance API",
       version: readRootVersion(),
-      summary: "API produktu FynraFinance (finanse firmy Monorise): stan usługi oraz sesja przeglądarki.",
+      summary: "API produktu FynraFinance (finanse firmy Monorise): wydatki, kategorie, dokumenty, kursy walut.",
       description:
         "Opis API FynraFinance (`/api/v1/*`) wygenerowany automatycznie z kodu (katalog ścieżek i schematy Zod). " +
         "Wszystkie odpowiedzi ustawiają nagłówek `Cache-Control: no-store` i używają koperty `{ data, meta, error }` " +

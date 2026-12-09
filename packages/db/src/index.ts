@@ -2,6 +2,7 @@ import { PrismaPg } from "@prisma/adapter-pg";
 import { PrismaClient, type Prisma } from "./generated/prisma/client.js";
 
 export { Prisma, PrismaClient } from "./generated/prisma/client.js";
+export { ExchangeRateSource, ExpenseEventType, ExpenseStatus, VatRate } from "./generated/prisma/enums.js";
 export type * from "./generated/prisma/models.js";
 export { uuidv7 } from "./ids.js";
 export { DEFAULT_EXPENSE_CATEGORIES, ensureDefaultExpenseCategories } from "./expense-categories.js";

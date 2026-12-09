@@ -3,14 +3,21 @@ import { describe, expect, it } from "vitest";
 import { z } from "zod";
 import {
   ApiErrorResponse,
+  apiListSuccessSchema,
   apiSuccessSchema,
+  CreateExpenseInput,
   ERROR_CODES,
+  Expense,
   Health,
   FYNRAFINANCE_ORGANIZATION_ONLY_PERMISSIONS,
   FYNRAFINANCE_PERMISSION_MANIFEST,
   FYNRAFINANCE_PERMISSIONS,
   FYNRAFINANCE_ROLE_TEMPLATES,
   Me,
+  RejectExpenseInput,
+  SetExchangeRateInput,
+  SUPPORTED_CURRENCIES,
+  VAT_RATES,
 } from "../src/index.js";
 
 /** Minimalny schemat żądania `PUT /core/v1/products/{productKey}/role-templates` zgodny z MonoriseCore. */
@@ -158,5 +165,31 @@ describe("schematy kopert API i profilu Me", () => {
       error: null,
     });
     expect(healthEnvelope.data.status).toBe("ok");
+  });
+
+  it("waliduje schematy wydatków, walut, stawek VAT i błędów domenowych", () => {
+    for (const code of ["SELF_APPROVAL_FORBIDDEN", "CATEGORY_IN_USE", "EXCHANGE_RATE_REQUIRED", "PAYLOAD_TOO_LARGE"]) {
+      expect(ERROR_CODES).toContain(code);
+    }
+    expect(SUPPORTED_CURRENCIES).toEqual(["PLN", "EUR", "USD", "GBP", "CHF", "CZK", "SEK", "NOK", "DKK"]);
+    expect(VAT_RATES).toEqual(["23", "8", "5", "0", "zw", "np", "oo"]);
+
+    const draft = CreateExpenseInput.parse({
+      merchantName: "Hurtownia Folia",
+      documentDate: "2026-12-07",
+      lines: [{ netAmount: 50000, vatRate: "23" }],
+    });
+    expect(draft.currency).toBe("PLN");
+
+    expect(() => RejectExpenseInput.parse({ reason: "   " })).toThrow();
+    expect(SetExchangeRateInput.parse({ rate: "4.2954", date: "2026-12-04" }).rate).toBe("4.2954");
+    expect(() => SetExchangeRateInput.parse({ rate: "0", date: "2026-12-04" })).toThrow();
+
+    const listEnvelope = apiListSuccessSchema(Expense.array()).parse({
+      data: [],
+      meta: { requestId: "req_list", nextCursor: null },
+      error: null,
+    });
+    expect(listEnvelope.meta.nextCursor).toBeNull();
   });
 });

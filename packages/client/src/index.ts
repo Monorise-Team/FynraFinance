@@ -2,7 +2,28 @@
  * Typowany klient API FynraFinance dla przeglądarki (sesja BFF w ciasteczku HttpOnly, ADR-0050)
  * oraz wywołań z tokenem Bearer (`getToken`).
  */
-import { API_PREFIX, type ApiErrorBody, type ApiResponse, type ErrorCode, type Me } from "@fynrafinance/contracts";
+import {
+  API_PREFIX,
+  type ApiErrorBody,
+  type ApiResponse,
+  type CreateExpenseCategoryInput,
+  type CreateExpenseInput,
+  type ErrorCode,
+  type Expense,
+  type ExpenseCategoriesQuery,
+  type ExpenseCategory,
+  type ExpenseCategoriesList,
+  type ExpenseDocument,
+  type ExpenseListItem,
+  type ExpenseListQuery,
+  type Me,
+  type PaginatedResult,
+  type RejectExpenseInput,
+  type SetExchangeRateInput,
+  type UnitsDirectory,
+  type UpdateExpenseCategoryInput,
+  type UpdateExpenseInput,
+} from "@fynrafinance/contracts";
 
 export class ApiError extends Error {
   readonly code: ErrorCode;
@@ -28,18 +49,49 @@ export interface ClientOptions {
 
 export type FynraFinanceClient = ReturnType<typeof createClient>;
 
+function encodeSegment(segment: string): string {
+  return encodeURIComponent(segment);
+}
+
+/** Zwraca względny lub pełny adres pobierania dokumentu wydatku. */
+export function expenseDocumentUrl(expenseId: string, documentId: string, baseUrl = ""): string {
+  return `${baseUrl}${API_PREFIX}/expenses/${encodeSegment(expenseId)}/documents/${encodeSegment(documentId)}`;
+}
+
+function buildCategoriesQuery(query?: ExpenseCategoriesQuery): string {
+  if (!query?.includeInactive) return "";
+  return `?${new URLSearchParams({ includeInactive: query.includeInactive }).toString()}`;
+}
+
+function buildExpenseListQuery(query?: ExpenseListQuery): string {
+  if (!query) return "";
+  const params = new URLSearchParams();
+  if (query.scope !== undefined) params.set("scope", query.scope);
+  if (query.status !== undefined) params.set("status", query.status);
+  if (query.unitId !== undefined) params.set("unitId", query.unitId);
+  if (query.categoryId !== undefined) params.set("categoryId", query.categoryId);
+  if (query.accountId !== undefined) params.set("accountId", query.accountId);
+  if (query.month !== undefined) params.set("month", query.month);
+  if (query.limit !== undefined) params.set("limit", String(query.limit));
+  if (query.cursor !== undefined) params.set("cursor", query.cursor);
+  const serialized = params.toString();
+  return serialized ? `?${serialized}` : "";
+}
+
 export function createClient({ baseUrl = "", getToken, fetch: fetchImpl = fetch }: ClientOptions = {}) {
-  async function request<T>(method: string, path: string, body?: unknown): Promise<T> {
+  async function send(method: string, path: string, body?: unknown): Promise<Response> {
     const headers: Record<string, string> = { Accept: "application/json" };
-    if (body !== undefined) headers["Content-Type"] = "application/json";
+    const isFormData = typeof FormData !== "undefined" && body instanceof FormData;
+    if (body !== undefined && !isFormData) {
+      headers["Content-Type"] = "application/json";
+    }
     const token = getToken ? await getToken() : null;
     if (token) headers.Authorization = `Bearer ${token}`;
-    let response: Response;
     try {
-      response = await fetchImpl(`${baseUrl}${API_PREFIX}${path}`, {
+      return await fetchImpl(`${baseUrl}${API_PREFIX}${path}`, {
         method,
         headers,
-        body: body === undefined ? undefined : JSON.stringify(body),
+        body: body === undefined ? undefined : isFormData ? body : JSON.stringify(body),
         credentials: getToken ? "omit" : "same-origin",
       });
     } catch {
@@ -49,6 +101,10 @@ export function createClient({ baseUrl = "", getToken, fetch: fetchImpl = fetch 
         details: [],
       });
     }
+  }
+
+  async function requestEnvelope<T>(method: string, path: string, body?: unknown): Promise<ApiResponse<T>> {
+    const response = await send(method, path, body);
     const payload = (await response.json().catch(() => null)) as ApiResponse<T> | null;
     if (!response.ok || !payload || payload.error) {
       throw new ApiError(
@@ -56,7 +112,32 @@ export function createClient({ baseUrl = "", getToken, fetch: fetchImpl = fetch 
         payload?.error ?? { code: "INTERNAL_ERROR", message: `Błąd serwera (${response.status})`, details: [] },
       );
     }
+    return payload;
+  }
+
+  async function request<T>(method: string, path: string, body?: unknown): Promise<T> {
+    const payload = await requestEnvelope<T>(method, path, body);
     return payload.data as T;
+  }
+
+  async function requestPaginated<T>(method: string, path: string): Promise<PaginatedResult<T>> {
+    const payload = await requestEnvelope<T[]>(method, path);
+    return {
+      items: payload.data ?? [],
+      nextCursor: typeof payload.meta.nextCursor === "string" ? payload.meta.nextCursor : null,
+    };
+  }
+
+  async function requestVoid(method: string, path: string): Promise<void> {
+    const response = await send(method, path);
+    if (response.status === 204) return;
+    const payload = (await response.json().catch(() => null)) as ApiResponse<unknown> | null;
+    if (!response.ok || payload?.error) {
+      throw new ApiError(
+        response.status,
+        payload?.error ?? { code: "INTERNAL_ERROR", message: `Błąd serwera (${response.status})`, details: [] },
+      );
+    }
   }
 
   return {
@@ -74,7 +155,84 @@ export function createClient({ baseUrl = "", getToken, fetch: fetchImpl = fetch 
         });
       },
     },
+    units: {
+      list: () => request<UnitsDirectory>("GET", "/units"),
+    },
+    categories: {
+      list: (query?: ExpenseCategoriesQuery) =>
+        request<ExpenseCategoriesList>("GET", `/expense-categories${buildCategoriesQuery(query)}`),
+      create: (input: CreateExpenseCategoryInput) => request<ExpenseCategory>("POST", "/expense-categories", input),
+      update: (id: string, input: UpdateExpenseCategoryInput) =>
+        request<ExpenseCategory>("PATCH", `/expense-categories/${encodeSegment(id)}`, input),
+      delete: (id: string) => requestVoid("DELETE", `/expense-categories/${encodeSegment(id)}`),
+    },
+    expenses: {
+      list: (query?: ExpenseListQuery) =>
+        requestPaginated<ExpenseListItem>("GET", `/expenses${buildExpenseListQuery(query)}`),
+      create: (input: CreateExpenseInput) => request<Expense>("POST", "/expenses", input),
+      get: (id: string) => request<Expense>("GET", `/expenses/${encodeSegment(id)}`),
+      update: (id: string, input: UpdateExpenseInput) =>
+        request<Expense>("PATCH", `/expenses/${encodeSegment(id)}`, input),
+      delete: (id: string) => requestVoid("DELETE", `/expenses/${encodeSegment(id)}`),
+      submit: (id: string) => request<Expense>("POST", `/expenses/${encodeSegment(id)}/submit`),
+      withdraw: (id: string) => request<Expense>("POST", `/expenses/${encodeSegment(id)}/withdraw`),
+      approve: (id: string) => request<Expense>("POST", `/expenses/${encodeSegment(id)}/approve`),
+      reject: (id: string, input: RejectExpenseInput) =>
+        request<Expense>("POST", `/expenses/${encodeSegment(id)}/reject`, input),
+      settle: (id: string) => request<Expense>("POST", `/expenses/${encodeSegment(id)}/settle`),
+      setExchangeRate: (id: string, input: SetExchangeRateInput) =>
+        request<Expense>("PUT", `/expenses/${encodeSegment(id)}/exchange-rate`, input),
+      uploadDocument: (id: string, file: Blob, fileName: string) => {
+        const formData = new FormData();
+        formData.append("file", file, fileName);
+        return request<ExpenseDocument>("POST", `/expenses/${encodeSegment(id)}/documents`, formData);
+      },
+      deleteDocument: (id: string, documentId: string) =>
+        requestVoid("DELETE", `/expenses/${encodeSegment(id)}/documents/${encodeSegment(documentId)}`),
+      documentUrl: (id: string, documentId: string) => expenseDocumentUrl(id, documentId, baseUrl),
+    },
   };
 }
 
-export { type Capabilities, type Me } from "@fynrafinance/contracts";
+export {
+  DOCUMENT_CONTENT_TYPES,
+  EXCHANGE_RATE_SOURCES,
+  EXPENSE_EVENT_TYPES,
+  EXPENSE_SCOPES,
+  EXPENSE_STATUSES,
+  MAX_DOCUMENT_BYTES,
+  MAX_EXPENSE_AMOUNT,
+  SUPPORTED_CURRENCIES,
+  VAT_RATES,
+  type Capabilities,
+  type CreateExpenseCategoryInput,
+  type CreateExpenseInput,
+  type Currency,
+  type DateOnly,
+  type DocumentContentType,
+  type ExchangeRateSource,
+  type Expense,
+  type ExpenseCategoriesQuery,
+  type ExpenseCategory,
+  type ExpenseCategoriesList,
+  type ExpenseDocument,
+  type ExpenseEvent,
+  type ExpenseEventType,
+  type ExpenseLine,
+  type ExpenseLineInput,
+  type ExpenseList,
+  type ExpenseListItem,
+  type ExpenseListQuery,
+  type ExpenseScope,
+  type ExpenseStatus,
+  type Me,
+  type PaginatedResult,
+  type RejectExpenseInput,
+  type SetExchangeRateInput,
+  type Unit,
+  type UnitsDirectory,
+  type UpdateExpenseCategoryInput,
+  type UpdateExpenseInput,
+  type VatRate,
+  type YearMonth,
+} from "@fynrafinance/contracts";

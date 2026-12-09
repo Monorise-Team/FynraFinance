@@ -5,19 +5,45 @@ API FynraFinance działa pod ścieżką `/api/v1/*` na hoście `fynra.monorise.s
 ## Standard odpowiedzi i obsługa tras (`apps/web/src/server/api.ts`)
 
 - Każda trasa w `apps/web/src/app/api/v1/**/route.ts` jest opakowana w `route()` z `src/server/api.ts`.
-- Każda odpowiedź ma nagłówek `Cache-Control: no-store` i kopertę `{ data, meta: { requestId }, error }` (ADR-0044).
-- Błędy domenowe rzucane są przez `ApiFailure(status, code, message, details)` ze stałymi kodami `ERROR_CODES` z `@fynrafinance/contracts` (m.in. `UNAUTHENTICATED`, `PRODUCT_ACCESS_REQUIRED`, `PERMISSION_DENIED`, `VALIDATION_FAILED`, `NOT_FOUND`, `CONFLICT`, `RATE_LIMITED`, `INTERNAL_ERROR`).
+- Każda odpowiedź ma nagłówek `Cache-Control: no-store` i kopertę `{ data, meta: { requestId }, error }` (ADR-0044), z wyjątkiem `204` oraz binarnego pobierania dokumentu.
+- Listy stronicowane kursorowo zwracają `meta: { requestId, nextCursor }` (`paginated()`).
+- Błędy domenowe rzucane są przez `ApiFailure(status, code, message, details)` ze stałymi kodami `ERROR_CODES` z `@fynrafinance/contracts`: `UNAUTHENTICATED`, `PERMISSION_DENIED`, `PRODUCT_ACCESS_REQUIRED`, `NOT_FOUND`, `VALIDATION_FAILED`, `CONFLICT`, `CATEGORY_IN_USE`, `SELF_APPROVAL_FORBIDDEN`, `EXCHANGE_RATE_REQUIRED`, `PAYLOAD_TOO_LARGE`, `RATE_LIMITED`, `INTERNAL_ERROR`.
 - Błędy `ZodError`, `AuthError`, `PermissionError`, `CoreApiError` i `CoreMachineTokenError` są automatycznie mapowane na spójne kody HTTP i polskie komunikaty.
 - Żądania mutujące z ciasteczkiem sesji (bez nagłówka `Authorization`) przechodzą kontrolę `assertSameOrigin` (CSRF).
 
-## Trasy etapu 0
+## Trasy etapu 0, 1b i 1c
 
-| Metoda i ścieżka     | Uwierzytelnienie            | Opis                                                                                                                                                                                                                                                                                                                                                                                 |
-| -------------------- | --------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `GET /api/v1/health` | Publiczna                   | Zwraca `{ status: "ok", version }` bez odpytywania bazy i Core.                                                                                                                                                                                                                                                                                                                      |
-| `GET /api/v1/me`     | Sesja BFF (`sessionCookie`) | Pobiera profil osoby i firmy z Core (`GET /core/v1/me`) oraz wylicza `capabilities` (`hasProductAccess`, `submitExpenses`, `readExpenses`, `approveExpenses`, `manageEntries`, `readBudgets`, `manageBudgets`, `readReports`, `manageSettings`; `manageSettings` tylko przy zakresie całej firmy) z migawki uprawnień. Wywołania z tokenem `Bearer` dostają `403 PERMISSION_DENIED`. |
+| Metoda i ścieżka                                      | Uwierzytelnienie            | Opis                                                                                                                                                                           |
+| ----------------------------------------------------- | --------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `GET /api/v1/health`                                  | Publiczna                   | Zwraca `{ status: "ok", version }` bez odpytywania bazy i Core.                                                                                                                |
+| `GET /api/v1/me`                                      | Sesja BFF (`sessionCookie`) | Profil osoby i firmy z Core (`GET /core/v1/me`) oraz `capabilities` (`manageSettings` tylko w zakresie całej firmy). Token Bearer dostaje `403 PERMISSION_DENIED`.             |
+| `GET /api/v1/units`                                   | Sesja BFF (`sessionCookie`) | Aktywne jednostki firmy z Core (`GET /core/v1/units`) oraz `myUnitIds` z katalogu Core (wymaga dostępu do produktu).                                                           |
+| `GET /api/v1/expense-categories`                      | Sesja BFF lub Bearer        | Kategorie wydatków (przy pierwszym odczycie w firmie dopisuje gotową listę); `includeInactive=true` tylko z `fynrafinance.settings.manage` w całej firmie.                     |
+| `POST /api/v1/expense-categories`                     | Sesja BFF lub Bearer        | Tworzenie kategorii (`fynrafinance.settings.manage` w zakresie `ORGANIZATION`).                                                                                                |
+| `PATCH /api/v1/expense-categories/{id}`               | Sesja BFF lub Bearer        | Zmiana nazwy, aktywności lub kolejności kategorii (`fynrafinance.settings.manage` w zakresie `ORGANIZATION`).                                                                  |
+| `DELETE /api/v1/expense-categories/{id}`              | Sesja BFF lub Bearer        | Usunięcie nieużywanej kategorii (`fynrafinance.settings.manage` w zakresie `ORGANIZATION`); używana kategoria zwraca `409 CATEGORY_IN_USE`.                                    |
+| `GET /api/v1/expenses`                                | Sesja BFF lub Bearer        | Lista wydatków (`scope=mine\|all`, filtry `status`, `unitId` z poddrzewem, `categoryId`, `accountId`, `month=YYYY-MM`, kursor).                                                |
+| `POST /api/v1/expenses`                               | Sesja BFF lub Bearer        | Utworzenie szkicu (`DRAFT`, wymaga `fynrafinance.expenses.submit`); maks. jedna pozycja VAT w groszach (round-half-up).                                                        |
+| `GET /api/v1/expenses/{id}`                           | Sesja BFF lub Bearer        | Szczegóły wydatku z pozycjami, dokumentami i historią; wydatek spoza zasięgu zwraca `404 NOT_FOUND` (404 przed 403).                                                           |
+| `PATCH /api/v1/expenses/{id}`                         | Sesja BFF lub Bearer        | Edycja przez autora w stanie `DRAFT` lub `REJECTED` (odrzucenie cofa się do `DRAFT` i czyści pola decyzji).                                                                    |
+| `DELETE /api/v1/expenses/{id}`                        | Sesja BFF lub Bearer        | Usunięcie własnego szkicu (`DRAFT`); najpierw kasuje obiekty z magazynu S3, potem wiersz z bazy.                                                                               |
+| `POST /api/v1/expenses/{id}/submit`                   | Sesja BFF lub Bearer        | Złożenie kompletnego szkicu (`DRAFT` → `SUBMITTED`); dla walut obcych pobiera kurs NBP z tabeli A (`D - 10`..`D - 1`), a przy awarii NBP składa z `needsExchangeRate: true`.   |
+| `POST /api/v1/expenses/{id}/withdraw`                 | Sesja BFF lub Bearer        | Wycofanie przez autora (`SUBMITTED` → `DRAFT`).                                                                                                                                |
+| `POST /api/v1/expenses/{id}/approve`                  | Sesja BFF lub Bearer        | Akceptacja (`expenses.approve` obejmuje jednostkę wydatku, `SUBMITTED` → `APPROVED`); własny wydatek daje `403 SELF_APPROVAL_FORBIDDEN`.                                       |
+| `POST /api/v1/expenses/{id}/reject`                   | Sesja BFF lub Bearer        | Odrzucenie z powodem 1–500 znaków (`expenses.approve` obejmuje jednostkę, `SUBMITTED` → `REJECTED`); własny wydatek daje `403 SELF_APPROVAL_FORBIDDEN`.                        |
+| `POST /api/v1/expenses/{id}/settle`                   | Sesja BFF lub Bearer        | Rozliczenie (`entries.manage` obejmuje jednostkę, `APPROVED` → `SETTLED`); waluta obca bez kursu daje `409 EXCHANGE_RATE_REQUIRED`.                                            |
+| `PUT /api/v1/expenses/{id}/exchange-rate`             | Sesja BFF lub Bearer        | Ręczny kurs waluty obcej (`entries.manage` obejmuje jednostkę, stan `SUBMITTED` lub `APPROVED`); przelicza kwoty PLN i zapisuje `RATE_CHANGED`.                                |
+| `POST /api/v1/expenses/{id}/documents`                | Sesja BFF lub Bearer        | Wysłanie pliku `multipart/form-data` (pole `file`, maks. 25 MB; magiczne bajty PNG/JPEG/WebP/HEIC/PDF) dla autora w stanie `DRAFT` lub `REJECTED`.                             |
+| `GET /api/v1/expenses/{id}/documents/{documentId}`    | Sesja BFF lub Bearer        | Pobranie dokumentu przez osobę widzącą wydatek (`Content-Disposition: attachment`, `X-Content-Type-Options: nosniff`, `Content-Security-Policy: default-src 'none'; sandbox`). |
+| `DELETE /api/v1/expenses/{id}/documents/{documentId}` | Sesja BFF lub Bearer        | Usunięcie dokumentu przez autora w stanie `DRAFT` lub `REJECTED`.                                                                                                              |
 
 Trasy logowania BFF (poza `/api/v1`, bez koperty JSON): `GET /api/auth/sign-in`, `GET /api/auth/callback`, `POST /api/auth/sign-out`.
+
+## Zasady widoczności, kwot i kursów NBP
+
+- **Widoczność wydatku:** autor widzi zawsze własne wydatki (łącznie ze szkicami). Inne osoby widzą wyłącznie wydatki inne niż `DRAFT`, których `unitId` mieści się w sumie zakresów `expenses.read`, `expenses.approve` i `entries.manage`.
+- **Kwoty i waluty:** obsługiwane waluty to `PLN`, `EUR`, `USD`, `GBP`, `CHF`, `CZK`, `SEK`, `NOK`, `DKK`; stawki VAT: `"23"`, `"8"`, `"5"`, `"0"`, `"zw"`, `"np"`, `"oo"`. Wszystkie obliczenia VAT i przeliczenia na grosze PLN używają `Prisma.Decimal` (`ROUND_HALF_UP`), a NIP jest normalizowany do wielkich liter bez spacji i myślników.
+- **Kursy NBP (`src/server/nbp-rates.ts`):** kurs dla waluty obcej i daty dokumentu `D` to najnowszy kurs średni tabeli A sprzed `D`. Pamięć `exchange_rates` używana jest wyłącznie przy trafieniu w dokładnie `D - 1`; w przeciwnym razie serwer pyta `{FYNRAFINANCE_NBP_API_URL}/api/exchangerates/rates/A/{code}/{D-10}/{D-1}/?format=json` (limit 5 s) i zapisuje zwrócone kursy przez `createMany({ skipDuplicates: true })`.
 
 ## Katalog tras i OpenAPI 3.1
 
@@ -28,20 +54,21 @@ Trasy logowania BFF (poza `/api/v1`, bez koperty JSON): `GET /api/auth/sign-in`,
 
 ## Kontrakty i klient
 
-- `packages/contracts`: wspólne schematy Zod, `ApiErrorResponse`, `apiSuccessSchema`, `Health`, `Capabilities`, `Me` oraz `permissions.ts` (`FYNRAFINANCE_PERMISSIONS`, `FYNRAFINANCE_PERMISSION_MANIFEST`, `FYNRAFINANCE_ROLE_TEMPLATES`).
-- `packages/client`: `createClient({ baseUrl, getToken, fetch })` z metodami `session.me()` i `session.signOut()`, rzucający `ApiError` przy odpowiedziach błędów i błędach sieci.
+- `packages/contracts`: wspólne schematy Zod (`expenses.ts`, `pagination.ts`, `index.ts`), `ApiErrorResponse`, `apiSuccessSchema`, `apiListSuccessSchema`, `Health`, `Capabilities`, `Me` oraz `permissions.ts`.
+- `packages/client`: `createClient({ baseUrl, getToken, fetch })` z metodami `session`, `units`, `expenseCategories` i `expenses`, rzucający `ApiError` przy odpowiedziach błędów i błędach sieci.
 
 ## Zestawy testów
 
 Testy bez bazy danych (działają z atrapą `createFakeCore` z `@monorise-team/testing`, bez gniazd TCP):
 
-- `packages/contracts/test/contracts.test.ts`: manifest uprawnień, gotowe role i schematy kopert.
-- `packages/client/test/client.test.ts`: klient HTTP, nagłówki, ciasteczka i mapowanie `ApiError`.
+- `packages/contracts/test/contracts.test.ts`: manifest uprawnień, gotowe role, schematy wydatków i kopert.
+- `packages/client/test/client.test.ts`: klient HTTP, nagłówki, `FormData`, stronicowanie i mapowanie `ApiError`.
+- `apps/web/test/expense-math.test.ts`: liczenie VAT, przeliczenia PLN (`Prisma.Decimal`), okno dat NBP i bajty magiczne plików.
 - `apps/web/test/contract.test.ts`: kontrakt produktu Monorise (`defineProductContractTests`, `checkAuthentication`, `checkProductAccess`, spójność OpenAPI 3.1).
 - `apps/web/test/api.test.ts`: `/health`, `/me`, `capabilities`, błędy Core, PKCE `/api/auth/sign-in`, ochrona CSRF i odświeżanie po `authz_rev`.
-- `apps/web/test/permissions.test.ts`: role (`Członek FynraFinance`, `Administrator FynraFinance`, `Gość`, `Owner`), zakresy `ORGANIZATION`/`UNIT`/`RESOURCE`, `PRODUCT_ACCESS_REQUIRED`, pamięć podręczna i 503.
+- `apps/web/test/permissions.test.ts`: role, zakresy `ORGANIZATION`/`UNIT`/`RESOURCE`, `PRODUCT_ACCESS_REQUIRED`, pamięć podręczna i 503.
 - `apps/web/test/core-machine.test.ts`, `core-registration.test.ts`, `core-resilience.test.ts`: token maszynowy, rejestracja manifestu i ról, ponawianie żądań i stronicowanie katalogu.
 - `apps/web/test/event-feed.test.ts`: odbiór zdarzeń z Core, deduplikacja, kursor i konfiguracja `FYNRAFINANCE_EVENT_FEED_INTERVAL_MS`.
 - `apps/web/test/hosts.test.ts`, `app-views.test.ts`: routing po hoście, parsowanie hashów i logika dostępu w powłoce.
 
-Testy wymagające PostgreSQL: `packages/db/test/rls.test.ts` oraz `apps/web/test/tenant-isolation.test.ts`.
+Testy wymagające PostgreSQL: `packages/db/test/rls.test.ts`, `packages/db/test/expenses.test.ts`, `apps/web/test/tenant-isolation.test.ts` oraz `apps/web/test/expenses-api.test.ts`.

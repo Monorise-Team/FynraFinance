@@ -48,6 +48,22 @@ Core jest źródłem tożsamości, pracowników, jednostek i przełożonych; jed
   - Po odebraniu `organization.permissions.changed` natychmiast wywołuje `invalidatePermissionCache({ organizationId, accountId })`.
   - Ograniczenie: pamięć podręczna uprawnień działa w pamięci pojedynczego procesu; przed skalowaniem na wiele instancji potrzebna będzie wspólna pamięć podręczna albo kursor na instancję.
 
+## Model danych wydatków (etap 1a, `packages/db`)
+
+- **Tabele z RLS po `organization_id`** (migracja `20261210090000_expenses`):
+  - `expense_categories`: kategorie firmy; nazwa unikalna bez względu na wielkość liter, kategorii z wydatkami się nie usuwa, tylko wyłącza. `ensureDefaultExpenseCategories(tx, organizationId)` dodaje gotową listę (`DEFAULT_EXPENSE_CATEGORIES`), gdy firma nie ma żadnej.
+  - `expenses`: autor (`account_id`, opcjonalnie `employee_id`), jednostka Core (`unit_id`), kategoria, kontrahent (nazwa, NIP wielkimi literami bez spacji), numer i data dokumentu, waluta, kurs (`NBP` z numerem tabeli albo `MANUAL`) i stan `DRAFT` → `SUBMITTED` → `APPROVED` albo `REJECTED` → `SETTLED`.
+  - `expense_lines`: kwoty w najmniejszej jednostce waluty (`BIGINT`, poniżej 10^14, serwer zamienia na `number`), stawka VAT (`RATE_23`, `RATE_8`, `RATE_5`, `RATE_0`, `EXEMPT`, `NOT_SUBJECT`, `REVERSE_CHARGE`) i kwoty w złotych, puste do czasu poznania kursu.
+  - `expense_documents`: zdjęcie albo PDF do 25 MB; klucz obiektu `expenses/<firma>/<wydatek>/<dokument>`.
+  - `expense_events`: historia (tylko dopisywanie, zawsze w imieniu zalogowanej osoby).
+- **Bez RLS:** `exchange_rates`, pamięć średnich kursów NBP (dane publiczne).
+- **Baza pilnuje sama:**
+  - Złożony wydatek ma jednostkę, kategorię, kontrahenta i datę dokumentu.
+  - Każdy stan ma dokładnie swoje znaczniki: kto i kiedy złożył, zdecydował albo rozliczył, a odrzucenie ma powód.
+  - Nikt nie akceptuje własnego wydatku; rozliczenie waluty obcej wymaga kursu.
+  - Brutto = netto + VAT; stawki bez VAT mają VAT równy zero.
+  - Wydatek tworzy tylko jego autor, a usunąć można tylko własny szkic (polityki `own_expense_insert` i `own_draft_delete`). Kto może akceptować i rozliczać, sprawdza serwer z migawki uprawnień Core.
+
 ## Powłoka aplikacji (`apps/web/src/app/app/`)
 
 - Korzysta wyłącznie z `@monorise-team/ui` i tokenów `@monorise-team/tokens` (ADR-0091).

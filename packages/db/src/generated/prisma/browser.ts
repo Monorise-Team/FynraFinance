@@ -32,3 +32,39 @@ export type EventFeedCursor = Prisma.EventFeedCursorModel
  * Zapis przetworzonych zdarzeń do deduplikacji po stronie odbiorcy (bez danych firmowych, bez RLS).
  */
 export type ProcessedEvent = Prisma.ProcessedEventModel
+/**
+ * Model ExpenseCategory
+ * Kategoria wydatku firmy, np. „Materiały magazynowe”. Nowa firma dostaje gotową listę; kategorii z wydatkami
+ * się nie usuwa, tylko wyłącza. Nazwa jest unikalna w firmie bez względu na wielkość liter (indeks w migracji).
+ */
+export type ExpenseCategory = Prisma.ExpenseCategoryModel
+/**
+ * Model Expense
+ * Wydatek osoby z firmy: dokument (faktura, paragon) z kategorią, jednostką Core i kwotami w pozycjach.
+ * Szkic może być niepełny; od złożenia wymagane są jednostka, kategoria, kontrahent i data dokumentu.
+ * Dla waluty obcej kurs (NBP albo ręczny) jest wymagany do rozliczenia. Nikt nie akceptuje własnego wydatku.
+ */
+export type Expense = Prisma.ExpenseModel
+/**
+ * Model ExpenseLine
+ * Pozycja wydatku: netto, VAT i brutto w walucie dokumentu oraz w złotych (po kursie, gdy jest znany).
+ * Na start jedna pozycja na wydatek; tabela pozwala dodać więcej (np. różne stawki VAT na jednej fakturze).
+ */
+export type ExpenseLine = Prisma.ExpenseLineModel
+/**
+ * Model ExpenseDocument
+ * Dokument wydatku (zdjęcie albo PDF faktury) w magazynie zgodnym z S3; w bazie tylko metadane.
+ * Klucz obiektu wynika z wiersza: expenses/<firma>/<wydatek>/<dokument>. Przed usunięciem szkicu serwer
+ * usuwa obiekty z magazynu (wiersze znikają kaskadowo razem z wydatkiem).
+ */
+export type ExpenseDocument = Prisma.ExpenseDocumentModel
+/**
+ * Model ExpenseEvent
+ * Historia wydatku: kto, kiedy i co zrobił. Tylko dopisywanie, zawsze w imieniu zalogowanej osoby.
+ */
+export type ExpenseEvent = Prisma.ExpenseEventModel
+/**
+ * Model ExchangeRate
+ * Pamięć średnich kursów NBP (tabela A). Dane publiczne, wspólne dla wszystkich firm, więc bez RLS.
+ */
+export type ExchangeRate = Prisma.ExchangeRateModel

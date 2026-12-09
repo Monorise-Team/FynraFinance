@@ -1,3 +1,40 @@
 # FynraFinance
 
-Finanse firmy Monorise w przeglądarce: wydatki z dokumentami, akceptacje, przychody, budżety oddziałów i zespołów oraz raporty według jednostek. Zakresem funkcji wzorujemy się na Pleo i Spendesk dopasowanych do polskich realiów ([ADR-0111](https://github.com/Monorise-Team/MonoriseDocumentation/blob/main/adr/ADR-0111-fynrafinance-expenses-budgets.md)). Logowanie, firmy, pracownicy, jednostki i uprawnienia pochodzą z MonoriseCore.
+Finanse firmy Monorise w przeglądarce: wydatki z dokumentami i akceptacją, przychody, budżety oddziałów i zespołów oraz raporty według jednostek. Zakresem funkcji wzorujemy się na Pleo i Spendesk dopasowanych do polskich realiów ([ADR-0111](https://github.com/Monorise-Team/MonoriseDocumentation/blob/main/adr/ADR-0111-fynrafinance-expenses-budgets.md)). Logowanie, firmy, pracownicy, jednostki i uprawnienia pochodzą z MonoriseCore.
+
+## Etapy
+
+| Etap | Zakres                                                                                                 | Stan    |
+| ---- | ------------------------------------------------------------------------------------------------------ | ------- |
+| 0    | szkielet: logowanie przez Core, `/me`, uprawnienia i role, kanał zdarzeń, powłoka aplikacji, strona    | w toku  |
+| 1    | wydatki: kategorie, dokumenty, kwoty netto/VAT/brutto w groszach, kurs NBP, akceptacja, rozliczenie    | później |
+| 2    | przychody i budżety: budżety jednostek według kategorii, plan a wykonanie, ostrzeżenia przy 80% i 100% | później |
+| 3    | raporty i eksport: zestawienia według jednostek, wynik jednostki, eksport CSV dla biura rachunkowego   | później |
+
+## Części
+
+| Katalog              | Co to jest                                                                                               |
+| -------------------- | -------------------------------------------------------------------------------------------------------- |
+| `apps/web`           | Next.js na porcie 3700: `fynra.localhost` (strona i API `/api/v1`), `fynrafinance.localhost` (aplikacja) |
+| `packages/contracts` | schematy Zod, typy API, manifest uprawnień `fynrafinance.*` i gotowe role                                |
+| `packages/db`        | Prisma 7 z RLS, lokalnie PostgreSQL w Dockerze na porcie 5438                                            |
+| `packages/client`    | typowany klient API dla przeglądarki                                                                     |
+
+Szczegóły dla agentów: [architektura](docs/agents/architecture.md), [API](docs/agents/api.md), [baza](docs/agents/database.md).
+
+## Uruchomienie lokalnie
+
+Wymaga działającego MonoriseCore (`Repos/MonoriseCore`, porty 3100 i 3200) z klientem `fynrafinance-web` z `pnpm oauth:seed`.
+
+```bash
+pnpm install
+pnpm setup:env      # apps/web/.env.local i packages/db/.env
+pnpm db:up          # PostgreSQL fynra-finance-database na porcie 5438
+pnpm db:migrate     # migracje w bazie roboczej i testowej
+pnpm permissions:register
+pnpm dev            # http://fynrafinance.localhost:3700
+```
+
+Firma potrzebuje dostępu do produktu (`pnpm entitlement:grant -- --organization <domena> --product fynrafinance` w MonoriseCore), a osoba dostępu do aplikacji w Portalu.
+
+`pnpm check` uruchamia formatowanie, zgodność wersji, OpenAPI, lint, typy, testy (z lokalną bazą) i budowę.

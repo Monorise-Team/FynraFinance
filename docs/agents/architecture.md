@@ -75,6 +75,7 @@ Core jest źródłem tożsamości, pracowników, jednostek i przełożonych; jed
 
 ```bash
 pnpm install && pnpm setup:env && pnpm db:up && pnpm db:migrate
+pnpm storage:up           # lokalny MinIO na portach 9040 i 9041 oraz zasobniki dokumentów
 pnpm permissions:register # rejestracja uprawnień i gotowych ról w MonoriseCore
 pnpm openapi              # generowanie openapi/fynrafinance-api.json
 pnpm openapi:check        # weryfikacja aktualności openapi/fynrafinance-api.json

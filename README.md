@@ -31,6 +31,7 @@ pnpm install
 pnpm setup:env      # apps/web/.env.local i packages/db/.env
 pnpm db:up          # PostgreSQL fynra-finance-database na porcie 5438
 pnpm db:migrate     # migracje w bazie roboczej i testowej
+pnpm storage:up     # MinIO fynra-finance-file-storage na porcie 9040 i zasobniki dokumentów
 pnpm permissions:register
 pnpm dev            # http://fynrafinance.localhost:3700
 ```

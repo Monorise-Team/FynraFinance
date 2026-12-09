@@ -87,4 +87,63 @@ describe("klient API FynraFinance", () => {
     expect(networkError).toBeInstanceOf(ApiError);
     expect(networkError).toMatchObject({ code: "INTERNAL_ERROR", status: 0 });
   });
+
+  it("obsługuje listę wydatków z kursorem, wysyłanie dokumentu FormData oraz usuwanie 204", async () => {
+    const seen: { url?: string; init?: RequestInit } = {};
+    const listClient = createClient({
+      fetch: fakeFetch(
+        200,
+        {
+          data: [],
+          meta: { requestId: "req_1", nextCursor: "cur_2" },
+          error: null,
+        },
+        seen,
+      ),
+    });
+    const page = await listClient.expenses.list({ scope: "all", status: "SUBMITTED", month: "2026-12", limit: 20 });
+    expect(page).toEqual({ items: [], nextCursor: "cur_2" });
+    expect(seen.url).toBe("/api/v1/expenses?scope=all&status=SUBMITTED&month=2026-12&limit=20");
+
+    const uploadClient = createClient({
+      fetch: fakeFetch(
+        201,
+        {
+          data: {
+            id: "doc-1",
+            expenseId: "exp-1",
+            fileName: "faktura.pdf",
+            contentType: "application/pdf",
+            sizeBytes: 12,
+            sha256: "a".repeat(64),
+            uploadedByAccountId: "acc-1",
+            createdAt: "2026-12-09T10:00:00.000Z",
+            downloadUrl: "/api/v1/expenses/exp-1/documents/doc-1",
+          },
+          meta: { requestId: "req_2" },
+          error: null,
+        },
+        seen,
+      ),
+    });
+    const uploaded = await uploadClient.expenses.uploadDocument(
+      "exp-1",
+      new Blob(["%PDF-1.4\n"], { type: "application/pdf" }),
+      "faktura.pdf",
+    );
+    expect(uploaded.id).toBe("doc-1");
+    expect(seen.init?.body).toBeInstanceOf(FormData);
+    expect((seen.init?.headers as Record<string, string>)["Content-Type"]).toBeUndefined();
+
+    const deleteClient = createClient({
+      fetch: (async (url: string, init?: RequestInit) => {
+        seen.url = url;
+        seen.init = init;
+        return new Response(null, { status: 204 });
+      }) as unknown as typeof fetch,
+    });
+    await deleteClient.expenses.delete("exp-1");
+    expect(seen.url).toBe("/api/v1/expenses/exp-1");
+    expect(seen.init?.method).toBe("DELETE");
+  });
 });

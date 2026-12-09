@@ -19,18 +19,34 @@ import {
   type CommandPaletteItem,
   type ShortcutHelpCategory,
 } from "@monorise-team/ui";
-import { Keyboard, Landmark, LogOut, Palette, PiggyBank, Receipt, RefreshCw, Wallet } from "lucide-react";
+import type { Capabilities } from "@fynrafinance/client";
+import {
+  ClipboardCheck,
+  Keyboard,
+  Landmark,
+  LogOut,
+  Palette,
+  PiggyBank,
+  Plus,
+  Receipt,
+  RefreshCw,
+  Settings,
+  Wallet,
+} from "lucide-react";
 import { useMemo, useState, type ReactNode } from "react";
 import { VIEW_HASHES, type AppView } from "./app-views";
 
 export interface FynraFinanceShellProps {
   organizationName: string;
   personName: string;
+  capabilities: Capabilities;
   view: AppView;
   busy: boolean;
   actionError: string | null;
   onDismissActionError: () => void;
   onNavigate: (view: AppView) => void;
+  onAddExpense: () => void;
+  onOpenApprovals: () => void;
   onRefresh: () => void;
   onSignOut: () => void;
   children: ReactNode;
@@ -43,26 +59,36 @@ export interface FynraFinanceShellProps {
 export function FynraFinanceShell({
   organizationName,
   personName,
+  capabilities,
   view,
   busy,
   actionError,
   onDismissActionError,
   onNavigate,
+  onAddExpense,
+  onOpenApprovals,
   onRefresh,
   onSignOut,
   children,
 }: FynraFinanceShellProps) {
+  const canAdd = capabilities.submitExpenses;
+  const canApprove = capabilities.approveExpenses;
+  const canSeeTeam = capabilities.readExpenses || capabilities.approveExpenses || capabilities.manageEntries;
+  const canManageSettings = capabilities.manageSettings;
   const palette = useCommandPalette();
   const [helpOpen, setHelpOpen] = useState(false);
 
   const hotkeys = useMemo(
     () => [
       { shortcut: "g m", handler: () => onNavigate("myExpenses") },
-      { shortcut: "g e", handler: () => onNavigate("expenses") },
+      ...(canSeeTeam ? [{ shortcut: "g e", handler: () => onNavigate("expenses") }] : []),
+      ...(canApprove ? [{ shortcut: "g a", handler: onOpenApprovals }] : []),
       { shortcut: "g b", handler: () => onNavigate("budgets") },
+      ...(canManageSettings ? [{ shortcut: "g s", handler: () => onNavigate("settings") }] : []),
       { shortcut: "g w", handler: () => onNavigate("appearance") },
+      ...(canAdd ? [{ shortcut: "n", handler: onAddExpense }] : []),
     ],
-    [onNavigate],
+    [onNavigate, onOpenApprovals, onAddExpense, canAdd, canApprove, canSeeTeam, canManageSettings],
   );
 
   useHotkeys(hotkeys, { ignoreWhenModalOpen: true });
@@ -77,14 +103,30 @@ export function FynraFinanceShell({
         keywords: ["moje", "wydatki", "paragony", "faktury", "zwroty", "expenses"],
         onSelect: () => onNavigate("myExpenses"),
       },
-      {
-        id: "go-expenses",
-        label: "Wydatki",
-        icon: <Receipt size={16} aria-hidden />,
-        shortcut: "g e",
-        keywords: ["wydatki", "akceptacja", "rozliczenia", "koszty", "expenses"],
-        onSelect: () => onNavigate("expenses"),
-      },
+      ...(canSeeTeam
+        ? [
+            {
+              id: "go-expenses",
+              label: "Wydatki",
+              icon: <Receipt size={16} aria-hidden />,
+              shortcut: "g e",
+              keywords: ["wydatki", "zespol", "oddzial", "rozliczenia", "koszty", "expenses"],
+              onSelect: () => onNavigate("expenses"),
+            },
+          ]
+        : []),
+      ...(canApprove
+        ? [
+            {
+              id: "go-approvals",
+              label: "Wydatki do akceptacji",
+              icon: <ClipboardCheck size={16} aria-hidden />,
+              shortcut: "g a",
+              keywords: ["akceptacja", "zatwierdz", "do akceptacji", "kierownik", "approve"],
+              onSelect: onOpenApprovals,
+            },
+          ]
+        : []),
       {
         id: "go-budgets",
         label: "Budżety",
@@ -93,6 +135,18 @@ export function FynraFinanceShell({
         keywords: ["budzety", "budżety", "plan", "wykonanie", "budgets"],
         onSelect: () => onNavigate("budgets"),
       },
+      ...(canManageSettings
+        ? [
+            {
+              id: "go-settings",
+              label: "Ustawienia",
+              icon: <Settings size={16} aria-hidden />,
+              shortcut: "g s",
+              keywords: ["ustawienia", "kategorie", "kategorie wydatkow", "settings"],
+              onSelect: () => onNavigate("settings"),
+            },
+          ]
+        : []),
       {
         id: "go-appearance",
         label: "Wygląd",
@@ -112,6 +166,18 @@ export function FynraFinanceShell({
     ];
 
     const actionItems: CommandPaletteItem[] = [
+      ...(canAdd
+        ? [
+            {
+              id: "action-add-expense",
+              label: "Dodaj wydatek",
+              icon: <Plus size={16} aria-hidden />,
+              shortcut: "n",
+              keywords: ["dodaj", "nowy", "wydatek", "paragon", "faktura", "zwrot"],
+              onSelect: onAddExpense,
+            },
+          ]
+        : []),
       {
         id: "action-refresh",
         label: "Odśwież",
@@ -134,7 +200,18 @@ export function FynraFinanceShell({
       { id: "go", label: "Przejdź do", items: goItems },
       { id: "actions", label: "Działania", items: actionItems },
     ];
-  }, [busy, onNavigate, onRefresh, onSignOut]);
+  }, [
+    busy,
+    onNavigate,
+    onAddExpense,
+    onOpenApprovals,
+    onRefresh,
+    onSignOut,
+    canAdd,
+    canApprove,
+    canSeeTeam,
+    canManageSettings,
+  ]);
 
   const shortcutCategories = useMemo<ShortcutHelpCategory[]>(
     () => [
@@ -149,20 +226,23 @@ export function FynraFinanceShell({
         category: "Przejdź do",
         items: [
           { label: "Moje wydatki", shortcut: "g m" },
-          { label: "Wydatki", shortcut: "g e" },
+          ...(canSeeTeam ? [{ label: "Wydatki", shortcut: "g e" }] : []),
+          ...(canApprove ? [{ label: "Wydatki do akceptacji", shortcut: "g a" }] : []),
           { label: "Budżety", shortcut: "g b" },
+          ...(canManageSettings ? [{ label: "Ustawienia", shortcut: "g s" }] : []),
           { label: "Wygląd", shortcut: "g w" },
         ],
       },
+      ...(canAdd ? [{ category: "Wydatki", items: [{ label: "Dodaj wydatek", shortcut: "n" }] }] : []),
     ],
-    [],
+    [canAdd, canApprove, canSeeTeam, canManageSettings],
   );
 
   return (
     <AppShell>
       <SidebarShell
         aria-label="Nawigacja FynraFinance"
-        footer={<SidebarFooter view={view} busy={busy} onSignOut={onSignOut} />}
+        footer={<SidebarFooter view={view} busy={busy} showSettings={canManageSettings} onSignOut={onSignOut} />}
       >
         <SidebarHeader organizationName={organizationName} personName={personName} />
         <SidebarNav>
@@ -172,12 +252,14 @@ export function FynraFinanceShell({
             label="Moje wydatki"
             active={view === "myExpenses"}
           />
-          <SidebarLink
-            href={VIEW_HASHES.expenses}
-            icon={<Receipt aria-hidden />}
-            label="Wydatki"
-            active={view === "expenses"}
-          />
+          {canSeeTeam ? (
+            <SidebarLink
+              href={VIEW_HASHES.expenses}
+              icon={<Receipt aria-hidden />}
+              label="Wydatki"
+              active={view === "expenses"}
+            />
+          ) : null}
           <SidebarLink
             href={VIEW_HASHES.budgets}
             icon={<PiggyBank aria-hidden />}
@@ -231,10 +313,28 @@ function SidebarHeader({ organizationName, personName }: { organizationName: str
   );
 }
 
-function SidebarFooter({ view, busy, onSignOut }: { view: AppView; busy: boolean; onSignOut: () => void }) {
+function SidebarFooter({
+  view,
+  busy,
+  showSettings,
+  onSignOut,
+}: {
+  view: AppView;
+  busy: boolean;
+  showSettings: boolean;
+  onSignOut: () => void;
+}) {
   const { collapsed } = useSidebar();
   return (
     <div className={cn("flex w-full flex-col gap-1", collapsed && "items-center")}>
+      {showSettings ? (
+        <SidebarLink
+          href={VIEW_HASHES.settings}
+          icon={<Settings aria-hidden />}
+          label="Ustawienia"
+          active={view === "settings"}
+        />
+      ) : null}
       <SidebarLink
         href={VIEW_HASHES.appearance}
         icon={<Palette aria-hidden />}

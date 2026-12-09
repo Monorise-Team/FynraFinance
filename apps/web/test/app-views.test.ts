@@ -31,6 +31,7 @@ describe("rozpoznawanie widoku z fragmentu adresu (hash)", () => {
     expect(parseViewFromHash("#wydatki")).toBe("expenses");
     expect(parseViewFromHash("#WYDATKI")).toBe("expenses");
     expect(parseViewFromHash("#budzety")).toBe("budgets");
+    expect(parseViewFromHash("#ustawienia")).toBe("settings");
     expect(parseViewFromHash("#wyglad")).toBe("appearance");
     expect(parseViewFromHash(" #WYGLAD ")).toBe("appearance");
   });

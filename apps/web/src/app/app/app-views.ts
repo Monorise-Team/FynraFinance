@@ -1,11 +1,12 @@
 import type { Capabilities } from "@fynrafinance/client";
 
-export type AppView = "myExpenses" | "expenses" | "budgets" | "appearance";
+export type AppView = "myExpenses" | "expenses" | "budgets" | "settings" | "appearance";
 
 export const VIEW_HASHES: Record<AppView, string> = {
   myExpenses: "#moje-wydatki",
   expenses: "#wydatki",
   budgets: "#budzety",
+  settings: "#ustawienia",
   appearance: "#wyglad",
 };
 
@@ -32,7 +33,7 @@ export function resolveAccessDenialMessage(capabilities: Capabilities): string |
 }
 
 /**
- * Zamienia fragment adresu (`#moje-wydatki`, `#wydatki`, `#budzety`, `#wyglad`) na aktywny widok aplikacji.
+ * Zamienia fragment adresu (`#moje-wydatki`, `#wydatki`, `#budzety`, `#ustawienia`, `#wyglad`) na aktywny widok aplikacji.
  * Nieznany albo pusty fragment wraca do widoku „Moje wydatki”.
  */
 export function parseViewFromHash(hash: string): AppView {
@@ -40,6 +41,7 @@ export function parseViewFromHash(hash: string): AppView {
   if (normalized === VIEW_HASHES.appearance) return "appearance";
   if (normalized === VIEW_HASHES.expenses) return "expenses";
   if (normalized === VIEW_HASHES.budgets) return "budgets";
+  if (normalized === VIEW_HASHES.settings) return "settings";
   return "myExpenses";
 }
 

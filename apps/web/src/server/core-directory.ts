@@ -29,6 +29,8 @@ export interface DirectoryPerson {
 export interface OrganizationDirectory {
   readonly people: ReadonlyMap<string, DirectoryPerson>;
   readonly peopleByAccount: ReadonlyMap<string, DirectoryPerson>;
+  /** Kierownicy (`LEADER`) każdej jednostki: identyfikatory pracowników, np. do e-maili o wydatkach do akceptacji. */
+  readonly leadersByUnit: ReadonlyMap<string, readonly string[]>;
   readonly unitsByEmployee: ReadonlyMap<string, readonly string[]>;
 }
 
@@ -72,6 +74,7 @@ async function loadDirectory(
   const people = new Map<string, DirectoryPerson>();
   const peopleByAccount = new Map<string, DirectoryPerson>();
   const units = new Map<string, string[]>();
+  const leaders = new Map<string, string[]>();
 
   for await (const employee of paginate(core.listProductDirectoryEmployees, {
     path: { productKey: FYNRAFINANCE_PERMISSIONS.product },
@@ -103,13 +106,18 @@ async function loadDirectory(
     const list = units.get(member.employeeId) ?? [];
     if (!list.includes(member.unitId)) list.push(member.unitId);
     units.set(member.employeeId, list);
+    if (member.role === "LEADER") {
+      const unitLeaders = leaders.get(member.unitId) ?? [];
+      if (!unitLeaders.includes(member.employeeId)) unitLeaders.push(member.employeeId);
+      leaders.set(member.unitId, unitLeaders);
+    }
     if (++memberships >= DIRECTORY_MAX_PAGES * 100 * 4) {
       console.warn("[fynrafinance.directory] Katalog firmy przekracza limit członkostw; lista jest niepełna");
       break;
     }
   }
 
-  return { people, peopleByAccount, unitsByEmployee: units };
+  return { people, peopleByAccount, unitsByEmployee: units, leadersByUnit: leaders };
 }
 
 /**

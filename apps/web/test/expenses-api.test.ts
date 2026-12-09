@@ -101,6 +101,14 @@ let celinaToken: string;
 
 const memoryObjects = new Map<string, { bytes: Uint8Array; contentType: string }>();
 
+interface CapturedNotification {
+  readonly organizationId: string;
+  readonly idempotencyKey: string | null;
+  readonly body: { recipientAccountId: string; category: string; title: string; body: string; actionUrl?: string };
+}
+let capturedNotifications: CapturedNotification[] = [];
+const NOTIFICATIONS_PATH = /^\/core\/v1\/organizations\/([^/]+)\/notifications$/;
+
 function setupStubbedStorage(): void {
   memoryObjects.clear();
   setFileStorageForTests({
@@ -155,6 +163,26 @@ function createTestFetch(nbpHandler: (url: URL) => Response | Promise<Response>)
 
     if (url.origin === FAKE_NBP_URL) {
       return nbpHandler(url);
+    }
+
+    const notificationsMatch =
+      url.origin === FAKE_CORE_URL && request.method.toUpperCase() === "POST"
+        ? NOTIFICATIONS_PATH.exec(url.pathname)
+        : null;
+    if (notificationsMatch) {
+      capturedNotifications.push({
+        organizationId: decodeURIComponent(notificationsMatch[1]!),
+        idempotencyKey: request.headers.get("idempotency-key"),
+        body: (await request.json()) as CapturedNotification["body"],
+      });
+      return new Response(
+        JSON.stringify({
+          data: { id: crypto.randomUUID(), status: "QUEUED", skipReason: null },
+          meta: { requestId: "req_notif_ok" },
+          error: null,
+        }),
+        { status: 202, headers: { "Content-Type": "application/json" } },
+      );
     }
 
     if (url.origin === FAKE_CORE_URL && request.method.toUpperCase() === "GET" && url.pathname === "/core/v1/units") {
@@ -229,6 +257,7 @@ async function seedActors() {
     products: ["fynrafinance"],
   });
 
+  acme.addUnitMember({ unitId: krakow.id, employeeId: anna.employeeId, role: "LEADER" });
   acme.assignRole({ accountId: jan.accountId, roleId: employeeRoleId, scope: { type: "UNIT", unitId: krakow.id } });
   acme.assignRole({ accountId: anna.accountId, roleId: managerRoleId, scope: { type: "UNIT", unitId: krakow.id } });
   acme.assignRole({ accountId: ewa.accountId, roleId: accountantRoleId, scope: { type: "ORGANIZATION" } });
@@ -280,6 +309,7 @@ beforeAll(async () => {
 
 beforeEach(async () => {
   fakeCore.reset();
+  capturedNotifications = [];
   await seedActors();
   setupStubbedStorage();
   process.env.CORE_AUTH_URL = FAKE_CORE_URL;
@@ -364,6 +394,17 @@ describe("API wydatków i kursów NBP (etap 1b i 1c)", () => {
     );
     expect(submitRes.status).toBe(200);
     expect(submitRes.body.data.status).toBe("SUBMITTED");
+    // E-mail do Anny (kierowniczka Krakowa z expenses.approve), nie do autora ani kierownika z Warszawy
+    expect(capturedNotifications).toHaveLength(1);
+    expect(capturedNotifications[0]).toMatchObject({
+      organizationId: acme.id,
+      body: {
+        recipientAccountId: anna.accountId,
+        category: "fynrafinance.expenses",
+        title: "Wydatek do akceptacji: Jan Kowalski",
+        actionUrl: "http://fynrafinance.localhost:3700/#wydatki",
+      },
+    });
 
     const downloadRes = await documentByIdRoute.GET(
       new NextRequest(`${BASE}/expenses/${expenseId}/documents/${documentId}`, {
@@ -384,6 +425,11 @@ describe("API wydatków i kursów NBP (etap 1b i 1c)", () => {
     );
     expect(approveRes.status).toBe(200);
     expect(approveRes.body.data.status).toBe("APPROVED");
+    expect(capturedNotifications).toHaveLength(2);
+    expect(capturedNotifications[1]).toMatchObject({
+      body: { recipientAccountId: jan.accountId, title: "Wydatek zaakceptowany" },
+    });
+    expect(capturedNotifications[1]?.body.body).toContain("Decyzja: Anna Nowak.");
     expect(approveRes.body.data.canSettle).toBe(false);
 
     const settleRes = await call(

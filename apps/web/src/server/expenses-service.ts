@@ -69,6 +69,7 @@ import type {
   ExpensesStore,
   StoreLineInput,
 } from "./expenses-store";
+import { notifyExpenseDecided, notifyExpenseSubmitted, type ExpenseNotificationExpense } from "./expense-notifications";
 import { prismaExpensesStore } from "./expenses-store-prisma";
 import { deleteObject, getObject, putObject } from "./file-storage";
 import { fetchNbpRateForDocument } from "./nbp-rates";
@@ -287,6 +288,21 @@ async function resolveVisibleExpense(
     throw new ApiFailure(404, "NOT_FOUND", EXPENSE_NOT_FOUND_MESSAGE);
   }
   return { snapshot, expense };
+}
+
+function notificationExpense(record: ExpenseDetailRecord): ExpenseNotificationExpense {
+  return {
+    id: record.id,
+    accountId: record.accountId,
+    unitId: record.unitId,
+    merchantName: record.merchantName,
+    documentDate: record.documentDate,
+    currency: record.currency,
+    grossAmount: record.lines.reduce((sum, line) => sum + line.grossAmount, 0),
+    submittedAt: record.submittedAt,
+    decidedAt: record.decidedAt,
+    rejectionReason: record.rejectionReason,
+  };
 }
 
 function buildStoreLine(
@@ -685,6 +701,12 @@ export async function submitExpense(
   if (!submitted) {
     throw new ApiFailure(409, "CONFLICT", "Stan wydatku zmienił się w trakcie składania");
   }
+  await notifyExpenseSubmitted({
+    organizationId: caller.organizationId,
+    expense: notificationExpense(submitted),
+    units: snapshot.units,
+    directory: await tryGetOrganizationDirectory(caller.organizationId),
+  });
   return hydrateExpense(submitted, caller, snapshot);
 }
 
@@ -728,6 +750,13 @@ export async function approveExpense(
   if (!approved) {
     throw new ApiFailure(409, "CONFLICT", "Stan wydatku zmienił się w trakcie akceptacji");
   }
+  await notifyExpenseDecided({
+    organizationId: caller.organizationId,
+    expense: notificationExpense(approved),
+    decision: "APPROVED",
+    deciderAccountId: caller.accountId,
+    directory: await tryGetOrganizationDirectory(caller.organizationId),
+  });
   return hydrateExpense(approved, caller, snapshot);
 }
 
@@ -753,6 +782,13 @@ export async function rejectExpense(
   if (!rejected) {
     throw new ApiFailure(409, "CONFLICT", "Stan wydatku zmienił się w trakcie odrzucania");
   }
+  await notifyExpenseDecided({
+    organizationId: caller.organizationId,
+    expense: notificationExpense(rejected),
+    decision: "REJECTED",
+    deciderAccountId: caller.accountId,
+    directory: await tryGetOrganizationDirectory(caller.organizationId),
+  });
   return hydrateExpense(rejected, caller, snapshot);
 }
 

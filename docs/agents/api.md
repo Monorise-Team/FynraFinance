@@ -37,6 +37,26 @@ API FynraFinance działa pod ścieżką `/api/v1/*` na hoście `fynra.monorise.s
 | `GET /api/v1/expenses/{id}/documents/{documentId}`    | Sesja BFF lub Bearer        | Pobranie dokumentu przez osobę widzącą wydatek (`Content-Disposition: attachment`, `X-Content-Type-Options: nosniff`, `Content-Security-Policy: default-src 'none'; sandbox`). |
 | `DELETE /api/v1/expenses/{id}/documents/{documentId}` | Sesja BFF lub Bearer        | Usunięcie dokumentu przez autora w stanie `DRAFT` lub `REJECTED`.                                                                                                              |
 
+## Trasy etapu 2b i 2c
+
+Wszystkie przez sesję BFF albo token Bearer.
+
+| Metoda i ścieżka                                          | Opis                                                                                                                                                  |
+| --------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `GET /api/v1/income-categories`                           | Kategorie przychodów (przy pierwszym odczycie dopisuje gotową listę); `includeInactive=true` tylko z `settings.manage` w całej firmie.                |
+| `POST`, `PATCH`, `DELETE /api/v1/income-categories…`      | Zmiany kategorii przychodów (`settings.manage` w zakresie `ORGANIZATION`); używana kategoria daje `409 CATEGORY_IN_USE`.                              |
+| `GET /api/v1/incomes`                                     | Lista przychodów (filtry `unitId` z poddrzewem, `categoryId`, `month`, kursor); widoczność z `reports.read` albo `entries.manage`.                    |
+| `POST /api/v1/incomes`                                    | Dodanie przychodu (`entries.manage` obejmuje jednostkę); kurs NBP z ostatniego dnia roboczego przed datą dokumentu.                                   |
+| `GET`, `PATCH`, `DELETE /api/v1/incomes/{id}`             | Karta, zmiana (blokada po `updatedAt`, `409 CONFLICT`) i usunięcie z wpisem `fynrafinance.income.deleted` w dzienniku Core.                           |
+| `PUT /api/v1/incomes/{id}/exchange-rate`                  | Ręczny kurs waluty obcej przychodu (`entries.manage`).                                                                                                |
+| `POST`, `GET`, `DELETE /api/v1/incomes/{id}/documents…`   | Dokumenty przychodu jak w wydatkach; dodaje i usuwa `entries.manage`, pobiera każda osoba widząca przychód.                                           |
+| `GET /api/v1/budgets?year=`                               | Budżety roku z wykonaniem (`period`, `unitId` z poddrzewem); widoczność z `budgets.read` albo `budgets.manage`.                                       |
+| `POST /api/v1/budgets`                                    | Ustawienie budżetu (`budgets.manage` obejmuje jednostkę); zwraca listę, bo `wholeYear: true` tworzy budżety na cały rok; powtórzony okres daje `409`. |
+| `GET`, `PATCH`, `DELETE /api/v1/budgets/{id}`             | Karta z wydatkami okresu (do 500), zmiana kwoty albo notatki (sprawdza progi na nowo) i usunięcie.                                                    |
+| `GET /api/v1/expenses/{id}/budget-impact`                 | Budżety, do których liczy się wydatek, z wykonaniem po akceptacji (tylko budżety widoczne dla osoby).                                                 |
+| `GET /api/v1/inbox`, `GET /api/v1/inbox/summary`          | Własna skrzynka (`status=active\|archived`, kursor) i liczba nieprzeczytanych.                                                                        |
+| `PATCH /api/v1/inbox/{id}`, `POST /api/v1/inbox/read-all` | Oznaczenie wpisu jako przeczytanego albo zarchiwizowanego i całej skrzynki jako przeczytanej; cudzy wpis daje `404`.                                  |
+
 Trasy logowania BFF (poza `/api/v1`, bez koperty JSON): `GET /api/auth/sign-in`, `GET /api/auth/callback`, `POST /api/auth/sign-out`.
 
 ## Zasady widoczności, kwot i kursów NBP
@@ -54,8 +74,8 @@ Trasy logowania BFF (poza `/api/v1`, bez koperty JSON): `GET /api/auth/sign-in`,
 
 ## Kontrakty i klient
 
-- `packages/contracts`: wspólne schematy Zod (`expenses.ts`, `pagination.ts`, `index.ts`), `ApiErrorResponse`, `apiSuccessSchema`, `apiListSuccessSchema`, `Health`, `Capabilities`, `Me` oraz `permissions.ts`.
-- `packages/client`: `createClient({ baseUrl, getToken, fetch })` z metodami `session`, `units`, `expenseCategories` i `expenses`, rzucający `ApiError` przy odpowiedziach błędów i błędach sieci.
+- `packages/contracts`: wspólne schematy Zod (`expenses.ts`, `incomes.ts`, `budgets.ts`, `pagination.ts`, `index.ts`), `ApiErrorResponse`, `apiSuccessSchema`, `apiListSuccessSchema`, `Health`, `Capabilities`, `Me` oraz `permissions.ts`.
+- `packages/client`: `createClient({ baseUrl, getToken, fetch })` z metodami `session`, `units`, `categories`, `expenses` (z `budgetImpact`), `incomeCategories`, `incomes`, `budgets` i `inbox`, rzucający `ApiError` przy odpowiedziach błędów i błędach sieci.
 
 ## Zestawy testów
 
@@ -71,4 +91,4 @@ Testy bez bazy danych (działają z atrapą `createFakeCore` z `@monorise-team/t
 - `apps/web/test/event-feed.test.ts`: odbiór zdarzeń z Core, deduplikacja, kursor i konfiguracja `FYNRAFINANCE_EVENT_FEED_INTERVAL_MS`.
 - `apps/web/test/hosts.test.ts`, `app-views.test.ts`: routing po hoście, parsowanie hashów i logika dostępu w powłoce.
 
-Testy wymagające PostgreSQL: `packages/db/test/rls.test.ts`, `packages/db/test/expenses.test.ts`, `apps/web/test/tenant-isolation.test.ts` oraz `apps/web/test/expenses-api.test.ts`.
+Testy wymagające PostgreSQL: `packages/db/test/rls.test.ts`, `packages/db/test/expenses.test.ts`, `apps/web/test/tenant-isolation.test.ts`, `apps/web/test/expenses-api.test.ts` oraz `apps/web/test/budgets-incomes-api.test.ts` (przychody z wpisem w dzienniku, próg 80% z e-mailem i skrzynką, ponowne działanie progu po zmianie kwoty, odmowy).

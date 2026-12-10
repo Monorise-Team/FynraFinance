@@ -47,7 +47,7 @@ describe("token maszynowy MonoriseCore (core-machine)", () => {
     expect(seenBodies[0]?.get("client_secret")).toBe(BASE_CONFIG.clientSecret);
     expect(seenBodies[0]?.get("resource")).toBe("http://core-api.test");
     expect(seenBodies[0]?.get("scope")).toBe(
-      "core:permissions.read core:directory.read core:events.read core:events.publish core:notifications.send",
+      "core:permissions.read core:directory.read core:events.read core:events.publish core:notifications.send core:audit.write",
     );
 
     // 269 s później nadal w pamięci podręcznej (zostało > 30 s)

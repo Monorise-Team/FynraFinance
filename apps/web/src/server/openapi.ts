@@ -15,12 +15,16 @@ import {
   apiListSuccessSchema,
   ApiMeta,
   apiSuccessSchema,
+  Budget,
+  BudgetExpense,
+  BudgetPeriod,
   Capabilities,
   Currency,
   DateOnly,
   DocumentContentType,
   ErrorCode,
   ExchangeRateSource,
+  ExpenseBudgetImpact,
   ExpenseDocument,
   ExpenseEvent,
   ExpenseEventType,
@@ -30,6 +34,15 @@ import {
   ExpenseScope,
   ExpenseStatus,
   Health,
+  InboxBudgetAlert,
+  InboxItem,
+  InboxItemKind,
+  InboxStatus,
+  IncomeCategory,
+  IncomeDocument,
+  IncomeLine,
+  IncomeLineInput,
+  IncomeListItem,
   Me,
   Unit,
   VatRate,
@@ -188,6 +201,19 @@ function buildSchemaRegistry(routes: readonly RouteDefinition[]) {
   register("ExpenseDocument", ExpenseDocument);
   register("ExpenseEvent", ExpenseEvent);
   register("ExpenseListItem", ExpenseListItem);
+  register("IncomeCategory", IncomeCategory);
+  register("IncomeLine", IncomeLine);
+  register("IncomeLineInput", IncomeLineInput);
+  register("IncomeDocument", IncomeDocument);
+  register("IncomeListItem", IncomeListItem);
+  register("BudgetPeriod", BudgetPeriod);
+  register("Budget", Budget);
+  register("BudgetExpense", BudgetExpense);
+  register("ExpenseBudgetImpact", ExpenseBudgetImpact);
+  register("InboxItemKind", InboxItemKind);
+  register("InboxStatus", InboxStatus);
+  register("InboxBudgetAlert", InboxBudgetAlert);
+  register("InboxItem", InboxItem);
 
   const responseEnvelopes = new Map<string, z.ZodType>();
   for (const route of routes) {

@@ -6,23 +6,45 @@ import {
   API_PREFIX,
   type ApiErrorBody,
   type ApiResponse,
+  type Budget,
+  type BudgetDetail,
+  type BudgetList,
+  type BudgetListQuery,
+  type CreateBudgetInput,
   type CreateExpenseCategoryInput,
   type CreateExpenseInput,
+  type CreateIncomeCategoryInput,
+  type CreateIncomeInput,
   type ErrorCode,
   type Expense,
+  type ExpenseBudgetImpactList,
   type ExpenseCategoriesQuery,
   type ExpenseCategory,
   type ExpenseCategoriesList,
   type ExpenseDocument,
   type ExpenseListItem,
   type ExpenseListQuery,
+  type InboxItem,
+  type InboxListQuery,
+  type InboxSummary,
+  type Income,
+  type IncomeCategoriesList,
+  type IncomeCategoriesQuery,
+  type IncomeCategory,
+  type IncomeDocument,
+  type IncomeListItem,
+  type IncomeListQuery,
   type Me,
   type PaginatedResult,
   type RejectExpenseInput,
   type SetExchangeRateInput,
   type UnitsDirectory,
+  type UpdateBudgetInput,
   type UpdateExpenseCategoryInput,
   type UpdateExpenseInput,
+  type UpdateInboxItemInput,
+  type UpdateIncomeCategoryInput,
+  type UpdateIncomeInput,
 } from "@fynrafinance/contracts";
 
 export class ApiError extends Error {
@@ -58,7 +80,21 @@ export function expenseDocumentUrl(expenseId: string, documentId: string, baseUr
   return `${baseUrl}${API_PREFIX}/expenses/${encodeSegment(expenseId)}/documents/${encodeSegment(documentId)}`;
 }
 
-function buildCategoriesQuery(query?: ExpenseCategoriesQuery): string {
+/** Zwraca względny lub pełny adres pobierania dokumentu przychodu. */
+export function incomeDocumentUrl(incomeId: string, documentId: string, baseUrl = ""): string {
+  return `${baseUrl}${API_PREFIX}/incomes/${encodeSegment(incomeId)}/documents/${encodeSegment(documentId)}`;
+}
+
+function buildQuery(entries: Record<string, unknown>): string {
+  const params = new URLSearchParams();
+  for (const [key, value] of Object.entries(entries)) {
+    if (value !== undefined) params.set(key, String(value));
+  }
+  const serialized = params.toString();
+  return serialized ? `?${serialized}` : "";
+}
+
+function buildCategoriesQuery(query?: ExpenseCategoriesQuery | IncomeCategoriesQuery): string {
   if (!query?.includeInactive) return "";
   return `?${new URLSearchParams({ includeInactive: query.includeInactive }).toString()}`;
 }
@@ -190,11 +226,75 @@ export function createClient({ baseUrl = "", getToken, fetch: fetchImpl = fetch 
       deleteDocument: (id: string, documentId: string) =>
         requestVoid("DELETE", `/expenses/${encodeSegment(id)}/documents/${encodeSegment(documentId)}`),
       documentUrl: (id: string, documentId: string) => expenseDocumentUrl(id, documentId, baseUrl),
+      budgetImpact: (id: string) =>
+        request<ExpenseBudgetImpactList>("GET", `/expenses/${encodeSegment(id)}/budget-impact`),
+    },
+    incomeCategories: {
+      list: (query?: IncomeCategoriesQuery) =>
+        request<IncomeCategoriesList>("GET", `/income-categories${buildCategoriesQuery(query)}`),
+      create: (input: CreateIncomeCategoryInput) => request<IncomeCategory>("POST", "/income-categories", input),
+      update: (id: string, input: UpdateIncomeCategoryInput) =>
+        request<IncomeCategory>("PATCH", `/income-categories/${encodeSegment(id)}`, input),
+      delete: (id: string) => requestVoid("DELETE", `/income-categories/${encodeSegment(id)}`),
+    },
+    incomes: {
+      list: (query?: IncomeListQuery) =>
+        requestPaginated<IncomeListItem>(
+          "GET",
+          `/incomes${buildQuery({
+            unitId: query?.unitId,
+            categoryId: query?.categoryId,
+            month: query?.month,
+            limit: query?.limit,
+            cursor: query?.cursor,
+          })}`,
+        ),
+      create: (input: CreateIncomeInput) => request<Income>("POST", "/incomes", input),
+      get: (id: string) => request<Income>("GET", `/incomes/${encodeSegment(id)}`),
+      update: (id: string, input: UpdateIncomeInput) =>
+        request<Income>("PATCH", `/incomes/${encodeSegment(id)}`, input),
+      delete: (id: string) => requestVoid("DELETE", `/incomes/${encodeSegment(id)}`),
+      setExchangeRate: (id: string, input: SetExchangeRateInput) =>
+        request<Income>("PUT", `/incomes/${encodeSegment(id)}/exchange-rate`, input),
+      uploadDocument: (id: string, file: Blob, fileName: string) => {
+        const formData = new FormData();
+        formData.append("file", file, fileName);
+        return request<IncomeDocument>("POST", `/incomes/${encodeSegment(id)}/documents`, formData);
+      },
+      deleteDocument: (id: string, documentId: string) =>
+        requestVoid("DELETE", `/incomes/${encodeSegment(id)}/documents/${encodeSegment(documentId)}`),
+      documentUrl: (id: string, documentId: string) => incomeDocumentUrl(id, documentId, baseUrl),
+    },
+    budgets: {
+      list: (query: BudgetListQuery) =>
+        request<BudgetList>(
+          "GET",
+          `/budgets${buildQuery({ year: String(query.year), period: query.period, unitId: query.unitId })}`,
+        ),
+      /** Tworzy budżet; z `wholeYear: true` od razu budżety na każdy miesiąc albo kwartał roku. */
+      create: (input: CreateBudgetInput) => request<BudgetList>("POST", "/budgets", input),
+      get: (id: string) => request<BudgetDetail>("GET", `/budgets/${encodeSegment(id)}`),
+      update: (id: string, input: UpdateBudgetInput) =>
+        request<Budget>("PATCH", `/budgets/${encodeSegment(id)}`, input),
+      delete: (id: string) => requestVoid("DELETE", `/budgets/${encodeSegment(id)}`),
+    },
+    inbox: {
+      list: (query?: InboxListQuery) =>
+        requestPaginated<InboxItem>(
+          "GET",
+          `/inbox${buildQuery({ status: query?.status, limit: query?.limit, cursor: query?.cursor })}`,
+        ),
+      summary: () => request<InboxSummary>("GET", "/inbox/summary"),
+      update: (id: string, input: UpdateInboxItemInput) =>
+        request<InboxItem>("PATCH", `/inbox/${encodeSegment(id)}`, input),
+      markAllRead: () => request<InboxSummary>("POST", "/inbox/read-all"),
     },
   };
 }
 
 export {
+  BUDGET_ALERT_THRESHOLDS,
+  BUDGET_PERIODS,
   DOCUMENT_CONTENT_TYPES,
   EXCHANGE_RATE_SOURCES,
   EXPENSE_EVENT_TYPES,
@@ -204,14 +304,25 @@ export {
   MAX_EXPENSE_AMOUNT,
   SUPPORTED_CURRENCIES,
   VAT_RATES,
+  type Budget,
+  type BudgetDetail,
+  type BudgetExpense,
+  type BudgetList,
+  type BudgetListQuery,
+  type BudgetPeriod,
   type Capabilities,
+  type CreateBudgetInput,
   type CreateExpenseCategoryInput,
   type CreateExpenseInput,
+  type CreateIncomeCategoryInput,
+  type CreateIncomeInput,
   type Currency,
   type DateOnly,
   type DocumentContentType,
   type ExchangeRateSource,
   type Expense,
+  type ExpenseBudgetImpact,
+  type ExpenseBudgetImpactList,
   type ExpenseCategoriesQuery,
   type ExpenseCategory,
   type ExpenseCategoriesList,
@@ -225,14 +336,32 @@ export {
   type ExpenseListQuery,
   type ExpenseScope,
   type ExpenseStatus,
+  type InboxBudgetAlert,
+  type InboxItem,
+  type InboxListQuery,
+  type InboxStatus,
+  type InboxSummary,
+  type Income,
+  type IncomeCategoriesList,
+  type IncomeCategoriesQuery,
+  type IncomeCategory,
+  type IncomeDocument,
+  type IncomeLine,
+  type IncomeLineInput,
+  type IncomeListItem,
+  type IncomeListQuery,
   type Me,
   type PaginatedResult,
   type RejectExpenseInput,
   type SetExchangeRateInput,
   type Unit,
   type UnitsDirectory,
+  type UpdateBudgetInput,
   type UpdateExpenseCategoryInput,
   type UpdateExpenseInput,
+  type UpdateInboxItemInput,
+  type UpdateIncomeCategoryInput,
+  type UpdateIncomeInput,
   type VatRate,
   type YearMonth,
 } from "@fynrafinance/contracts";

@@ -11,6 +11,7 @@ import { ApiFailure, route } from "@/server/api";
 import type { Caller } from "@/server/auth";
 import { resetMachineCoreTokenCache } from "@/server/core";
 import {
+  CORE_AUDIT_WRITE_SCOPE,
   CORE_DIRECTORY_READ_SCOPE,
   CORE_EVENTS_READ_SCOPE,
   CORE_EVENTS_PUBLISH_SCOPE,
@@ -104,6 +105,7 @@ beforeEach(async () => {
           CORE_EVENTS_READ_SCOPE,
           CORE_EVENTS_PUBLISH_SCOPE,
           CORE_NOTIFICATIONS_SEND_SCOPE,
+          CORE_AUDIT_WRITE_SCOPE,
         ],
       },
     ],

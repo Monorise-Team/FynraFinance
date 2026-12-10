@@ -36,7 +36,10 @@ import {
   type IncomeListQuery,
   type Me,
   type PaginatedResult,
+  type AccountingExportQuery,
   type RejectExpenseInput,
+  type ReportSummary,
+  type ReportSummaryQuery,
   type SetExchangeRateInput,
   type UnitsDirectory,
   type UpdateBudgetInput,
@@ -81,6 +84,24 @@ export function expenseDocumentUrl(expenseId: string, documentId: string, baseUr
 }
 
 /** Zwraca względny lub pełny adres pobierania dokumentu przychodu. */
+/** Adres pliku CSV z zestawieniem okresu (`GET /reports/summary.csv`), do pobrania w przeglądarce. */
+export function reportSummaryCsvUrl(query: ReportSummaryQuery, baseUrl = ""): string {
+  return `${baseUrl}${API_PREFIX}/reports/summary.csv${buildQuery({
+    period: query.period,
+    periodStart: query.periodStart,
+    unitId: query.unitId,
+  })}`;
+}
+
+/** Adres pliku ZIP dla biura rachunkowego (`GET /exports/accounting`), do pobrania w przeglądarce. */
+export function accountingExportUrl(query: AccountingExportQuery, baseUrl = ""): string {
+  return `${baseUrl}${API_PREFIX}/exports/accounting${buildQuery({
+    month: query.month,
+    unitId: query.unitId,
+    settledOnly: query.settledOnly,
+  })}`;
+}
+
 export function incomeDocumentUrl(incomeId: string, documentId: string, baseUrl = ""): string {
   return `${baseUrl}${API_PREFIX}/incomes/${encodeSegment(incomeId)}/documents/${encodeSegment(documentId)}`;
 }
@@ -278,6 +299,17 @@ export function createClient({ baseUrl = "", getToken, fetch: fetchImpl = fetch 
         request<Budget>("PATCH", `/budgets/${encodeSegment(id)}`, input),
       delete: (id: string) => requestVoid("DELETE", `/budgets/${encodeSegment(id)}`),
     },
+    reports: {
+      summary: (query: ReportSummaryQuery) =>
+        request<ReportSummary>(
+          "GET",
+          `/reports/summary${buildQuery({ period: query.period, periodStart: query.periodStart, unitId: query.unitId })}`,
+        ),
+      summaryCsvUrl: (query: ReportSummaryQuery) => reportSummaryCsvUrl(query, baseUrl),
+    },
+    exports: {
+      accountingUrl: (query: AccountingExportQuery) => accountingExportUrl(query, baseUrl),
+    },
     inbox: {
       list: (query?: InboxListQuery) =>
         requestPaginated<InboxItem>(
@@ -352,7 +384,10 @@ export {
   type IncomeListQuery,
   type Me,
   type PaginatedResult,
+  type AccountingExportQuery,
   type RejectExpenseInput,
+  type ReportSummary,
+  type ReportSummaryQuery,
   type SetExchangeRateInput,
   type Unit,
   type UnitsDirectory,

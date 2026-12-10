@@ -40,6 +40,9 @@ import {
   PageCursor,
   PageLimit,
   RejectExpenseInput,
+  ReportSummary,
+  ReportSummaryQuery,
+  AccountingExportQuery,
   SetExchangeRateInput,
   UnitsDirectory,
   UpdateBudgetInput,
@@ -66,7 +69,9 @@ export type RouteTag =
   | "Incomes"
   | "IncomeDocuments"
   | "Budgets"
-  | "Inbox";
+  | "Inbox"
+  | "Reports"
+  | "Exports";
 
 /**
  * Wymagane uwierzytelnienie trasy:
@@ -96,6 +101,11 @@ export const TAGS: readonly TagDefinition[] = [
     description: "Budżety jednostek i kategorii na miesiąc, kwartał albo rok, z wykonaniem i progami 80% i 100%.",
   },
   { name: "Inbox", description: "Skrzynka zalogowanej osoby w FynraFinance (ostrzeżenia o budżetach)." },
+  {
+    name: "Reports",
+    description: "Przychody, koszty i wynik jednostek według kategorii i miesięcy, netto w złotych.",
+  },
+  { name: "Exports", description: "Eksport miesiąca dla biura rachunkowego: pliki CSV i dokumenty w ZIP-ie." },
 ];
 
 export type SuccessStatus = 200 | 201 | 204;
@@ -152,6 +162,38 @@ export interface RouteDefinition {
 
 const UuidSchema = z.uuid();
 const BooleanStringParamSchema = z.enum(["true", "false"]);
+
+const REPORT_QUERY_PARAMS: readonly ParameterDefinition[] = [
+  {
+    name: "period",
+    in: "query",
+    required: true,
+    description: "Rodzaj okresu: `MONTH`, `QUARTER` albo `YEAR`.",
+    schema: ReportSummaryQuery.shape.period,
+  },
+  {
+    name: "periodStart",
+    in: "query",
+    required: true,
+    description: "Pierwszy dzień okresu (`RRRR-MM-DD`): 1. dzień miesiąca, kwartału albo roku.",
+    schema: ReportSummaryQuery.shape.periodStart,
+  },
+  {
+    name: "unitId",
+    in: "query",
+    required: false,
+    description: "Jednostka firmy razem z jej poddrzewem; bez niej cały zakres `fynrafinance.reports.read`.",
+    schema: UuidSchema,
+  },
+];
+
+const REPORT_ERRORS: RouteErrors = {
+  401: ["UNAUTHENTICATED"],
+  403: ["PRODUCT_ACCESS_REQUIRED", "PERMISSION_DENIED"],
+  422: ["VALIDATION_FAILED"],
+  500: ["INTERNAL_ERROR"],
+  503: ["INTERNAL_ERROR"],
+};
 
 const EXPENSE_ID_PARAM: ParameterDefinition = {
   name: "id",
@@ -1505,6 +1547,85 @@ export const ROUTES = {
       500: ["INTERNAL_ERROR"],
       503: ["INTERNAL_ERROR"],
     },
+  },
+  getReportSummary: {
+    method: "GET",
+    path: `${API_PREFIX}/reports/summary`,
+    operationId: "getReportSummary",
+    tag: "Reports",
+    summary: "Przychody, koszty i wynik okresu",
+    description:
+      "Sumy netto PLN według daty dokumentu w jednostkach objętych `fynrafinance.reports.read`: koszty to wydatki " +
+      "zaakceptowane i rozliczone, złożone wydatki są w `pendingCostAmount`, przychody to wszystkie przychody. " +
+      "Pozycje w walucie obcej bez kursu nie wliczają się do sum (`missingRateCount`). Jednostki mają sumy własne " +
+      "i razem z zespołami.",
+    auth: "user",
+    successStatus: 200,
+    envelope: true,
+    parameters: REPORT_QUERY_PARAMS,
+    dataSchemaName: "ReportSummary",
+    dataSchema: ReportSummary,
+    responseSchemaName: "ReportSummaryResponse",
+    responseDescription: "Zestawienie okresu według jednostek, kategorii i miesięcy.",
+    errors: REPORT_ERRORS,
+  },
+  downloadReportSummaryCsv: {
+    method: "GET",
+    path: `${API_PREFIX}/reports/summary.csv`,
+    operationId: "downloadReportSummaryCsv",
+    tag: "Reports",
+    summary: "Zestawienie okresu w pliku CSV",
+    description:
+      "Te same sumy co `getReportSummary` w jednym płaskim pliku CSV dla polskiego Excela (UTF-8 z BOM, średnik, " +
+      "przecinek w kwotach): rodzaj, jednostka, kategoria, miesiąc, netto PLN i liczba pozycji bez kursu.",
+    auth: "user",
+    successStatus: 200,
+    envelope: false,
+    parameters: REPORT_QUERY_PARAMS,
+    binaryResponse: { contentTypes: ["text/csv"] },
+    responseDescription: "Plik CSV z zestawieniem.",
+    errors: REPORT_ERRORS,
+  },
+  exportAccountingMonth: {
+    method: "GET",
+    path: `${API_PREFIX}/exports/accounting`,
+    operationId: "exportAccountingMonth",
+    tag: "Exports",
+    summary: "Eksport miesiąca dla biura rachunkowego",
+    description:
+      "Wymaga `fynrafinance.entries.manage`. Zwraca strumieniowo plik ZIP z `wydatki.csv` (wydatki zaakceptowane " +
+      "i rozliczone albo tylko rozliczone), `przychody.csv` i folderem `dokumenty`, według daty dokumentu w miesiącu. " +
+      "Najwyżej 2000 dokumentów i 2 GB; większy eksport kończy się `422` z prośbą o wybór jednostki. Każdy eksport " +
+      "zostawia wpis w dzienniku Core.",
+    auth: "user",
+    successStatus: 200,
+    envelope: false,
+    parameters: [
+      {
+        name: "month",
+        in: "query",
+        required: true,
+        description: "Miesiąc daty dokumentu (`RRRR-MM`).",
+        schema: AccountingExportQuery.shape.month,
+      },
+      {
+        name: "unitId",
+        in: "query",
+        required: false,
+        description: "Jednostka firmy razem z jej poddrzewem; bez niej cały zakres `fynrafinance.entries.manage`.",
+        schema: UuidSchema,
+      },
+      {
+        name: "settledOnly",
+        in: "query",
+        required: false,
+        description: "`true`: tylko rozliczone wydatki; domyślnie zaakceptowane i rozliczone.",
+        schema: BooleanStringParamSchema,
+      },
+    ],
+    binaryResponse: { contentTypes: ["application/zip"] },
+    responseDescription: "Plik ZIP z plikami CSV i dokumentami.",
+    errors: REPORT_ERRORS,
   },
 } as const satisfies Record<string, RouteDefinition>;
 

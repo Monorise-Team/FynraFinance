@@ -140,3 +140,4 @@ export * from "./budgets.js";
 export * from "./expenses.js";
 export * from "./incomes.js";
 export * from "./permissions.js";
+export * from "./reports.js";

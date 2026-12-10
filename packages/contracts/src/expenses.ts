@@ -222,6 +222,8 @@ export const Expense = ExpenseListItem.extend({
   lines: z.array(ExpenseLine),
   documents: z.array(ExpenseDocument),
   events: z.array(ExpenseEvent),
+  /** Ostatni dzień przechowywania dokumentów (31 grudnia szóstego roku po roku dokumentu); bez daty `null`. */
+  retainUntil: DateOnly.nullable(),
 });
 export type Expense = z.infer<typeof Expense>;
 

@@ -16,6 +16,7 @@ import {
   type PaginatedResult,
   type UnitsDirectory,
   type VatRate,
+  documentRetentionUntil,
 } from "@fynrafinance/contracts";
 import { uuidv7 } from "@fynrafinance/db";
 import { can, scopeOf, type PermissionSnapshot } from "@monorise-team/permissions";
@@ -233,8 +234,10 @@ function toExpenseDto(
   directory: OrganizationDirectory | null,
   unitNames: ReadonlyMap<string, string>,
 ): Expense {
+  const item = toExpenseListItem(record, caller, snapshot, directory, unitNames);
   return {
-    ...toExpenseListItem(record, caller, snapshot, directory, unitNames),
+    ...item,
+    retainUntil: documentRetentionUntil(item.documentDate),
     lines: record.lines.map((line) => ({ ...line })),
     documents: record.documents.map(toExpenseDocumentDto),
     events: record.events.map((event) => ({

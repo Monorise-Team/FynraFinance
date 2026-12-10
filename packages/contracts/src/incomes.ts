@@ -123,6 +123,8 @@ export type IncomeList = z.infer<typeof IncomeList>;
 export const Income = IncomeListItem.extend({
   lines: z.array(IncomeLine),
   documents: z.array(IncomeDocument),
+  /** Ostatni dzień przechowywania dokumentów (31 grudnia szóstego roku po roku dokumentu). */
+  retainUntil: DateOnly,
 });
 export type Income = z.infer<typeof Income>;
 

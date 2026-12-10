@@ -17,6 +17,7 @@ import {
   type IncomeLineInput,
   type IncomeListItem,
   type PaginatedResult,
+  documentRetentionUntil,
 } from "@fynrafinance/contracts";
 import { ensureDefaultIncomeCategories, Prisma, uuidv7, withUser, type Tx } from "@fynrafinance/db";
 import { scopeOf, type PermissionSnapshot } from "@monorise-team/permissions";
@@ -261,6 +262,7 @@ function toIncomeDto(row: IncomeRow, context: IncomeViewContext): Income {
   const { item, lines } = toIncomeListItem({ ...row, documentsCount: row.documents.length }, context);
   return {
     ...item,
+    retainUntil: documentRetentionUntil(item.documentDate) ?? item.documentDate,
     lines: lines.map((line) => ({ ...line })),
     documents: row.documents.map(toDocumentDto),
   };

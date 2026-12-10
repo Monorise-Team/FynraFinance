@@ -22,6 +22,7 @@ import { NextRequest } from "next/server";
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import * as budgetById from "@/app/api/v1/budgets/[id]/route";
 import * as budgets from "@/app/api/v1/budgets/route";
+import * as exportsAccounting from "@/app/api/v1/exports/accounting/route";
 import * as expenseCategoryById from "@/app/api/v1/expense-categories/[id]/route";
 import * as expenseCategories from "@/app/api/v1/expense-categories/route";
 import * as expenseApprove from "@/app/api/v1/expenses/[id]/approve/route";
@@ -48,6 +49,8 @@ import * as incomeExchangeRate from "@/app/api/v1/incomes/[id]/exchange-rate/rou
 import * as incomeById from "@/app/api/v1/incomes/[id]/route";
 import * as incomes from "@/app/api/v1/incomes/route";
 import * as me from "@/app/api/v1/me/route";
+import * as reportSummaryCsv from "@/app/api/v1/reports/summary.csv/route";
+import * as reportSummary from "@/app/api/v1/reports/summary/route";
 import * as units from "@/app/api/v1/units/route";
 import { route } from "@/server/api";
 import { requireUser } from "@/server/auth";
@@ -148,6 +151,9 @@ const ROUTE_HANDLERS: Readonly<Record<string, AnyNextRouteHandler>> = {
   "GET /api/v1/inbox/summary": adapt(inboxSummary.GET),
   "PATCH /api/v1/inbox/{id}": adapt(inboxItemById.PATCH),
   "POST /api/v1/inbox/read-all": adapt(inboxReadAll.POST),
+  "GET /api/v1/reports/summary": adapt(reportSummary.GET),
+  "GET /api/v1/reports/summary.csv": adapt(reportSummaryCsv.GET),
+  "GET /api/v1/exports/accounting": adapt(exportsAccounting.GET),
 };
 
 const COMPILED_ROUTES: RoutePatternEntry[] = Object.entries(ROUTE_HANDLERS)
@@ -351,10 +357,18 @@ await defineProductContractTests({
     { method: "GET", path: "/api/v1/inbox/summary", skipPermissionCheck: true },
     { method: "PATCH", path: `/api/v1/inbox/${DUMMY_UUID_1}`, body: { read: true }, skipPermissionCheck: true },
     { method: "POST", path: "/api/v1/inbox/read-all", skipPermissionCheck: true },
+    { method: "GET", path: "/api/v1/reports/summary?period=MONTH&periodStart=2027-01-01" },
+    { method: "GET", path: "/api/v1/reports/summary.csv?period=MONTH&periodStart=2027-01-01" },
+    { method: "GET", path: "/api/v1/exports/accounting?month=2027-01" },
   ],
   openApi: () => buildOpenApiDocument(),
   openApiOptions: {
-    rawResponseOperations: ["downloadExpenseDocument", "downloadIncomeDocument"],
+    rawResponseOperations: [
+      "downloadExpenseDocument",
+      "downloadIncomeDocument",
+      "downloadReportSummaryCsv",
+      "exportAccountingMonth",
+    ],
     nonPaginatedOperations: ["listExpenseCategories", "listIncomeCategories", "listBudgets", "getExpenseBudgetImpact"],
   },
 });

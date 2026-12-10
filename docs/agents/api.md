@@ -57,6 +57,19 @@ Wszystkie przez sesję BFF albo token Bearer.
 | `GET /api/v1/inbox`, `GET /api/v1/inbox/summary`          | Własna skrzynka (`status=active\|archived`, kursor) i liczba nieprzeczytanych.                                                                        |
 | `PATCH /api/v1/inbox/{id}`, `POST /api/v1/inbox/read-all` | Oznaczenie wpisu jako przeczytanego albo zarchiwizowanego i całej skrzynki jako przeczytanej; cudzy wpis daje `404`.                                  |
 
+## Trasy etapu 3a i 3b
+
+| Metoda i ścieżka                                                 | Opis                                                                                                                                                                                                 |
+| ---------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `GET /api/v1/reports/summary?period=&periodStart=&unitId=`       | Przychody, koszty, wydatki w akceptacji i wynik netto PLN okresu (miesiąc, kwartał, rok) według jednostek (własne i z zespołami), kategorii i miesięcy; `reports.read`.                              |
+| `GET /api/v1/reports/summary.csv?period=&periodStart=&unitId=`   | Te same sumy w jednym płaskim pliku CSV (rodzaj, jednostka, kategoria, miesiąc, netto PLN, pozycje bez kursu), bez koperty JSON.                                                                     |
+| `GET /api/v1/exports/accounting?month=&unitId=&settledOnly=true` | ZIP dla biura rachunkowego: `wydatki.csv`, `przychody.csv` i `dokumenty/` (`W-0001 Orlen.pdf`, `P-0001 Beta.pdf`); `entries.manage`, wpis `fynrafinance.accounting_export.created` w dzienniku Core. |
+
+- **Raport:** koszty to wydatki `APPROVED` i `SETTLED`, `SUBMITTED` są w `pendingCostAmount`, przychody wszystkie; okres według daty dokumentu; pozycje w walucie obcej bez kursu nie wliczają się do sum (`missingRateCount`). Zakres `reports.read` z poddrzewem; `unitId` spoza zakresu daje `403`. Dwa zapytania SQL z sumami (`loadReportAggregates` w `reports-service.ts`), drzewo jednostek z migawki uprawnień.
+- **Eksport:** wydatki zaakceptowane i rozliczone (z `settledOnly=true` tylko rozliczone) oraz przychody z datą dokumentu w miesiącu, w zakresie `entries.manage` (z `unitId` z poddrzewem). ZIP powstaje strumieniowo przez `fflate` (CSV z kompresją, dokumenty bez ponownej kompresji); najwyżej 2000 dokumentów i 2 GB, większy miesiąc daje `422` z prośbą o wybór jednostki.
+- **CSV (`src/server/csv.ts`):** UTF-8 ze znacznikiem BOM, średnik, przecinek w kwotach (`1234,56`), daty `RRRR-MM-DD`, CRLF, jeden wiersz na pozycję dokumentu; tekst wpisany przez osobę zaczynający się od `=`, `+`, `-`, `@` dostaje apostrof (ochrona przed formułą w Excelu). Nazwy jednostek pochodzą z sesji przeglądarki; przez sam token Bearer w pliku zostaje identyfikator jednostki.
+- **Termin przechowywania:** karty wydatku i przychodu mają `retainUntil`, czyli 31 grudnia szóstego roku po roku daty dokumentu (`documentRetentionUntil` w `packages/contracts/src/reports.ts`).
+
 Trasy logowania BFF (poza `/api/v1`, bez koperty JSON): `GET /api/auth/sign-in`, `GET /api/auth/callback`, `POST /api/auth/sign-out`.
 
 ## Zasady widoczności, kwot i kursów NBP
@@ -74,8 +87,8 @@ Trasy logowania BFF (poza `/api/v1`, bez koperty JSON): `GET /api/auth/sign-in`,
 
 ## Kontrakty i klient
 
-- `packages/contracts`: wspólne schematy Zod (`expenses.ts`, `incomes.ts`, `budgets.ts`, `pagination.ts`, `index.ts`), `ApiErrorResponse`, `apiSuccessSchema`, `apiListSuccessSchema`, `Health`, `Capabilities`, `Me` oraz `permissions.ts`.
-- `packages/client`: `createClient({ baseUrl, getToken, fetch })` z metodami `session`, `units`, `categories`, `expenses` (z `budgetImpact`), `incomeCategories`, `incomes`, `budgets` i `inbox`, rzucający `ApiError` przy odpowiedziach błędów i błędach sieci.
+- `packages/contracts`: wspólne schematy Zod (`expenses.ts`, `incomes.ts`, `budgets.ts`, `reports.ts`, `pagination.ts`, `index.ts`), `ApiErrorResponse`, `apiSuccessSchema`, `apiListSuccessSchema`, `Health`, `Capabilities`, `Me` oraz `permissions.ts`.
+- `packages/client`: `createClient({ baseUrl, getToken, fetch })` z metodami `session`, `units`, `categories`, `expenses` (z `budgetImpact`), `incomeCategories`, `incomes`, `budgets`, `inbox`, `reports` (z `summaryCsvUrl`) i `exports` (`accountingUrl`), rzucający `ApiError` przy odpowiedziach błędów i błędach sieci.
 
 ## Zestawy testów
 
@@ -90,5 +103,6 @@ Testy bez bazy danych (działają z atrapą `createFakeCore` z `@monorise-team/t
 - `apps/web/test/core-machine.test.ts`, `core-registration.test.ts`, `core-resilience.test.ts`: token maszynowy, rejestracja manifestu i ról, ponawianie żądań i stronicowanie katalogu.
 - `apps/web/test/event-feed.test.ts`: odbiór zdarzeń z Core, deduplikacja, kursor i konfiguracja `FYNRAFINANCE_EVENT_FEED_INTERVAL_MS`.
 - `apps/web/test/hosts.test.ts`, `app-views.test.ts`: routing po hoście, parsowanie hashów i logika dostępu w powłoce.
+- `apps/web/test/csv.test.ts`: kwoty z przecinkiem, cudzysłowy i ochrona przed formułą w CSV.
 
-Testy wymagające PostgreSQL: `packages/db/test/rls.test.ts`, `packages/db/test/expenses.test.ts`, `apps/web/test/tenant-isolation.test.ts`, `apps/web/test/expenses-api.test.ts` oraz `apps/web/test/budgets-incomes-api.test.ts` (przychody z wpisem w dzienniku, próg 80% z e-mailem i skrzynką, ponowne działanie progu po zmianie kwoty, odmowy).
+Testy wymagające PostgreSQL: `packages/db/test/rls.test.ts`, `packages/db/test/expenses.test.ts`, `apps/web/test/tenant-isolation.test.ts`, `apps/web/test/expenses-api.test.ts` oraz `apps/web/test/budgets-incomes-api.test.ts` (przychody z wpisem w dzienniku, próg 80% z e-mailem i skrzynką, ponowne działanie progu po zmianie kwoty, odmowy) i `apps/web/test/reports-export-api.test.ts` (sumy raportu w zakresie z poddrzewem, pozycja bez kursu, CSV, ZIP z dokumentami i wpisem w dzienniku, odmowy).

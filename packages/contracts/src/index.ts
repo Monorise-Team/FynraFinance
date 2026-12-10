@@ -136,5 +136,7 @@ export const Me = z.object({
 });
 export type Me = z.infer<typeof Me>;
 
+export * from "./budgets.js";
 export * from "./expenses.js";
+export * from "./incomes.js";
 export * from "./permissions.js";

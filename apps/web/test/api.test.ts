@@ -20,6 +20,7 @@ import { route } from "@/server/api";
 import { getAuth, requireUser } from "@/server/auth";
 import { resetMachineCoreTokenCache } from "@/server/core";
 import {
+  CORE_AUDIT_WRITE_SCOPE,
   CORE_DIRECTORY_READ_SCOPE,
   CORE_EVENTS_READ_SCOPE,
   CORE_EVENTS_PUBLISH_SCOPE,
@@ -144,6 +145,7 @@ beforeAll(async () => {
           CORE_EVENTS_READ_SCOPE,
           CORE_EVENTS_PUBLISH_SCOPE,
           CORE_NOTIFICATIONS_SEND_SCOPE,
+          CORE_AUDIT_WRITE_SCOPE,
         ],
       },
     ],

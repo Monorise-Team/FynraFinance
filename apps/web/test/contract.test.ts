@@ -20,9 +20,12 @@ import {
 import { FYNRAFINANCE_PERMISSIONS } from "@fynrafinance/contracts";
 import { NextRequest } from "next/server";
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
+import * as budgetById from "@/app/api/v1/budgets/[id]/route";
+import * as budgets from "@/app/api/v1/budgets/route";
 import * as expenseCategoryById from "@/app/api/v1/expense-categories/[id]/route";
 import * as expenseCategories from "@/app/api/v1/expense-categories/route";
 import * as expenseApprove from "@/app/api/v1/expenses/[id]/approve/route";
+import * as expenseBudgetImpact from "@/app/api/v1/expenses/[id]/budget-impact/route";
 import * as expenseDocumentById from "@/app/api/v1/expenses/[id]/documents/[documentId]/route";
 import * as expenseDocuments from "@/app/api/v1/expenses/[id]/documents/route";
 import * as expenseExchangeRate from "@/app/api/v1/expenses/[id]/exchange-rate/route";
@@ -33,12 +36,24 @@ import * as expenseSubmit from "@/app/api/v1/expenses/[id]/submit/route";
 import * as expenseWithdraw from "@/app/api/v1/expenses/[id]/withdraw/route";
 import * as expenses from "@/app/api/v1/expenses/route";
 import * as health from "@/app/api/v1/health/route";
+import * as inboxItemById from "@/app/api/v1/inbox/[id]/route";
+import * as inboxReadAll from "@/app/api/v1/inbox/read-all/route";
+import * as inbox from "@/app/api/v1/inbox/route";
+import * as inboxSummary from "@/app/api/v1/inbox/summary/route";
+import * as incomeCategoryById from "@/app/api/v1/income-categories/[id]/route";
+import * as incomeCategories from "@/app/api/v1/income-categories/route";
+import * as incomeDocumentById from "@/app/api/v1/incomes/[id]/documents/[documentId]/route";
+import * as incomeDocuments from "@/app/api/v1/incomes/[id]/documents/route";
+import * as incomeExchangeRate from "@/app/api/v1/incomes/[id]/exchange-rate/route";
+import * as incomeById from "@/app/api/v1/incomes/[id]/route";
+import * as incomes from "@/app/api/v1/incomes/route";
 import * as me from "@/app/api/v1/me/route";
 import * as units from "@/app/api/v1/units/route";
 import { route } from "@/server/api";
 import { requireUser } from "@/server/auth";
 import { resetMachineCoreTokenCache } from "@/server/core";
 import {
+  CORE_AUDIT_WRITE_SCOPE,
   CORE_DIRECTORY_READ_SCOPE,
   CORE_EVENTS_READ_SCOPE,
   CORE_EVENTS_PUBLISH_SCOPE,
@@ -110,6 +125,29 @@ const ROUTE_HANDLERS: Readonly<Record<string, AnyNextRouteHandler>> = {
   "POST /api/v1/expenses/{id}/documents": adapt(expenseDocuments.POST),
   "GET /api/v1/expenses/{id}/documents/{documentId}": adapt(expenseDocumentById.GET),
   "DELETE /api/v1/expenses/{id}/documents/{documentId}": adapt(expenseDocumentById.DELETE),
+  "GET /api/v1/expenses/{id}/budget-impact": adapt(expenseBudgetImpact.GET),
+  "GET /api/v1/income-categories": adapt(incomeCategories.GET),
+  "POST /api/v1/income-categories": adapt(incomeCategories.POST),
+  "PATCH /api/v1/income-categories/{id}": adapt(incomeCategoryById.PATCH),
+  "DELETE /api/v1/income-categories/{id}": adapt(incomeCategoryById.DELETE),
+  "GET /api/v1/incomes": adapt(incomes.GET),
+  "POST /api/v1/incomes": adapt(incomes.POST),
+  "GET /api/v1/incomes/{id}": adapt(incomeById.GET),
+  "PATCH /api/v1/incomes/{id}": adapt(incomeById.PATCH),
+  "DELETE /api/v1/incomes/{id}": adapt(incomeById.DELETE),
+  "PUT /api/v1/incomes/{id}/exchange-rate": adapt(incomeExchangeRate.PUT),
+  "POST /api/v1/incomes/{id}/documents": adapt(incomeDocuments.POST),
+  "GET /api/v1/incomes/{id}/documents/{documentId}": adapt(incomeDocumentById.GET),
+  "DELETE /api/v1/incomes/{id}/documents/{documentId}": adapt(incomeDocumentById.DELETE),
+  "GET /api/v1/budgets": adapt(budgets.GET),
+  "POST /api/v1/budgets": adapt(budgets.POST),
+  "GET /api/v1/budgets/{id}": adapt(budgetById.GET),
+  "PATCH /api/v1/budgets/{id}": adapt(budgetById.PATCH),
+  "DELETE /api/v1/budgets/{id}": adapt(budgetById.DELETE),
+  "GET /api/v1/inbox": adapt(inbox.GET),
+  "GET /api/v1/inbox/summary": adapt(inboxSummary.GET),
+  "PATCH /api/v1/inbox/{id}": adapt(inboxItemById.PATCH),
+  "POST /api/v1/inbox/read-all": adapt(inboxReadAll.POST),
 };
 
 const COMPILED_ROUTES: RoutePatternEntry[] = Object.entries(ROUTE_HANDLERS)
@@ -197,6 +235,7 @@ beforeAll(async () => {
           CORE_EVENTS_READ_SCOPE,
           CORE_EVENTS_PUBLISH_SCOPE,
           CORE_NOTIFICATIONS_SEND_SCOPE,
+          CORE_AUDIT_WRITE_SCOPE,
         ],
       },
     ],
@@ -269,11 +308,54 @@ await defineProductContractTests({
       path: `/api/v1/expenses/${DUMMY_UUID_1}/documents/${DUMMY_UUID_2}`,
       skipPermissionCheck: true,
     },
+    // Karty przychodów, budżetów i wpływ na budżet: bez prawa odczytu `404 NOT_FOUND` (bez ujawniania istnienia)
+    { method: "GET", path: `/api/v1/expenses/${DUMMY_UUID_1}/budget-impact`, skipPermissionCheck: true },
+    { method: "GET", path: "/api/v1/income-categories", skipPermissionCheck: true },
+    { method: "POST", path: "/api/v1/income-categories", body: { name: "Kategoria" } },
+    { method: "PATCH", path: `/api/v1/income-categories/${DUMMY_UUID_1}`, body: { name: "Zmieniona" } },
+    { method: "DELETE", path: `/api/v1/income-categories/${DUMMY_UUID_1}` },
+    { method: "GET", path: "/api/v1/incomes" },
+    { method: "POST", path: "/api/v1/incomes", body: {} },
+    { method: "GET", path: `/api/v1/incomes/${DUMMY_UUID_1}`, skipPermissionCheck: true },
+    {
+      method: "PATCH",
+      path: `/api/v1/incomes/${DUMMY_UUID_1}`,
+      body: { customerName: "Acme" },
+      skipPermissionCheck: true,
+    },
+    { method: "DELETE", path: `/api/v1/incomes/${DUMMY_UUID_1}`, skipPermissionCheck: true },
+    {
+      method: "PUT",
+      path: `/api/v1/incomes/${DUMMY_UUID_1}/exchange-rate`,
+      body: { rate: "4.3000", date: "2026-12-04" },
+      skipPermissionCheck: true,
+    },
+    { method: "POST", path: `/api/v1/incomes/${DUMMY_UUID_1}/documents`, skipPermissionCheck: true },
+    {
+      method: "GET",
+      path: `/api/v1/incomes/${DUMMY_UUID_1}/documents/${DUMMY_UUID_2}`,
+      skipPermissionCheck: true,
+    },
+    {
+      method: "DELETE",
+      path: `/api/v1/incomes/${DUMMY_UUID_1}/documents/${DUMMY_UUID_2}`,
+      skipPermissionCheck: true,
+    },
+    { method: "GET", path: "/api/v1/budgets?year=2026" },
+    { method: "POST", path: "/api/v1/budgets", body: {} },
+    { method: "GET", path: `/api/v1/budgets/${DUMMY_UUID_1}`, skipPermissionCheck: true },
+    { method: "PATCH", path: `/api/v1/budgets/${DUMMY_UUID_1}`, body: { amount: 1000 }, skipPermissionCheck: true },
+    { method: "DELETE", path: `/api/v1/budgets/${DUMMY_UUID_1}`, skipPermissionCheck: true },
+    // Skrzynka jest osobista: wymaga tylko dostępu do FynraFinance
+    { method: "GET", path: "/api/v1/inbox", skipPermissionCheck: true },
+    { method: "GET", path: "/api/v1/inbox/summary", skipPermissionCheck: true },
+    { method: "PATCH", path: `/api/v1/inbox/${DUMMY_UUID_1}`, body: { read: true }, skipPermissionCheck: true },
+    { method: "POST", path: "/api/v1/inbox/read-all", skipPermissionCheck: true },
   ],
   openApi: () => buildOpenApiDocument(),
   openApiOptions: {
-    rawResponseOperations: ["downloadExpenseDocument"],
-    nonPaginatedOperations: ["listExpenseCategories"],
+    rawResponseOperations: ["downloadExpenseDocument", "downloadIncomeDocument"],
+    nonPaginatedOperations: ["listExpenseCategories", "listIncomeCategories", "listBudgets", "getExpenseBudgetImpact"],
   },
 });
 

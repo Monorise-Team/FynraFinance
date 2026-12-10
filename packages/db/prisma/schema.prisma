@@ -1,4 +1,5 @@
-// Baza fynra_finance (ADR-0096, ADR-0111): sesje przeglądarki i kanał zdarzeń Core (etap 0), wydatki (etap 1).
+// Baza fynra_finance (ADR-0096, ADR-0111): sesje przeglądarki i kanał zdarzeń Core (etap 0), wydatki (etap 1),
+// przychody, budżety i skrzynka (etap 2).
 // Osoba, pracownik i firma pochodzą z MonoriseCore (sub, employee_id i org_id z tokenu), więc FynraFinance nie ma własnych kont.
 // Schemat "auth": sesje przeglądarki (BFF, @monorise-team/auth). Szukamy ich po skrócie identyfikatora z ciasteczka,
 // zanim wiadomo, czyja to sesja, więc są bez RLS; tokeny w środku są zaszyfrowane.
@@ -122,6 +123,7 @@ model ExpenseCategory {
   createdAt      DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
   updatedAt      DateTime  @updatedAt @map("updated_at") @db.Timestamptz(3)
   expenses       Expense[]
+  budgets        Budget[]
 
   @@unique([organizationId, id])
   @@index([organizationId, position])
@@ -263,5 +265,174 @@ model ExchangeRate {
 
   @@id([currency, effectiveDate])
   @@map("exchange_rates")
+  @@schema("public")
+}
+
+// ── Etap 2: przychody, budżety i skrzynka (ADR-0111) ────────────────────────────────────────────────
+// Przychód wpisuje księgowość (entries.manage) bez akceptacji; kwoty i kurs jak w wydatkach.
+// Budżet jednostki Core (z poddrzewem) na miesiąc, kwartał albo rok, w groszach netto w złotych; kategoria
+// kosztów opcjonalna (bez niej budżet obejmuje wszystkie wydatki jednostki). Jeden budżet na jednostkę,
+// kategorię i okres: unikalny indeks z NULLS NOT DISTINCT jest w migracji.
+
+enum BudgetPeriod {
+  MONTH
+  QUARTER
+  YEAR
+
+  @@schema("public")
+}
+
+enum InboxItemKind {
+  BUDGET_THRESHOLD
+
+  @@schema("public")
+}
+
+model IncomeCategory {
+  id             String   @id @db.Uuid
+  organizationId String   @map("organization_id") @db.Uuid
+  name           String
+  active         Boolean  @default(true)
+  position       Int      @default(0)
+  createdAt      DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt      DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+  incomes        Income[]
+
+  @@unique([organizationId, id])
+  @@index([organizationId, position])
+  @@map("income_categories")
+  @@schema("public")
+}
+
+model Income {
+  id                 String              @id @db.Uuid
+  organizationId     String              @map("organization_id") @db.Uuid
+  unitId             String              @map("unit_id") @db.Uuid
+  categoryId         String              @map("category_id") @db.Uuid
+  customerName       String              @map("customer_name")
+  customerTaxId      String?             @map("customer_tax_id")
+  documentNumber     String?             @map("document_number")
+  documentDate       DateTime            @map("document_date") @db.Date
+  description        String?
+  currency           String              @default("PLN") @db.Char(3)
+  exchangeRate       Decimal?            @map("exchange_rate") @db.Decimal(14, 8)
+  exchangeRateDate   DateTime?           @map("exchange_rate_date") @db.Date
+  exchangeRateTable  String?             @map("exchange_rate_table")
+  exchangeRateSource ExchangeRateSource? @map("exchange_rate_source")
+  createdByAccountId String              @map("created_by_account_id") @db.Uuid
+  updatedByAccountId String              @map("updated_by_account_id") @db.Uuid
+  createdAt          DateTime            @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt          DateTime            @updatedAt @map("updated_at") @db.Timestamptz(3)
+  category           IncomeCategory      @relation(fields: [organizationId, categoryId], references: [organizationId, id], onDelete: Restrict)
+  lines              IncomeLine[]
+  documents          IncomeDocument[]
+
+  @@unique([organizationId, id])
+  @@index([organizationId, documentDate, id])
+  @@index([organizationId, unitId, documentDate])
+  @@index([organizationId, categoryId])
+  @@map("incomes")
+  @@schema("public")
+}
+
+model IncomeLine {
+  id             String   @id @db.Uuid
+  organizationId String   @map("organization_id") @db.Uuid
+  incomeId       String   @map("income_id") @db.Uuid
+  position       Int
+  description    String?
+  netAmount      BigInt   @map("net_amount")
+  vatRate        VatRate  @map("vat_rate")
+  vatAmount      BigInt   @map("vat_amount")
+  grossAmount    BigInt   @map("gross_amount")
+  netAmountPln   BigInt?  @map("net_amount_pln")
+  vatAmountPln   BigInt?  @map("vat_amount_pln")
+  grossAmountPln BigInt?  @map("gross_amount_pln")
+  createdAt      DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt      DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+  income         Income   @relation(fields: [organizationId, incomeId], references: [organizationId, id], onDelete: Cascade)
+
+  @@unique([organizationId, id])
+  @@unique([organizationId, incomeId, position])
+  @@map("income_lines")
+  @@schema("public")
+}
+
+model IncomeDocument {
+  id                  String   @id @db.Uuid
+  organizationId      String   @map("organization_id") @db.Uuid
+  incomeId            String   @map("income_id") @db.Uuid
+  fileName            String   @map("file_name")
+  contentType         String   @map("content_type")
+  sizeBytes           Int      @map("size_bytes")
+  sha256              String
+  storageKey          String   @unique @map("storage_key")
+  uploadedByAccountId String   @map("uploaded_by_account_id") @db.Uuid
+  createdAt           DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  income              Income   @relation(fields: [organizationId, incomeId], references: [organizationId, id], onDelete: Cascade)
+
+  @@unique([organizationId, id])
+  @@index([organizationId, incomeId, createdAt, id])
+  @@map("income_documents")
+  @@schema("public")
+}
+
+model Budget {
+  id                 String           @id @db.Uuid
+  organizationId     String           @map("organization_id") @db.Uuid
+  unitId             String           @map("unit_id") @db.Uuid
+  categoryId         String?          @map("category_id") @db.Uuid
+  period             BudgetPeriod
+  periodStart        DateTime         @map("period_start") @db.Date
+  amount             BigInt
+  note               String?
+  createdByAccountId String           @map("created_by_account_id") @db.Uuid
+  updatedByAccountId String           @map("updated_by_account_id") @db.Uuid
+  createdAt          DateTime         @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt          DateTime         @updatedAt @map("updated_at") @db.Timestamptz(3)
+  category           ExpenseCategory? @relation(fields: [organizationId, categoryId], references: [organizationId, id], onDelete: Restrict)
+  alerts             BudgetAlert[]
+
+  @@unique([organizationId, id])
+  @@index([organizationId, periodStart, unitId])
+  @@index([organizationId, categoryId])
+  @@map("budgets")
+  @@schema("public")
+}
+
+model BudgetAlert {
+  id             String      @id @db.Uuid
+  organizationId String      @map("organization_id") @db.Uuid
+  budgetId       String      @map("budget_id") @db.Uuid
+  threshold      Int         @db.SmallInt
+  spentAmount    BigInt      @map("spent_amount")
+  budgetAmount   BigInt      @map("budget_amount")
+  createdAt      DateTime    @default(now()) @map("created_at") @db.Timestamptz(3)
+  clearedAt      DateTime?   @map("cleared_at") @db.Timestamptz(3)
+  budget         Budget      @relation(fields: [organizationId, budgetId], references: [organizationId, id], onDelete: Cascade)
+  inboxItems     InboxItem[]
+
+  @@unique([organizationId, id])
+  @@index([organizationId, budgetId, createdAt, id])
+  @@map("budget_alerts")
+  @@schema("public")
+}
+
+model InboxItem {
+  id                 String        @id @db.Uuid
+  organizationId     String        @map("organization_id") @db.Uuid
+  recipientAccountId String        @map("recipient_account_id") @db.Uuid
+  kind               InboxItemKind
+  budgetAlertId      String?       @map("budget_alert_id") @db.Uuid
+  createdAt          DateTime      @default(now()) @map("created_at") @db.Timestamptz(3)
+  readAt             DateTime?     @map("read_at") @db.Timestamptz(3)
+  archivedAt         DateTime?     @map("archived_at") @db.Timestamptz(3)
+  budgetAlert        BudgetAlert?  @relation(fields: [organizationId, budgetAlertId], references: [organizationId, id], onDelete: Cascade)
+
+  @@unique([organizationId, id])
+  @@unique([organizationId, recipientAccountId, budgetAlertId])
+  @@index([organizationId, recipientAccountId, createdAt, id])
+  @@index([organizationId, budgetAlertId])
+  @@map("inbox_items")
   @@schema("public")
 }

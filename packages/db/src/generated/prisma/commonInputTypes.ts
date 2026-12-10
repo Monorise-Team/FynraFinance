@@ -405,6 +405,40 @@ export type DecimalWithAggregatesFilter<$PrismaModel = never> = {
   _max?: Prisma.NestedDecimalFilter<$PrismaModel>
 }
 
+export type EnumBudgetPeriodFilter<$PrismaModel = never> = {
+  equals?: $Enums.BudgetPeriod | Prisma.EnumBudgetPeriodFieldRefInput<$PrismaModel>
+  in?: $Enums.BudgetPeriod[] | Prisma.ListEnumBudgetPeriodFieldRefInput<$PrismaModel>
+  notIn?: $Enums.BudgetPeriod[] | Prisma.ListEnumBudgetPeriodFieldRefInput<$PrismaModel>
+  not?: Prisma.NestedEnumBudgetPeriodFilter<$PrismaModel> | $Enums.BudgetPeriod
+}
+
+export type EnumBudgetPeriodWithAggregatesFilter<$PrismaModel = never> = {
+  equals?: $Enums.BudgetPeriod | Prisma.EnumBudgetPeriodFieldRefInput<$PrismaModel>
+  in?: $Enums.BudgetPeriod[] | Prisma.ListEnumBudgetPeriodFieldRefInput<$PrismaModel>
+  notIn?: $Enums.BudgetPeriod[] | Prisma.ListEnumBudgetPeriodFieldRefInput<$PrismaModel>
+  not?: Prisma.NestedEnumBudgetPeriodWithAggregatesFilter<$PrismaModel> | $Enums.BudgetPeriod
+  _count?: Prisma.NestedIntFilter<$PrismaModel>
+  _min?: Prisma.NestedEnumBudgetPeriodFilter<$PrismaModel>
+  _max?: Prisma.NestedEnumBudgetPeriodFilter<$PrismaModel>
+}
+
+export type EnumInboxItemKindFilter<$PrismaModel = never> = {
+  equals?: $Enums.InboxItemKind | Prisma.EnumInboxItemKindFieldRefInput<$PrismaModel>
+  in?: $Enums.InboxItemKind[] | Prisma.ListEnumInboxItemKindFieldRefInput<$PrismaModel>
+  notIn?: $Enums.InboxItemKind[] | Prisma.ListEnumInboxItemKindFieldRefInput<$PrismaModel>
+  not?: Prisma.NestedEnumInboxItemKindFilter<$PrismaModel> | $Enums.InboxItemKind
+}
+
+export type EnumInboxItemKindWithAggregatesFilter<$PrismaModel = never> = {
+  equals?: $Enums.InboxItemKind | Prisma.EnumInboxItemKindFieldRefInput<$PrismaModel>
+  in?: $Enums.InboxItemKind[] | Prisma.ListEnumInboxItemKindFieldRefInput<$PrismaModel>
+  notIn?: $Enums.InboxItemKind[] | Prisma.ListEnumInboxItemKindFieldRefInput<$PrismaModel>
+  not?: Prisma.NestedEnumInboxItemKindWithAggregatesFilter<$PrismaModel> | $Enums.InboxItemKind
+  _count?: Prisma.NestedIntFilter<$PrismaModel>
+  _min?: Prisma.NestedEnumInboxItemKindFilter<$PrismaModel>
+  _max?: Prisma.NestedEnumInboxItemKindFilter<$PrismaModel>
+}
+
 export type NestedStringFilter<$PrismaModel = never> = {
   equals?: string | Prisma.StringFieldRefInput<$PrismaModel>
   in?: string[] | Prisma.ListStringFieldRefInput<$PrismaModel>
@@ -814,6 +848,40 @@ export type NestedDecimalWithAggregatesFilter<$PrismaModel = never> = {
   _sum?: Prisma.NestedDecimalFilter<$PrismaModel>
   _min?: Prisma.NestedDecimalFilter<$PrismaModel>
   _max?: Prisma.NestedDecimalFilter<$PrismaModel>
+}
+
+export type NestedEnumBudgetPeriodFilter<$PrismaModel = never> = {
+  equals?: $Enums.BudgetPeriod | Prisma.EnumBudgetPeriodFieldRefInput<$PrismaModel>
+  in?: $Enums.BudgetPeriod[] | Prisma.ListEnumBudgetPeriodFieldRefInput<$PrismaModel>
+  notIn?: $Enums.BudgetPeriod[] | Prisma.ListEnumBudgetPeriodFieldRefInput<$PrismaModel>
+  not?: Prisma.NestedEnumBudgetPeriodFilter<$PrismaModel> | $Enums.BudgetPeriod
+}
+
+export type NestedEnumBudgetPeriodWithAggregatesFilter<$PrismaModel = never> = {
+  equals?: $Enums.BudgetPeriod | Prisma.EnumBudgetPeriodFieldRefInput<$PrismaModel>
+  in?: $Enums.BudgetPeriod[] | Prisma.ListEnumBudgetPeriodFieldRefInput<$PrismaModel>
+  notIn?: $Enums.BudgetPeriod[] | Prisma.ListEnumBudgetPeriodFieldRefInput<$PrismaModel>
+  not?: Prisma.NestedEnumBudgetPeriodWithAggregatesFilter<$PrismaModel> | $Enums.BudgetPeriod
+  _count?: Prisma.NestedIntFilter<$PrismaModel>
+  _min?: Prisma.NestedEnumBudgetPeriodFilter<$PrismaModel>
+  _max?: Prisma.NestedEnumBudgetPeriodFilter<$PrismaModel>
+}
+
+export type NestedEnumInboxItemKindFilter<$PrismaModel = never> = {
+  equals?: $Enums.InboxItemKind | Prisma.EnumInboxItemKindFieldRefInput<$PrismaModel>
+  in?: $Enums.InboxItemKind[] | Prisma.ListEnumInboxItemKindFieldRefInput<$PrismaModel>
+  notIn?: $Enums.InboxItemKind[] | Prisma.ListEnumInboxItemKindFieldRefInput<$PrismaModel>
+  not?: Prisma.NestedEnumInboxItemKindFilter<$PrismaModel> | $Enums.InboxItemKind
+}
+
+export type NestedEnumInboxItemKindWithAggregatesFilter<$PrismaModel = never> = {
+  equals?: $Enums.InboxItemKind | Prisma.EnumInboxItemKindFieldRefInput<$PrismaModel>
+  in?: $Enums.InboxItemKind[] | Prisma.ListEnumInboxItemKindFieldRefInput<$PrismaModel>
+  notIn?: $Enums.InboxItemKind[] | Prisma.ListEnumInboxItemKindFieldRefInput<$PrismaModel>
+  not?: Prisma.NestedEnumInboxItemKindWithAggregatesFilter<$PrismaModel> | $Enums.InboxItemKind
+  _count?: Prisma.NestedIntFilter<$PrismaModel>
+  _min?: Prisma.NestedEnumInboxItemKindFilter<$PrismaModel>
+  _max?: Prisma.NestedEnumInboxItemKindFilter<$PrismaModel>
 }
 
 

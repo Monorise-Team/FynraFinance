@@ -65,6 +65,21 @@ Core jest źródłem tożsamości, pracowników, jednostek i przełożonych; jed
   - Brutto = netto + VAT; stawki bez VAT mają VAT równy zero.
   - Wydatek tworzy tylko jego autor, a usunąć można tylko własny szkic (polityki `own_expense_insert` i `own_draft_delete`). Kto może akceptować i rozliczać, sprawdza serwer z migawki uprawnień Core.
 
+## Model danych przychodów, budżetów i skrzynki (etap 2a, `packages/db`)
+
+- **Tabele z RLS po `organization_id`** (migracja `20261210120000_incomes_budgets`):
+  - `income_categories`: kategorie przychodów, osobne od kategorii kosztów; `ensureDefaultIncomeCategories(tx, organizationId)` dodaje gotową listę (`DEFAULT_INCOME_CATEGORIES`).
+  - `incomes`, `income_lines`, `income_documents`: przychód bez akceptacji (jednostka, kategoria, klient i NIP, numer i data dokumentu, waluta i kurs jak w wydatkach), kto dodał i kto ostatnio zmienił; klucz dokumentu `incomes/<firma>/<przychód>/<dokument>`.
+  - `budgets`: budżet jednostki Core na miesiąc, kwartał albo rok (`MONTH`, `QUARTER`, `YEAR` od pierwszego dnia okresu), w groszach netto w złotych; kategoria kosztów opcjonalna (bez niej cała jednostka). Wykonanie liczy serwer z wydatków.
+  - `budget_alerts`: ostrzeżenie przy 80% albo 100% z wykonaniem i kwotą budżetu z chwili przekroczenia; wygaszone (`cleared_at`) zostaje w historii.
+  - `inbox_items`: skrzynka FynraFinance; na razie wpisy `BUDGET_THRESHOLD` wskazujące ostrzeżenie.
+- **Baza pilnuje sama:**
+  - Jeden budżet na jednostkę, kategorię i okres (`NULLS NOT DISTINCT`, więc także jeden bez kategorii); okres zaczyna się pierwszego dnia miesiąca, kwartału albo roku.
+  - Jedno aktywne ostrzeżenie na budżet i próg, zapisane tylko po osiągnięciu progu.
+  - Przychód i budżet dodaje oraz zmienia zalogowana osoba w swoim imieniu (polityki `own_income_*` i `own_budget_*`); kategorii kosztów użytej w budżecie nie da się usunąć.
+  - Wpisy skrzynki dla innych osób serwer dodaje przez `createMany` (bez `RETURNING`), ale czytać i oznaczać je może tylko adresat (`own_inbox_select`, `own_inbox_update`); zmienić można tylko `read_at` i `archived_at`.
+  - Kto może ustawiać budżety i wpisywać przychody, sprawdza serwer z migawki uprawnień Core (etapy 2b i 2c).
+
 ## Powłoka aplikacji (`apps/web/src/app/app/`)
 
 - Korzysta wyłącznie z `@monorise-team/ui` i tokenów `@monorise-team/tokens` (ADR-0091).

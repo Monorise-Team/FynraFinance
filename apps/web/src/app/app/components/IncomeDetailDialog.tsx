@@ -160,7 +160,7 @@ export function IncomeDetailDialog({
               <p className="text-sm whitespace-pre-line text-text-primary">{income.description}</p>
             ) : null}
 
-            <DocumentsSection documents={income.documents} />
+            <DocumentsSection documents={income.documents} retainUntil={income.retainUntil} />
 
             <p className="text-xs text-text-tertiary">
               Dodane {formatDateTime(income.createdAt)}
@@ -179,7 +179,7 @@ export function IncomeDetailDialog({
               if (!open) setPending(null);
             }}
             title="Usunąć przychód?"
-            description="Przychód i jego dokumenty znikną na stałe. W dzienniku firmy zostanie wpis, kto i kiedy go usunął. Tego nie da się cofnąć."
+            description={`Przychód i jego dokumenty znikną na stałe. W dzienniku firmy zostanie wpis, kto i kiedy go usunął. Tego nie da się cofnąć. Usuwaj tylko pomyłki: dokument trzeba przechowywać do ${formatDate(income.retainUntil)}.`}
             confirmLabel="Usuń przychód"
             danger
             onConfirm={() => {

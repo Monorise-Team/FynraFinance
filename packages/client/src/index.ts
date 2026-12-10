@@ -326,6 +326,7 @@ export function createClient({ baseUrl = "", getToken, fetch: fetchImpl = fetch 
 
 export {
   BUDGET_ALERT_THRESHOLDS,
+  MAX_EXPORT_DOCUMENTS,
   BUDGET_PERIODS,
   DOCUMENT_CONTENT_TYPES,
   EXCHANGE_RATE_SOURCES,
@@ -386,8 +387,12 @@ export {
   type PaginatedResult,
   type AccountingExportQuery,
   type RejectExpenseInput,
+  type ReportCategoryRow,
+  type ReportMonthRow,
   type ReportSummary,
   type ReportSummaryQuery,
+  type ReportTotals,
+  type ReportUnitRow,
   type SetExchangeRateInput,
   type Unit,
   type UnitsDirectory,

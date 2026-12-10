@@ -13,6 +13,7 @@ import {
 import { Banner, ThemeProvider, ToastProvider, useToast } from "@monorise-team/ui";
 import { useCallback, useEffect, useMemo, useState, useSyncExternalStore, type ReactNode } from "react";
 import { AppearanceView } from "./AppearanceView";
+import { AccountingExportDialog } from "./components/AccountingExportDialog";
 import { currentYearInPoland } from "./budget-ui";
 import { BudgetDetailDialog } from "./components/BudgetDetailDialog";
 import { BudgetEditorDialog } from "./components/BudgetEditorDialog";
@@ -24,6 +25,7 @@ import { IncomeDetailDialog } from "./components/IncomeDetailDialog";
 import { IncomeEditorDialog } from "./components/IncomeEditorDialog";
 import { IncomesView } from "./components/IncomesView";
 import { InboxView } from "./components/InboxView";
+import { ReportsView } from "./components/ReportsView";
 import { SettingsView } from "./components/SettingsView";
 import { useLoad } from "./components/use-load";
 import { FynraFinanceShell } from "./FynraFinanceShell";
@@ -253,6 +255,7 @@ function SignedInApp({
   const [budgetEditor, setBudgetEditor] = useState<BudgetEditorState>(null);
   const [budgetDetailId, setBudgetDetailId] = useState<string | null>(null);
   const [budgetYear, setBudgetYear] = useState(() => currentYearInPoland());
+  const [exportOpen, setExportOpen] = useState(false);
   const [unreadCount, setUnreadCount] = useState(0);
   const [expensesPreset, setExpensesPreset] = useState<{ key: number; status: ExpenseStatus | "" }>(() => ({
     key: 0,
@@ -349,6 +352,20 @@ function SignedInApp({
     setBudgetEditor({ budget: null });
   }, [capabilities.manageBudgets, closeDialogs, onNavigate]);
 
+  const openExport = useCallback(() => {
+    if (!capabilities.manageEntries) return;
+    closeDialogs();
+    setExportOpen(true);
+  }, [capabilities.manageEntries, closeDialogs]);
+
+  const handleExported = useCallback(
+    (fileName: string) => {
+      setExportOpen(false);
+      toast.toast({ tone: "success", title: "Eksport pobrany.", description: fileName });
+    },
+    [toast],
+  );
+
   const openApprovals = useCallback(() => {
     setExpensesPreset((previous) => ({ key: previous.key + 1, status: "SUBMITTED" }));
     onNavigate("expenses");
@@ -426,6 +443,7 @@ function SignedInApp({
         version={dataVersion}
         initialStatus={expensesPreset.status}
         onOpen={setDetailId}
+        onExport={openExport}
       />
     );
   } else if (view === "incomes") {
@@ -451,6 +469,16 @@ function SignedInApp({
         onYearChange={setBudgetYear}
         onAdd={openAddBudget}
         onOpen={setBudgetDetailId}
+      />
+    );
+  } else if (view === "reports") {
+    content = (
+      <ReportsView
+        client={client}
+        capabilities={capabilities}
+        units={unitList}
+        version={dataVersion}
+        onExport={openExport}
       />
     );
   } else if (view === "inbox") {
@@ -493,6 +521,7 @@ function SignedInApp({
       onAddExpense={openAddExpense}
       onAddIncome={openAddIncome}
       onAddBudget={openAddBudget}
+      onOpenExport={openExport}
       onOpenApprovals={openApprovals}
       onRefresh={handleRefresh}
       onSignOut={onSignOut}
@@ -591,6 +620,14 @@ function SignedInApp({
           defaultYear={budgetYear}
           onClose={() => setBudgetEditor(null)}
           onSaved={handleBudgetSaved}
+        />
+      ) : null}
+      {exportOpen ? (
+        <AccountingExportDialog
+          client={client}
+          units={unitList}
+          onClose={() => setExportOpen(false)}
+          onDone={handleExported}
         />
       ) : null}
     </FynraFinanceShell>

@@ -428,7 +428,7 @@ function ExpenseBody({
 
       {budgetSlot}
 
-      <DocumentsSection documents={expense.documents} />
+      <DocumentsSection documents={expense.documents} retainUntil={expense.retainUntil} />
 
       <section className="flex flex-col gap-2">
         <h3 className="text-sm font-semibold text-text-primary">Historia</h3>

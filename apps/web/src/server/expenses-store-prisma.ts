@@ -255,7 +255,7 @@ export const prismaExpensesStore: ExpensesStore = {
           throw new ApiFailure(
             409,
             "CATEGORY_IN_USE",
-            "Kategoria jest używana przez wydatki i nie można jej usunąć — możesz ją wyłączyć",
+            "Kategoria jest używana przez wydatki albo budżety i nie można jej usunąć — możesz ją wyłączyć",
           );
         }
         throw error;

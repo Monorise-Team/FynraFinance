@@ -24,11 +24,27 @@ interface ShownDocument {
   downloadUrl: string;
 }
 
-/** Sekcja „Dokumenty” w karcie: podgląd zdjęć i linki do pobrania. */
-export function DocumentsSection({ documents }: { documents: readonly ShownDocument[] }) {
+/**
+ * Sekcja „Dokumenty” w karcie: podgląd zdjęć i linki do pobrania, z terminem przechowywania
+ * (31 grudnia szóstego roku po roku dokumentu, np. dokument z 2027 do 31.12.2033).
+ */
+export function DocumentsSection({
+  documents,
+  retainUntil,
+}: {
+  documents: readonly ShownDocument[];
+  retainUntil?: string | null;
+}) {
   return (
     <section className="flex flex-col gap-2">
-      <h3 className="text-sm font-semibold text-text-primary">Dokumenty</h3>
+      <div className="flex flex-col gap-0.5">
+        <h3 className="text-sm font-semibold text-text-primary">Dokumenty</h3>
+        {retainUntil ? (
+          <p className="text-xs text-text-tertiary">
+            Dokument przechowujemy do {formatDate(retainUntil)} (przepisy podatkowe i o rachunkowości).
+          </p>
+        ) : null}
+      </div>
       {documents.length === 0 ? (
         <p className="text-sm text-text-secondary">Brak dokumentu.</p>
       ) : (

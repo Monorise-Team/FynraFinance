@@ -1,12 +1,14 @@
 import type { Capabilities } from "@fynrafinance/client";
 
-export type AppView = "myExpenses" | "expenses" | "incomes" | "budgets" | "inbox" | "settings" | "appearance";
+export type AppView =
+  "myExpenses" | "expenses" | "incomes" | "budgets" | "reports" | "inbox" | "settings" | "appearance";
 
 export const VIEW_HASHES: Record<AppView, string> = {
   myExpenses: "#moje-wydatki",
   expenses: "#wydatki",
   incomes: "#przychody",
   budgets: "#budzety",
+  reports: "#raporty",
   inbox: "#skrzynka",
   settings: "#ustawienia",
   appearance: "#wyglad",
@@ -35,7 +37,7 @@ export function resolveAccessDenialMessage(capabilities: Capabilities): string |
 }
 
 /**
- * Zamienia fragment adresu (`#moje-wydatki`, `#wydatki`, `#przychody`, `#budzety`, `#skrzynka`, `#ustawienia`,
+ * Zamienia fragment adresu (`#moje-wydatki`, `#wydatki`, `#przychody`, `#budzety`, `#raporty`, `#skrzynka`, `#ustawienia`,
  * `#wyglad`) na aktywny widok aplikacji. Nieznany albo pusty fragment wraca do widoku „Moje wydatki”.
  */
 export function parseViewFromHash(hash: string): AppView {

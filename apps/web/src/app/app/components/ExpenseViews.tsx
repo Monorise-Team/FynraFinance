@@ -10,7 +10,7 @@ import {
   type Unit,
 } from "@fynrafinance/client";
 import { Button, Card, EmptyState, Select, TextField } from "@monorise-team/ui";
-import { Plus, Receipt, Wallet } from "lucide-react";
+import { FileArchive, Plus, Receipt, Wallet } from "lucide-react";
 import { useMemo, useState, type ReactNode } from "react";
 import { EXPENSE_STATUS_LABELS, orderUnitsAsTree } from "../expense-ui";
 import { ExpenseList } from "./ExpenseList";
@@ -141,6 +141,7 @@ export function ExpensesView({
   version,
   initialStatus,
   onOpen,
+  onExport,
 }: {
   client: FynraFinanceClient;
   capabilities: Capabilities;
@@ -149,6 +150,7 @@ export function ExpensesView({
   version: number;
   initialStatus: ExpenseStatus | "";
   onOpen: (expenseId: string) => void;
+  onExport: () => void;
 }) {
   const [status, setStatus] = useState<ExpenseStatus | "">(initialStatus);
   const [unitId, setUnitId] = useState("");
@@ -195,6 +197,13 @@ export function ExpensesView({
           capabilities.manageEntries
             ? "Wydatki z Twoich jednostek: akceptacja, kursy walut i rozliczenie."
             : "Wydatki osób z Twoich jednostek. Szkice widzi tylko autor."
+        }
+        action={
+          capabilities.manageEntries ? (
+            <Button variant="outline" size="sm" icon={<FileArchive aria-hidden />} onClick={onExport}>
+              Eksport dla biura
+            </Button>
+          ) : undefined
         }
       />
       <Card surface="middle" className="flex flex-col gap-4 p-5">

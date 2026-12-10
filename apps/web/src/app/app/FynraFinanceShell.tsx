@@ -21,8 +21,10 @@ import {
 } from "@monorise-team/ui";
 import type { Capabilities } from "@fynrafinance/client";
 import {
+  BarChart3,
   Bell,
   ClipboardCheck,
+  FileArchive,
   HandCoins,
   Keyboard,
   Landmark,
@@ -38,6 +40,7 @@ import {
 } from "lucide-react";
 import { useMemo, useState, type ReactNode } from "react";
 import { VIEW_HASHES, canSeeBudgets, canSeeIncomes, type AppView } from "./app-views";
+import { canSeeReports } from "./report-ui";
 
 export interface FynraFinanceShellProps {
   organizationName: string;
@@ -52,6 +55,7 @@ export interface FynraFinanceShellProps {
   onAddExpense: () => void;
   onAddIncome: () => void;
   onAddBudget: () => void;
+  onOpenExport: () => void;
   onOpenApprovals: () => void;
   onRefresh: () => void;
   onSignOut: () => void;
@@ -75,6 +79,7 @@ export function FynraFinanceShell({
   onAddExpense,
   onAddIncome,
   onAddBudget,
+  onOpenExport,
   onOpenApprovals,
   onRefresh,
   onSignOut,
@@ -87,6 +92,8 @@ export function FynraFinanceShell({
   const canAddIncome = capabilities.manageEntries;
   const showBudgets = canSeeBudgets(capabilities);
   const canAddBudget = capabilities.manageBudgets;
+  const showReports = canSeeReports(capabilities);
+  const canExport = capabilities.manageEntries;
   const canManageSettings = capabilities.manageSettings;
   const palette = useCommandPalette();
   const [helpOpen, setHelpOpen] = useState(false);
@@ -99,6 +106,7 @@ export function FynraFinanceShell({
       ...(canApprove ? [{ shortcut: "g a", handler: onOpenApprovals }] : []),
       ...(showIncomes ? [{ shortcut: "g p", handler: () => onNavigate("incomes") }] : []),
       ...(showBudgets ? [{ shortcut: "g b", handler: () => onNavigate("budgets") }] : []),
+      ...(showReports ? [{ shortcut: "g r", handler: () => onNavigate("reports") }] : []),
       ...(canManageSettings ? [{ shortcut: "g s", handler: () => onNavigate("settings") }] : []),
       { shortcut: "g w", handler: () => onNavigate("appearance") },
       ...(canAdd ? [{ shortcut: "n", handler: onAddExpense }] : []),
@@ -112,6 +120,7 @@ export function FynraFinanceShell({
       canSeeTeam,
       showIncomes,
       showBudgets,
+      showReports,
       canManageSettings,
     ],
   );
@@ -184,6 +193,18 @@ export function FynraFinanceShell({
             },
           ]
         : []),
+      ...(showReports
+        ? [
+            {
+              id: "go-reports",
+              label: "Raporty",
+              icon: <BarChart3 size={16} aria-hidden />,
+              shortcut: "g r",
+              keywords: ["raporty", "wynik", "zestawienie", "przychody i koszty", "rentownosc", "reports"],
+              onSelect: () => onNavigate("reports"),
+            },
+          ]
+        : []),
       ...(canManageSettings
         ? [
             {
@@ -249,6 +270,17 @@ export function FynraFinanceShell({
             },
           ]
         : []),
+      ...(canExport
+        ? [
+            {
+              id: "action-accounting-export",
+              label: "Eksport dla biura rachunkowego",
+              icon: <FileArchive size={16} aria-hidden />,
+              keywords: ["eksport", "biuro", "ksiegowa", "księgowa", "zip", "csv", "dokumenty", "miesiac"],
+              onSelect: onOpenExport,
+            },
+          ]
+        : []),
       {
         id: "action-refresh",
         label: "Odśwież",
@@ -277,6 +309,7 @@ export function FynraFinanceShell({
     onAddExpense,
     onAddIncome,
     onAddBudget,
+    onOpenExport,
     onOpenApprovals,
     onRefresh,
     onSignOut,
@@ -287,6 +320,8 @@ export function FynraFinanceShell({
     canAddIncome,
     showBudgets,
     canAddBudget,
+    showReports,
+    canExport,
     canManageSettings,
   ]);
 
@@ -308,13 +343,14 @@ export function FynraFinanceShell({
           ...(canApprove ? [{ label: "Wydatki do akceptacji", shortcut: "g a" }] : []),
           ...(showIncomes ? [{ label: "Przychody", shortcut: "g p" }] : []),
           ...(showBudgets ? [{ label: "Budżety", shortcut: "g b" }] : []),
+          ...(showReports ? [{ label: "Raporty", shortcut: "g r" }] : []),
           ...(canManageSettings ? [{ label: "Ustawienia", shortcut: "g s" }] : []),
           { label: "Wygląd", shortcut: "g w" },
         ],
       },
       ...(canAdd ? [{ category: "Wydatki", items: [{ label: "Dodaj wydatek", shortcut: "n" }] }] : []),
     ],
-    [canAdd, canApprove, canSeeTeam, showIncomes, showBudgets, canManageSettings],
+    [canAdd, canApprove, canSeeTeam, showIncomes, showBudgets, showReports, canManageSettings],
   );
 
   return (
@@ -361,6 +397,14 @@ export function FynraFinanceShell({
               icon={<PiggyBank aria-hidden />}
               label="Budżety"
               active={view === "budgets"}
+            />
+          ) : null}
+          {showReports ? (
+            <SidebarLink
+              href={VIEW_HASHES.reports}
+              icon={<BarChart3 aria-hidden />}
+              label="Raporty"
+              active={view === "reports"}
             />
           ) : null}
         </SidebarNav>

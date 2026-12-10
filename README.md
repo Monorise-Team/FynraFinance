@@ -8,7 +8,7 @@ Finanse firmy Monorise w przeglądarce: wydatki z dokumentami i akceptacją, prz
 | ---- | ------------------------------------------------------------------------------------------------------ | ------- |
 | 0    | szkielet: logowanie przez Core, `/me`, uprawnienia i role, kanał zdarzeń, powłoka aplikacji, strona    | w toku  |
 | 1    | wydatki: kategorie, dokumenty, kwoty netto/VAT/brutto w groszach, kurs NBP, akceptacja, rozliczenie    | w toku  |
-| 2    | przychody i budżety: budżety jednostek według kategorii, plan a wykonanie, ostrzeżenia przy 80% i 100% | w toku  |
+| 2    | przychody i budżety: budżety jednostek według kategorii, plan a wykonanie, ostrzeżenia przy 80% i 100% | gotowy  |
 | 3    | raporty i eksport: zestawienia według jednostek, wynik jednostki, eksport CSV dla biura rachunkowego   | później |
 
 ## Części

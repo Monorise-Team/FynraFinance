@@ -1,11 +1,13 @@
 import type { Capabilities } from "@fynrafinance/client";
 
-export type AppView = "myExpenses" | "expenses" | "budgets" | "settings" | "appearance";
+export type AppView = "myExpenses" | "expenses" | "incomes" | "budgets" | "inbox" | "settings" | "appearance";
 
 export const VIEW_HASHES: Record<AppView, string> = {
   myExpenses: "#moje-wydatki",
   expenses: "#wydatki",
+  incomes: "#przychody",
   budgets: "#budzety",
+  inbox: "#skrzynka",
   settings: "#ustawienia",
   appearance: "#wyglad",
 };
@@ -33,16 +35,23 @@ export function resolveAccessDenialMessage(capabilities: Capabilities): string |
 }
 
 /**
- * Zamienia fragment adresu (`#moje-wydatki`, `#wydatki`, `#budzety`, `#ustawienia`, `#wyglad`) na aktywny widok aplikacji.
- * Nieznany albo pusty fragment wraca do widoku „Moje wydatki”.
+ * Zamienia fragment adresu (`#moje-wydatki`, `#wydatki`, `#przychody`, `#budzety`, `#skrzynka`, `#ustawienia`,
+ * `#wyglad`) na aktywny widok aplikacji. Nieznany albo pusty fragment wraca do widoku „Moje wydatki”.
  */
 export function parseViewFromHash(hash: string): AppView {
   const normalized = hash.trim().toLowerCase();
-  if (normalized === VIEW_HASHES.appearance) return "appearance";
-  if (normalized === VIEW_HASHES.expenses) return "expenses";
-  if (normalized === VIEW_HASHES.budgets) return "budgets";
-  if (normalized === VIEW_HASHES.settings) return "settings";
-  return "myExpenses";
+  const match = (Object.entries(VIEW_HASHES) as [AppView, string][]).find(([, value]) => value === normalized);
+  return match ? match[0] : "myExpenses";
+}
+
+/** Czy osoba widzi przychody (podgląd raportów albo księgowanie). */
+export function canSeeIncomes(capabilities: Capabilities): boolean {
+  return capabilities.readReports || capabilities.manageEntries;
+}
+
+/** Czy osoba widzi budżety (podgląd albo ustawianie). */
+export function canSeeBudgets(capabilities: Capabilities): boolean {
+  return capabilities.readBudgets || capabilities.manageBudgets;
 }
 
 /** Usuwa przedrostek `/app` (przepisanie na hoście aplikacji), zapytanie i fragment ze ścieżki. */

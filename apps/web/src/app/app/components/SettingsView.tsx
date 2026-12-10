@@ -1,6 +1,6 @@
 "use client";
 
-import type { ExpenseCategory, FynraFinanceClient } from "@fynrafinance/client";
+import type { FynraFinanceClient } from "@fynrafinance/client";
 import {
   Badge,
   Banner,
@@ -14,15 +14,15 @@ import {
   useToast,
 } from "@monorise-team/ui";
 import { Pencil, Plus, Power, Tags, Trash2 } from "lucide-react";
-import { useCallback, useState, type FormEvent } from "react";
+import { useCallback, useMemo, useState, type FormEvent } from "react";
 import { formatApiError } from "../expense-ui";
 import { useLoad } from "./use-load";
 
 /**
- * Ustawienia → Kategorie wydatków (uprawnienie `settings.manage`): dodanie, zmiana nazwy, wyłączenie
- * i usunięcie. Wyłączona kategoria zostaje na starych wydatkach, ale nie da się jej wybrać w nowych.
+ * Ustawienia FynraFinance (uprawnienie `settings.manage` w całej firmie): kategorie wydatków
+ * i kategorie przychodów. Bez uprawnienia widok tylko wyjaśnia, kto zmienia ustawienia.
  */
-export function CategoriesView({
+export function SettingsView({
   client,
   canManage,
   onChanged,
@@ -31,16 +31,109 @@ export function CategoriesView({
   canManage: boolean;
   onChanged: () => void;
 }) {
+  const expenseApi = useMemo<CategoryApi>(
+    () => ({
+      list: () => client.categories.list({ includeInactive: "true" }),
+      create: (name) => client.categories.create({ name }),
+      update: (id, input) => client.categories.update(id, input),
+      delete: (id) => client.categories.delete(id),
+    }),
+    [client],
+  );
+  const incomeApi = useMemo<CategoryApi>(
+    () => ({
+      list: () => client.incomeCategories.list({ includeInactive: "true" }),
+      create: (name) => client.incomeCategories.create({ name }),
+      update: (id, input) => client.incomeCategories.update(id, input),
+      delete: (id) => client.incomeCategories.delete(id),
+    }),
+    [client],
+  );
+
+  if (!canManage) {
+    return (
+      <div className="flex flex-col gap-5">
+        <h1 className="text-xl font-semibold text-text-primary">Ustawienia</h1>
+        <Card surface="middle" className="p-6">
+          <EmptyState
+            icon={<Tags aria-hidden />}
+            title="Ustawienia zmienia księgowość"
+            description="Kategorie wydatków, kategorie przychodów i inne ustawienia firmy zmieniają osoby z uprawnieniem do ustawień FynraFinance."
+          />
+        </Card>
+      </div>
+    );
+  }
+
+  return (
+    <div className="flex flex-col gap-5">
+      <div className="flex flex-col gap-1">
+        <h1 className="text-xl font-semibold text-text-primary">Ustawienia</h1>
+        <p className="text-sm text-text-secondary">Ustawienia FynraFinance dla całej firmy.</p>
+      </div>
+      <CategoriesSection
+        api={expenseApi}
+        title="Kategorie wydatków"
+        description="Np. Paliwo, Podróże i noclegi, Szkolenia. Osoba wybiera kategorię przy dodawaniu wydatku, a budżety liczą się według kategorii."
+        placeholder="Np. Paliwo"
+        usedIn="wydatkach"
+        onChanged={onChanged}
+      />
+      <CategoriesSection
+        api={incomeApi}
+        title="Kategorie przychodów"
+        description="Np. Sprzedaż usług, Dotacje i dofinansowania, Odsetki. Księgowość wybiera kategorię przy wpisywaniu przychodu."
+        placeholder="Np. Sprzedaż usług"
+        usedIn="przychodach"
+        onChanged={onChanged}
+      />
+    </div>
+  );
+}
+
+interface CategoryItem {
+  id: string;
+  name: string;
+  active: boolean;
+}
+
+interface CategoryApi {
+  list: () => Promise<CategoryItem[]>;
+  create: (name: string) => Promise<unknown>;
+  update: (id: string, input: { name?: string; active?: boolean }) => Promise<unknown>;
+  delete: (id: string) => Promise<void>;
+}
+
+/**
+ * Lista kategorii z dodawaniem, zmianą nazwy, wyłączaniem i usuwaniem. Wyłączona kategoria zostaje
+ * na starych dokumentach, ale nie da się jej wybrać w nowych; użytej kategorii nie da się usunąć.
+ */
+function CategoriesSection({
+  api,
+  title,
+  description,
+  placeholder,
+  usedIn,
+  onChanged,
+}: {
+  api: CategoryApi;
+  title: string;
+  description: string;
+  placeholder: string;
+  /** Miejscownik, np. „wydatkach”, w zdaniu o kategorii, której nie da się usunąć. */
+  usedIn: string;
+  onChanged: () => void;
+}) {
   const toast = useToast();
   const [version, setVersion] = useState(0);
   const [name, setName] = useState("");
   const [working, setWorking] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [toRename, setToRename] = useState<ExpenseCategory | null>(null);
-  const [toDelete, setToDelete] = useState<ExpenseCategory | null>(null);
+  const [toRename, setToRename] = useState<CategoryItem | null>(null);
+  const [toDelete, setToDelete] = useState<CategoryItem | null>(null);
 
   const loaded = useLoad(
-    useCallback(() => client.categories.list({ includeInactive: "true" }), [client]),
+    useCallback(() => api.list(), [api]),
     String(version),
     "Nie udało się wczytać kategorii.",
   );
@@ -70,50 +163,28 @@ export function CategoriesView({
       return;
     }
     const added = await run(
-      () => client.categories.create({ name: trimmed }),
+      () => api.create(trimmed),
       `Dodano kategorię „${trimmed}”.`,
       "Nie udało się dodać kategorii.",
     );
     if (added) setName("");
   };
 
-  if (!canManage) {
-    return (
-      <div className="flex flex-col gap-5">
-        <h1 className="text-xl font-semibold text-text-primary">Ustawienia</h1>
-        <Card surface="middle" className="p-6">
-          <EmptyState
-            icon={<Tags aria-hidden />}
-            title="Ustawienia zmienia księgowość"
-            description="Kategorie wydatków i inne ustawienia firmy zmieniają osoby z uprawnieniem do ustawień FynraFinance."
-          />
-        </Card>
-      </div>
-    );
-  }
-
   const categories = loaded.value ?? [];
 
   return (
-    <div className="flex flex-col gap-5">
-      <div className="flex flex-col gap-1">
-        <h1 className="text-xl font-semibold text-text-primary">Ustawienia</h1>
-        <p className="text-sm text-text-secondary">Ustawienia FynraFinance dla całej firmy.</p>
-      </div>
+    <>
       <Card surface="middle" className="flex flex-col gap-4 p-5">
         <div className="flex flex-col gap-0.5">
-          <h2 className="text-base font-semibold text-text-primary">Kategorie wydatków</h2>
-          <p className="text-sm text-text-secondary">
-            Np. Paliwo, Podróże i noclegi, Szkolenia. Osoba wybiera kategorię przy dodawaniu wydatku, a budżety liczą
-            się według kategorii.
-          </p>
+          <h2 className="text-base font-semibold text-text-primary">{title}</h2>
+          <p className="text-sm text-text-secondary">{description}</p>
         </div>
 
         <form onSubmit={(event) => void handleAdd(event)} className="flex flex-wrap items-end gap-2">
           <div className="min-w-56 flex-1">
             <TextField
               label="Nowa kategoria"
-              placeholder="Np. Paliwo"
+              placeholder={placeholder}
               maxLength={80}
               value={name}
               onChange={(event) => setName(event.target.value)}
@@ -160,7 +231,7 @@ export function CategoriesView({
                     aria-label={`${category.active ? "Wyłącz" : "Włącz"} kategorię ${category.name}`}
                     onClick={() =>
                       void run(
-                        () => client.categories.update(category.id, { active: !category.active }),
+                        () => api.update(category.id, { active: !category.active }),
                         category.active ? `Wyłączono „${category.name}”.` : `Włączono „${category.name}”.`,
                         "Nie udało się zmienić kategorii.",
                       )
@@ -203,7 +274,7 @@ export function CategoriesView({
           setToRename(null);
           if (category) {
             void run(
-              () => client.categories.update(category.id, { name: value.trim() }),
+              () => api.update(category.id, { name: value.trim() }),
               "Nazwa zmieniona.",
               "Nie udało się zmienić nazwy.",
             );
@@ -218,7 +289,7 @@ export function CategoriesView({
         title="Usunąć kategorię?"
         description={
           toDelete
-            ? `„${toDelete.name}” zniknie z listy. Kategorii użytej w wydatkach nie da się usunąć: wtedy ją wyłącz.`
+            ? `„${toDelete.name}” zniknie z listy. Kategorii użytej w ${usedIn} nie da się usunąć: wtedy ją wyłącz.`
             : ""
         }
         confirmLabel="Usuń"
@@ -227,14 +298,10 @@ export function CategoriesView({
           const category = toDelete;
           setToDelete(null);
           if (category) {
-            void run(
-              () => client.categories.delete(category.id),
-              `Usunięto „${category.name}”.`,
-              "Nie udało się usunąć kategorii.",
-            );
+            void run(() => api.delete(category.id), `Usunięto „${category.name}”.`, "Nie udało się usunąć kategorii.");
           }
         }}
       />
-    </div>
+    </>
   );
 }

@@ -21,7 +21,9 @@ import {
 } from "@monorise-team/ui";
 import type { Capabilities } from "@fynrafinance/client";
 import {
+  Bell,
   ClipboardCheck,
+  HandCoins,
   Keyboard,
   Landmark,
   LogOut,
@@ -31,10 +33,11 @@ import {
   Receipt,
   RefreshCw,
   Settings,
+  Target,
   Wallet,
 } from "lucide-react";
 import { useMemo, useState, type ReactNode } from "react";
-import { VIEW_HASHES, type AppView } from "./app-views";
+import { VIEW_HASHES, canSeeBudgets, canSeeIncomes, type AppView } from "./app-views";
 
 export interface FynraFinanceShellProps {
   organizationName: string;
@@ -43,9 +46,12 @@ export interface FynraFinanceShellProps {
   view: AppView;
   busy: boolean;
   actionError: string | null;
+  inboxUnreadCount: number;
   onDismissActionError: () => void;
   onNavigate: (view: AppView) => void;
   onAddExpense: () => void;
+  onAddIncome: () => void;
+  onAddBudget: () => void;
   onOpenApprovals: () => void;
   onRefresh: () => void;
   onSignOut: () => void;
@@ -63,9 +69,12 @@ export function FynraFinanceShell({
   view,
   busy,
   actionError,
+  inboxUnreadCount,
   onDismissActionError,
   onNavigate,
   onAddExpense,
+  onAddIncome,
+  onAddBudget,
   onOpenApprovals,
   onRefresh,
   onSignOut,
@@ -74,27 +83,51 @@ export function FynraFinanceShell({
   const canAdd = capabilities.submitExpenses;
   const canApprove = capabilities.approveExpenses;
   const canSeeTeam = capabilities.readExpenses || capabilities.approveExpenses || capabilities.manageEntries;
+  const showIncomes = canSeeIncomes(capabilities);
+  const canAddIncome = capabilities.manageEntries;
+  const showBudgets = canSeeBudgets(capabilities);
+  const canAddBudget = capabilities.manageBudgets;
   const canManageSettings = capabilities.manageSettings;
   const palette = useCommandPalette();
   const [helpOpen, setHelpOpen] = useState(false);
 
   const hotkeys = useMemo(
     () => [
+      { shortcut: "g n", handler: () => onNavigate("inbox") },
       { shortcut: "g m", handler: () => onNavigate("myExpenses") },
       ...(canSeeTeam ? [{ shortcut: "g e", handler: () => onNavigate("expenses") }] : []),
       ...(canApprove ? [{ shortcut: "g a", handler: onOpenApprovals }] : []),
-      { shortcut: "g b", handler: () => onNavigate("budgets") },
+      ...(showIncomes ? [{ shortcut: "g p", handler: () => onNavigate("incomes") }] : []),
+      ...(showBudgets ? [{ shortcut: "g b", handler: () => onNavigate("budgets") }] : []),
       ...(canManageSettings ? [{ shortcut: "g s", handler: () => onNavigate("settings") }] : []),
       { shortcut: "g w", handler: () => onNavigate("appearance") },
       ...(canAdd ? [{ shortcut: "n", handler: onAddExpense }] : []),
     ],
-    [onNavigate, onOpenApprovals, onAddExpense, canAdd, canApprove, canSeeTeam, canManageSettings],
+    [
+      onNavigate,
+      onOpenApprovals,
+      onAddExpense,
+      canAdd,
+      canApprove,
+      canSeeTeam,
+      showIncomes,
+      showBudgets,
+      canManageSettings,
+    ],
   );
 
   useHotkeys(hotkeys, { ignoreWhenModalOpen: true });
 
   const groups = useMemo<CommandPaletteGroup[]>(() => {
     const goItems: CommandPaletteItem[] = [
+      {
+        id: "go-inbox",
+        label: "Skrzynka",
+        icon: <Bell size={16} aria-hidden />,
+        shortcut: "g n",
+        keywords: ["skrzynka", "powiadomienia", "ostrzezenia", "ostrzeżenia", "dzwonek", "inbox"],
+        onSelect: () => onNavigate("inbox"),
+      },
       {
         id: "go-my-expenses",
         label: "Moje wydatki",
@@ -127,14 +160,30 @@ export function FynraFinanceShell({
             },
           ]
         : []),
-      {
-        id: "go-budgets",
-        label: "Budżety",
-        icon: <PiggyBank size={16} aria-hidden />,
-        shortcut: "g b",
-        keywords: ["budzety", "budżety", "plan", "wykonanie", "budgets"],
-        onSelect: () => onNavigate("budgets"),
-      },
+      ...(showIncomes
+        ? [
+            {
+              id: "go-incomes",
+              label: "Przychody",
+              icon: <HandCoins size={16} aria-hidden />,
+              shortcut: "g p",
+              keywords: ["przychody", "sprzedaz", "sprzedaż", "faktury sprzedazy", "wplywy", "incomes"],
+              onSelect: () => onNavigate("incomes"),
+            },
+          ]
+        : []),
+      ...(showBudgets
+        ? [
+            {
+              id: "go-budgets",
+              label: "Budżety",
+              icon: <PiggyBank size={16} aria-hidden />,
+              shortcut: "g b",
+              keywords: ["budzety", "budżety", "plan", "wykonanie", "budgets"],
+              onSelect: () => onNavigate("budgets"),
+            },
+          ]
+        : []),
       ...(canManageSettings
         ? [
             {
@@ -142,7 +191,7 @@ export function FynraFinanceShell({
               label: "Ustawienia",
               icon: <Settings size={16} aria-hidden />,
               shortcut: "g s",
-              keywords: ["ustawienia", "kategorie", "kategorie wydatkow", "settings"],
+              keywords: ["ustawienia", "kategorie", "kategorie wydatkow", "kategorie przychodow", "settings"],
               onSelect: () => onNavigate("settings"),
             },
           ]
@@ -178,6 +227,28 @@ export function FynraFinanceShell({
             },
           ]
         : []),
+      ...(canAddIncome
+        ? [
+            {
+              id: "action-add-income",
+              label: "Dodaj przychód",
+              icon: <HandCoins size={16} aria-hidden />,
+              keywords: ["dodaj", "nowy", "przychod", "przychód", "faktura sprzedazy", "sprzedaz"],
+              onSelect: onAddIncome,
+            },
+          ]
+        : []),
+      ...(canAddBudget
+        ? [
+            {
+              id: "action-add-budget",
+              label: "Ustaw budżet",
+              icon: <Target size={16} aria-hidden />,
+              keywords: ["ustaw", "budzet", "budżet", "plan", "nowy budzet"],
+              onSelect: onAddBudget,
+            },
+          ]
+        : []),
       {
         id: "action-refresh",
         label: "Odśwież",
@@ -204,12 +275,18 @@ export function FynraFinanceShell({
     busy,
     onNavigate,
     onAddExpense,
+    onAddIncome,
+    onAddBudget,
     onOpenApprovals,
     onRefresh,
     onSignOut,
     canAdd,
     canApprove,
     canSeeTeam,
+    showIncomes,
+    canAddIncome,
+    showBudgets,
+    canAddBudget,
     canManageSettings,
   ]);
 
@@ -225,17 +302,19 @@ export function FynraFinanceShell({
       {
         category: "Przejdź do",
         items: [
+          { label: "Skrzynka", shortcut: "g n" },
           { label: "Moje wydatki", shortcut: "g m" },
           ...(canSeeTeam ? [{ label: "Wydatki", shortcut: "g e" }] : []),
           ...(canApprove ? [{ label: "Wydatki do akceptacji", shortcut: "g a" }] : []),
-          { label: "Budżety", shortcut: "g b" },
+          ...(showIncomes ? [{ label: "Przychody", shortcut: "g p" }] : []),
+          ...(showBudgets ? [{ label: "Budżety", shortcut: "g b" }] : []),
           ...(canManageSettings ? [{ label: "Ustawienia", shortcut: "g s" }] : []),
           { label: "Wygląd", shortcut: "g w" },
         ],
       },
       ...(canAdd ? [{ category: "Wydatki", items: [{ label: "Dodaj wydatek", shortcut: "n" }] }] : []),
     ],
-    [canAdd, canApprove, canSeeTeam, canManageSettings],
+    [canAdd, canApprove, canSeeTeam, showIncomes, showBudgets, canManageSettings],
   );
 
   return (
@@ -246,6 +325,14 @@ export function FynraFinanceShell({
       >
         <SidebarHeader organizationName={organizationName} personName={personName} />
         <SidebarNav>
+          <SidebarLink
+            href={VIEW_HASHES.inbox}
+            icon={<Bell aria-hidden />}
+            label="Skrzynka"
+            count={inboxUnreadCount > 0 ? inboxUnreadCount : undefined}
+            active={view === "inbox"}
+            aria-label={inboxUnreadCount > 0 ? `Skrzynka, nieprzeczytane: ${inboxUnreadCount}` : "Skrzynka"}
+          />
           <SidebarLink
             href={VIEW_HASHES.myExpenses}
             icon={<Wallet aria-hidden />}
@@ -260,12 +347,22 @@ export function FynraFinanceShell({
               active={view === "expenses"}
             />
           ) : null}
-          <SidebarLink
-            href={VIEW_HASHES.budgets}
-            icon={<PiggyBank aria-hidden />}
-            label="Budżety"
-            active={view === "budgets"}
-          />
+          {showIncomes ? (
+            <SidebarLink
+              href={VIEW_HASHES.incomes}
+              icon={<HandCoins aria-hidden />}
+              label="Przychody"
+              active={view === "incomes"}
+            />
+          ) : null}
+          {showBudgets ? (
+            <SidebarLink
+              href={VIEW_HASHES.budgets}
+              icon={<PiggyBank aria-hidden />}
+              label="Budżety"
+              active={view === "budgets"}
+            />
+          ) : null}
         </SidebarNav>
       </SidebarShell>
 

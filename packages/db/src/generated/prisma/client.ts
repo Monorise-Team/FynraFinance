@@ -92,3 +92,38 @@ export type ExpenseEvent = Prisma.ExpenseEventModel
  * Pamięć średnich kursów NBP (tabela A). Dane publiczne, wspólne dla wszystkich firm, więc bez RLS.
  */
 export type ExchangeRate = Prisma.ExchangeRateModel
+/**
+ * Model IncomeCategory
+ * 
+ */
+export type IncomeCategory = Prisma.IncomeCategoryModel
+/**
+ * Model Income
+ * 
+ */
+export type Income = Prisma.IncomeModel
+/**
+ * Model IncomeLine
+ * 
+ */
+export type IncomeLine = Prisma.IncomeLineModel
+/**
+ * Model IncomeDocument
+ * 
+ */
+export type IncomeDocument = Prisma.IncomeDocumentModel
+/**
+ * Model Budget
+ * 
+ */
+export type Budget = Prisma.BudgetModel
+/**
+ * Model BudgetAlert
+ * 
+ */
+export type BudgetAlert = Prisma.BudgetAlertModel
+/**
+ * Model InboxItem
+ * 
+ */
+export type InboxItem = Prisma.InboxItemModel

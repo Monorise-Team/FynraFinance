@@ -52,3 +52,19 @@ export const ExpenseEventType = {
 } as const
 
 export type ExpenseEventType = (typeof ExpenseEventType)[keyof typeof ExpenseEventType]
+
+
+export const BudgetPeriod = {
+  MONTH: 'MONTH',
+  QUARTER: 'QUARTER',
+  YEAR: 'YEAR'
+} as const
+
+export type BudgetPeriod = (typeof BudgetPeriod)[keyof typeof BudgetPeriod]
+
+
+export const InboxItemKind = {
+  BUDGET_THRESHOLD: 'BUDGET_THRESHOLD'
+} as const
+
+export type InboxItemKind = (typeof InboxItemKind)[keyof typeof InboxItemKind]

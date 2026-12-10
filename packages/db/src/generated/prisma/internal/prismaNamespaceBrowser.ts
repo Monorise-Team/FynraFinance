@@ -59,7 +59,14 @@ export const ModelName = {
   ExpenseLine: 'ExpenseLine',
   ExpenseDocument: 'ExpenseDocument',
   ExpenseEvent: 'ExpenseEvent',
-  ExchangeRate: 'ExchangeRate'
+  ExchangeRate: 'ExchangeRate',
+  IncomeCategory: 'IncomeCategory',
+  Income: 'Income',
+  IncomeLine: 'IncomeLine',
+  IncomeDocument: 'IncomeDocument',
+  Budget: 'Budget',
+  BudgetAlert: 'BudgetAlert',
+  InboxItem: 'InboxItem'
 } as const
 
 export type ModelName = (typeof ModelName)[keyof typeof ModelName]
@@ -211,6 +218,125 @@ export const ExchangeRateScalarFieldEnum = {
 } as const
 
 export type ExchangeRateScalarFieldEnum = (typeof ExchangeRateScalarFieldEnum)[keyof typeof ExchangeRateScalarFieldEnum]
+
+
+export const IncomeCategoryScalarFieldEnum = {
+  id: 'id',
+  organizationId: 'organizationId',
+  name: 'name',
+  active: 'active',
+  position: 'position',
+  createdAt: 'createdAt',
+  updatedAt: 'updatedAt'
+} as const
+
+export type IncomeCategoryScalarFieldEnum = (typeof IncomeCategoryScalarFieldEnum)[keyof typeof IncomeCategoryScalarFieldEnum]
+
+
+export const IncomeScalarFieldEnum = {
+  id: 'id',
+  organizationId: 'organizationId',
+  unitId: 'unitId',
+  categoryId: 'categoryId',
+  customerName: 'customerName',
+  customerTaxId: 'customerTaxId',
+  documentNumber: 'documentNumber',
+  documentDate: 'documentDate',
+  description: 'description',
+  currency: 'currency',
+  exchangeRate: 'exchangeRate',
+  exchangeRateDate: 'exchangeRateDate',
+  exchangeRateTable: 'exchangeRateTable',
+  exchangeRateSource: 'exchangeRateSource',
+  createdByAccountId: 'createdByAccountId',
+  updatedByAccountId: 'updatedByAccountId',
+  createdAt: 'createdAt',
+  updatedAt: 'updatedAt'
+} as const
+
+export type IncomeScalarFieldEnum = (typeof IncomeScalarFieldEnum)[keyof typeof IncomeScalarFieldEnum]
+
+
+export const IncomeLineScalarFieldEnum = {
+  id: 'id',
+  organizationId: 'organizationId',
+  incomeId: 'incomeId',
+  position: 'position',
+  description: 'description',
+  netAmount: 'netAmount',
+  vatRate: 'vatRate',
+  vatAmount: 'vatAmount',
+  grossAmount: 'grossAmount',
+  netAmountPln: 'netAmountPln',
+  vatAmountPln: 'vatAmountPln',
+  grossAmountPln: 'grossAmountPln',
+  createdAt: 'createdAt',
+  updatedAt: 'updatedAt'
+} as const
+
+export type IncomeLineScalarFieldEnum = (typeof IncomeLineScalarFieldEnum)[keyof typeof IncomeLineScalarFieldEnum]
+
+
+export const IncomeDocumentScalarFieldEnum = {
+  id: 'id',
+  organizationId: 'organizationId',
+  incomeId: 'incomeId',
+  fileName: 'fileName',
+  contentType: 'contentType',
+  sizeBytes: 'sizeBytes',
+  sha256: 'sha256',
+  storageKey: 'storageKey',
+  uploadedByAccountId: 'uploadedByAccountId',
+  createdAt: 'createdAt'
+} as const
+
+export type IncomeDocumentScalarFieldEnum = (typeof IncomeDocumentScalarFieldEnum)[keyof typeof IncomeDocumentScalarFieldEnum]
+
+
+export const BudgetScalarFieldEnum = {
+  id: 'id',
+  organizationId: 'organizationId',
+  unitId: 'unitId',
+  categoryId: 'categoryId',
+  period: 'period',
+  periodStart: 'periodStart',
+  amount: 'amount',
+  note: 'note',
+  createdByAccountId: 'createdByAccountId',
+  updatedByAccountId: 'updatedByAccountId',
+  createdAt: 'createdAt',
+  updatedAt: 'updatedAt'
+} as const
+
+export type BudgetScalarFieldEnum = (typeof BudgetScalarFieldEnum)[keyof typeof BudgetScalarFieldEnum]
+
+
+export const BudgetAlertScalarFieldEnum = {
+  id: 'id',
+  organizationId: 'organizationId',
+  budgetId: 'budgetId',
+  threshold: 'threshold',
+  spentAmount: 'spentAmount',
+  budgetAmount: 'budgetAmount',
+  createdAt: 'createdAt',
+  clearedAt: 'clearedAt'
+} as const
+
+export type BudgetAlertScalarFieldEnum = (typeof BudgetAlertScalarFieldEnum)[keyof typeof BudgetAlertScalarFieldEnum]
+
+
+export const InboxItemScalarFieldEnum = {
+  id: 'id',
+  organizationId: 'organizationId',
+  recipientAccountId: 'recipientAccountId',
+  kind: 'kind',
+  budgetAlertId: 'budgetAlertId',
+  createdAt: 'createdAt',
+  readAt: 'readAt',
+  archivedAt: 'archivedAt'
+} as const
+
+export type InboxItemScalarFieldEnum = (typeof InboxItemScalarFieldEnum)[keyof typeof InboxItemScalarFieldEnum]
 
 
 export const SortOrder = {

@@ -1,33 +1,11 @@
 "use client";
 
-import {
-  MAX_DOCUMENT_BYTES,
-  SUPPORTED_CURRENCIES,
-  VAT_RATES,
-  type Currency,
-  type Expense,
-  type ExpenseCategory,
-  type FynraFinanceClient,
-  type Unit,
-  type UpdateExpenseInput,
-  type VatRate,
-} from "@fynrafinance/client";
+import type { Expense, ExpenseCategory, FynraFinanceClient, Unit, UpdateExpenseInput } from "@fynrafinance/client";
 import { Banner, Button, Dialog, Select, TextArea, TextField } from "@monorise-team/ui";
-import { FileText, RotateCcw, Trash2 } from "lucide-react";
-import { useId, useMemo, useState, type ChangeEvent, type FormEvent } from "react";
-import {
-  DOCUMENT_FILE_ACCEPT,
-  VAT_RATE_LABELS,
-  computeVatMinor,
-  formatApiError,
-  formatFileSize,
-  formatMoney,
-  minorToInput,
-  orderUnitsAsTree,
-  parseMoneyInput,
-  todayInPoland,
-  vatRateHasAmount,
-} from "../expense-ui";
+import { useId, useMemo, useState, type FormEvent } from "react";
+import { formatApiError, orderUnitsAsTree, todayInPoland } from "../expense-ui";
+import { AmountFields, amountLineInput, amountStateFrom, type AmountState } from "./AmountFields";
+import { DocumentField } from "./DocumentField";
 
 interface FormState {
   merchantName: string;
@@ -36,19 +14,11 @@ interface FormState {
   documentDate: string;
   unitId: string;
   categoryId: string;
-  currency: Currency;
-  net: string;
-  vatRate: VatRate;
-  vat: string;
-  vatTouched: boolean;
+  amounts: AmountState;
   description: string;
 }
 
 function initialState(expense: Expense | null, defaultUnitId: string): FormState {
-  const line = expense?.lines[0];
-  const net = line?.netAmount ?? null;
-  const rate = line?.vatRate ?? "23";
-  const vatTouched = line ? line.vatAmount !== computeVatMinor(line.netAmount, line.vatRate) : false;
   return {
     merchantName: expense?.merchantName ?? "",
     merchantTaxId: expense?.merchantTaxId ?? "",
@@ -56,11 +26,7 @@ function initialState(expense: Expense | null, defaultUnitId: string): FormState
     documentDate: expense ? (expense.documentDate ?? "") : todayInPoland(),
     unitId: expense ? (expense.unitId ?? "") : defaultUnitId,
     categoryId: expense?.categoryId ?? "",
-    currency: expense?.currency ?? "PLN",
-    net: minorToInput(net),
-    vatRate: rate,
-    vat: minorToInput(line?.vatAmount),
-    vatTouched,
+    amounts: amountStateFrom(expense?.currency, expense?.lines[0]),
     description: expense?.description ?? "",
   };
 }
@@ -95,7 +61,6 @@ export function ExpenseEditorDialog({
   const [saved, setSaved] = useState<Expense | null>(expense);
   const [form, setForm] = useState<FormState>(() => initialState(expense, myUnitIds[0] ?? ""));
   const [file, setFile] = useState<File | null>(null);
-  const [fileError, setFileError] = useState<string | null>(null);
   const [removedDocumentIds, setRemovedDocumentIds] = useState<readonly string[]>([]);
   const [working, setWorking] = useState<"draft" | "submit" | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -111,44 +76,13 @@ export function ExpenseEditorDialog({
     return active;
   }, [categories, saved?.categoryId, saved?.categoryName]);
 
-  const netMinor = parseMoneyInput(form.net);
-  const rateHasAmount = vatRateHasAmount(form.vatRate);
-  const autoVat = netMinor !== null && !Number.isNaN(netMinor) ? computeVatMinor(netMinor, form.vatRate) : null;
-  const vatMinor = !rateHasAmount ? 0 : form.vatTouched ? parseMoneyInput(form.vat) : autoVat;
-  const grossMinor =
-    netMinor !== null && !Number.isNaN(netMinor) && vatMinor !== null && !Number.isNaN(vatMinor)
-      ? netMinor + vatMinor
-      : null;
-  const netError = netMinor !== null && Number.isNaN(netMinor) ? "Wpisz kwotę, np. 120,50" : undefined;
-  const vatError = vatMinor !== null && Number.isNaN(vatMinor) ? "Wpisz kwotę, np. 27,72" : undefined;
-
   const update = <K extends keyof FormState>(key: K, value: FormState[K]) => {
     setForm((previous) => ({ ...previous, [key]: value }));
   };
 
-  const existingDocuments = (saved?.documents ?? []).filter((document) => !removedDocumentIds.includes(document.id));
-
-  const handleFileChange = (event: ChangeEvent<HTMLInputElement>) => {
-    const chosen = event.target.files?.[0] ?? null;
-    if (chosen && chosen.size > MAX_DOCUMENT_BYTES) {
-      setFile(null);
-      setFileError(
-        `Plik jest za duży: ${formatFileSize(chosen.size)}. Najwięcej ${formatFileSize(MAX_DOCUMENT_BYTES)}.`,
-      );
-      event.target.value = "";
-      return;
-    }
-    setFileError(null);
-    setFile(chosen);
-  };
-
   const buildInput = (): UpdateExpenseInput | string => {
-    if (netError || vatError) return "Popraw kwoty w formularzu.";
-    let lines: UpdateExpenseInput["lines"] = [];
-    if (netMinor !== null) {
-      if (grossMinor === null || grossMinor <= 0) return "Kwota brutto musi być większa od zera.";
-      lines = [{ description: null, netAmount: netMinor, vatRate: form.vatRate, vatAmount: vatMinor ?? 0 }];
-    }
+    const line = amountLineInput(form.amounts);
+    if (typeof line === "string") return line;
     return {
       unitId: form.unitId || null,
       categoryId: form.categoryId || null,
@@ -157,8 +91,8 @@ export function ExpenseEditorDialog({
       documentNumber: orNull(form.documentNumber),
       documentDate: form.documentDate || null,
       description: orNull(form.description),
-      currency: form.currency,
-      lines,
+      currency: form.amounts.currency,
+      lines: line ? [line] : [],
     };
   };
 
@@ -231,47 +165,15 @@ export function ExpenseEditorDialog({
       <form id={formId} onSubmit={handleSubmit} className="flex flex-col gap-4">
         {error ? <Banner tone="danger" message={error} /> : null}
 
-        <fieldset className="flex flex-col gap-2">
-          <legend className="mb-1 text-sm font-medium text-text-primary">Dokument</legend>
-          {existingDocuments.length > 0 ? (
-            <ul className="flex flex-col gap-1">
-              {existingDocuments.map((document) => (
-                <li key={document.id} className="flex items-center justify-between gap-2 text-sm">
-                  <span className="flex min-w-0 items-center gap-2 text-text-secondary">
-                    <FileText className="size-4 shrink-0" aria-hidden />
-                    <span className="truncate">{document.fileName}</span>
-                    <span className="shrink-0 text-xs text-text-tertiary">{formatFileSize(document.sizeBytes)}</span>
-                  </span>
-                  <Button
-                    variant="ghost"
-                    size="xs"
-                    icon={<Trash2 aria-hidden />}
-                    disabled={busy}
-                    aria-label={`Usuń dokument ${document.fileName}`}
-                    onClick={() => setRemovedDocumentIds((previous) => [...previous, document.id])}
-                  >
-                    Usuń
-                  </Button>
-                </li>
-              ))}
-            </ul>
-          ) : null}
-          <input
-            id={`${formId}-file`}
-            type="file"
-            accept={DOCUMENT_FILE_ACCEPT}
-            aria-label="Zdjęcie albo PDF dokumentu"
-            disabled={busy}
-            onChange={handleFileChange}
-            className="block w-full rounded-control border border-border-primary bg-bg-primary px-3 py-2 text-sm text-text-primary file:mr-3 file:rounded-control file:border-0 file:bg-bg-secondary file:px-2.5 file:py-1 file:text-xs file:font-medium file:text-text-primary"
-          />
-          <span className={fileError ? "text-xs text-danger" : "text-xs text-text-tertiary"}>
-            {fileError ??
-              (file
-                ? `Wybrano: ${file.name} (${formatFileSize(file.size)})`
-                : `Faktura albo paragon: zdjęcie (JPEG, PNG, WebP, HEIC) albo PDF, najwięcej ${formatFileSize(MAX_DOCUMENT_BYTES)}.`)}
-          </span>
-        </fieldset>
+        <DocumentField
+          documents={saved?.documents ?? []}
+          removedIds={removedDocumentIds}
+          file={file}
+          busy={busy}
+          hint="Faktura albo paragon"
+          onRemove={(documentId) => setRemovedDocumentIds((previous) => [...previous, documentId])}
+          onFileChange={setFile}
+        />
 
         <div className="grid gap-3 sm:grid-cols-2">
           <TextField
@@ -325,74 +227,15 @@ export function ExpenseEditorDialog({
           </Select>
         </div>
 
-        <fieldset className="flex flex-col gap-3">
-          <legend className="mb-1 text-sm font-medium text-text-primary">Kwoty</legend>
-          <div className="grid gap-3 sm:grid-cols-[5.5rem_1fr_14rem_1fr]">
-            <Select
-              label="Waluta"
-              value={form.currency}
-              onChange={(event) => update("currency", event.target.value as Currency)}
-            >
-              {SUPPORTED_CURRENCIES.map((currency) => (
-                <option key={currency} value={currency}>
-                  {currency}
-                </option>
-              ))}
-            </Select>
-            <TextField
-              label="Netto"
-              inputMode="decimal"
-              placeholder="0,00"
-              value={form.net}
-              error={netError}
-              onChange={(event) => update("net", event.target.value)}
-            />
-            <Select
-              label="Stawka VAT"
-              value={form.vatRate}
-              onChange={(event) => update("vatRate", event.target.value as VatRate)}
-            >
-              {VAT_RATES.map((rate) => (
-                <option key={rate} value={rate}>
-                  {VAT_RATE_LABELS[rate]}
-                </option>
-              ))}
-            </Select>
-            <TextField
-              label="VAT"
-              inputMode="decimal"
-              placeholder="0,00"
-              disabled={!rateHasAmount}
-              value={!rateHasAmount ? "0,00" : form.vatTouched ? form.vat : minorToInput(autoVat)}
-              error={vatError}
-              onChange={(event) => setForm((previous) => ({ ...previous, vat: event.target.value, vatTouched: true }))}
-            />
-          </div>
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <p className="text-sm text-text-secondary">
-              Brutto:{" "}
-              <span className="font-semibold text-text-primary tabular-nums">
-                {grossMinor === null ? "—" : formatMoney(grossMinor, form.currency)}
-              </span>
-            </p>
-            {rateHasAmount && form.vatTouched ? (
-              <Button
-                variant="ghost"
-                size="xs"
-                icon={<RotateCcw aria-hidden />}
-                onClick={() => setForm((previous) => ({ ...previous, vat: "", vatTouched: false }))}
-              >
-                Przelicz VAT
-              </Button>
-            ) : null}
-          </div>
-          <p className="text-xs text-text-tertiary">
-            VAT liczy się sam z kwoty netto i stawki. Jeśli na dokumencie jest inna kwota, popraw ją w polu VAT.
-            {form.currency !== "PLN"
-              ? " Kurs średni NBP z ostatniego dnia roboczego przed datą dokumentu dobierze się sam przy złożeniu."
-              : ""}
-          </p>
-        </fieldset>
+        <AmountFields
+          value={form.amounts}
+          onChange={(change) => setForm((previous) => ({ ...previous, amounts: change(previous.amounts) }))}
+          hint={
+            form.amounts.currency !== "PLN"
+              ? "Kurs średni NBP z ostatniego dnia roboczego przed datą dokumentu dobierze się sam przy złożeniu."
+              : undefined
+          }
+        />
 
         <TextArea
           label="Opis"

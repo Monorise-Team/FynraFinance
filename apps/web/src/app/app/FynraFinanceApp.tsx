@@ -3,25 +3,35 @@
 import {
   ApiError,
   createClient,
+  type Budget,
   type Expense,
   type ExpenseStatus,
   type FynraFinanceClient,
+  type Income,
   type Me,
 } from "@fynrafinance/client";
-import { Banner, Button, Card, EmptyState, ThemeProvider, ToastProvider, useToast } from "@monorise-team/ui";
-import { PiggyBank, RefreshCw } from "lucide-react";
+import { Banner, ThemeProvider, ToastProvider, useToast } from "@monorise-team/ui";
 import { useCallback, useEffect, useMemo, useState, useSyncExternalStore, type ReactNode } from "react";
 import { AppearanceView } from "./AppearanceView";
-import { CategoriesView } from "./components/CategoriesView";
+import { currentYearInPoland } from "./budget-ui";
+import { BudgetDetailDialog } from "./components/BudgetDetailDialog";
+import { BudgetEditorDialog } from "./components/BudgetEditorDialog";
+import { BudgetsView } from "./components/BudgetsView";
 import { ExpenseDetailDialog } from "./components/ExpenseDetailDialog";
 import { ExpenseEditorDialog } from "./components/ExpenseEditorDialog";
 import { ExpensesView, MyExpensesView } from "./components/ExpenseViews";
+import { IncomeDetailDialog } from "./components/IncomeDetailDialog";
+import { IncomeEditorDialog } from "./components/IncomeEditorDialog";
+import { IncomesView } from "./components/IncomesView";
+import { InboxView } from "./components/InboxView";
+import { SettingsView } from "./components/SettingsView";
 import { useLoad } from "./components/use-load";
 import { FynraFinanceShell } from "./FynraFinanceShell";
 import { LoadErrorView, LoadingView, NoAccessView, SignedOutView } from "./SignedOutView";
 import {
   AUTH_ERROR_MESSAGES,
   VIEW_HASHES,
+  canSeeBudgets,
   parseViewFromHash,
   resolveAccessDenialMessage,
   type AppView,
@@ -199,10 +209,15 @@ function FynraFinanceContent() {
 }
 
 type EditorState = { expense: Expense | null } | null;
+type IncomeEditorState = { income: Income | null } | null;
+type BudgetEditorState = { budget: Budget | null } | null;
+
+/** Co ile odświeżać licznik nieprzeczytanych w skrzynce (jak w KivoTasks). */
+const INBOX_REFRESH_MS = 60_000;
 
 /**
- * Zalogowana aplikacja: jednostki i kategorie z API, widoki, karta wydatku i formularz.
- * Formularz i kartę otwiera też paleta poleceń, więc ich stan jest tutaj, a nie w widokach.
+ * Zalogowana aplikacja: jednostki i kategorie z API, widoki, karty i formularze wydatków, przychodów
+ * i budżetów oraz licznik skrzynki. Formularze i karty otwiera też paleta poleceń, więc ich stan jest tutaj.
  */
 function SignedInApp({
   client,
@@ -233,6 +248,12 @@ function SignedInApp({
   const [referenceVersion, setReferenceVersion] = useState(0);
   const [editor, setEditor] = useState<EditorState>(null);
   const [detailId, setDetailId] = useState<string | null>(null);
+  const [incomeEditor, setIncomeEditor] = useState<IncomeEditorState>(null);
+  const [incomeDetailId, setIncomeDetailId] = useState<string | null>(null);
+  const [budgetEditor, setBudgetEditor] = useState<BudgetEditorState>(null);
+  const [budgetDetailId, setBudgetDetailId] = useState<string | null>(null);
+  const [budgetYear, setBudgetYear] = useState(() => currentYearInPoland());
+  const [unreadCount, setUnreadCount] = useState(0);
   const [expensesPreset, setExpensesPreset] = useState<{ key: number; status: ExpenseStatus | "" }>(() => ({
     key: 0,
     status: capabilities.approveExpenses ? "SUBMITTED" : "",
@@ -251,22 +272,82 @@ function SignedInApp({
     String(referenceVersion),
     "Nie udało się wczytać kategorii wydatków.",
   );
+  const incomeCategories = useLoad(
+    useCallback(
+      () => client.incomeCategories.list(capabilities.manageSettings ? { includeInactive: "true" } : undefined),
+      [client, capabilities.manageSettings],
+    ),
+    String(referenceVersion),
+    "Nie udało się wczytać kategorii przychodów.",
+  );
+
+  const refreshUnread = useCallback(async () => {
+    try {
+      const summary = await client.inbox.summary();
+      setUnreadCount(summary.unreadCount);
+    } catch {
+      // Licznik jest pomocniczy: przy błędzie zostaje poprzednia wartość.
+    }
+  }, [client]);
+
+  useEffect(() => {
+    const first = window.setTimeout(() => void refreshUnread(), 0);
+    const timer = window.setInterval(() => void refreshUnread(), INBOX_REFRESH_MS);
+    const handleFocus = () => void refreshUnread();
+    const handleVisibility = () => {
+      if (document.visibilityState === "visible") void refreshUnread();
+    };
+    window.addEventListener("focus", handleFocus);
+    document.addEventListener("visibilitychange", handleVisibility);
+    return () => {
+      window.clearTimeout(first);
+      window.clearInterval(timer);
+      window.removeEventListener("focus", handleFocus);
+      document.removeEventListener("visibilitychange", handleVisibility);
+    };
+  }, [refreshUnread]);
 
   const refreshData = useCallback(() => setDataVersion((value) => value + 1), []);
   const refreshReferences = useCallback(() => setReferenceVersion((value) => value + 1), []);
+  /** Po akceptacji wydatku albo zapisie budżetu mogło przyjść ostrzeżenie, więc odświeżamy też licznik. */
+  const refreshAfterChange = useCallback(() => {
+    refreshData();
+    void refreshUnread();
+  }, [refreshData, refreshUnread]);
 
   const handleRefresh = useCallback(() => {
     refreshData();
     refreshReferences();
+    void refreshUnread();
     void onRefreshProfile();
-  }, [onRefreshProfile, refreshData, refreshReferences]);
+  }, [onRefreshProfile, refreshData, refreshReferences, refreshUnread]);
+
+  const closeDialogs = useCallback(() => {
+    setDetailId(null);
+    setIncomeDetailId(null);
+    setBudgetDetailId(null);
+  }, []);
 
   const openAddExpense = useCallback(() => {
     if (!capabilities.submitExpenses) return;
-    setDetailId(null);
+    closeDialogs();
     onNavigate("myExpenses");
     setEditor({ expense: null });
-  }, [capabilities.submitExpenses, onNavigate]);
+  }, [capabilities.submitExpenses, closeDialogs, onNavigate]);
+
+  const openAddIncome = useCallback(() => {
+    if (!capabilities.manageEntries) return;
+    closeDialogs();
+    onNavigate("incomes");
+    setIncomeEditor({ income: null });
+  }, [capabilities.manageEntries, closeDialogs, onNavigate]);
+
+  const openAddBudget = useCallback(() => {
+    if (!capabilities.manageBudgets) return;
+    closeDialogs();
+    onNavigate("budgets");
+    setBudgetEditor({ budget: null });
+  }, [capabilities.manageBudgets, closeDialogs, onNavigate]);
 
   const openApprovals = useCallback(() => {
     setExpensesPreset((previous) => ({ key: previous.key + 1, status: "SUBMITTED" }));
@@ -286,15 +367,54 @@ function SignedInApp({
     [refreshData, toast],
   );
 
+  const handleIncomeSaved = useCallback(
+    (income: Income, created: boolean) => {
+      setIncomeEditor(null);
+      refreshData();
+      toast.toast({
+        tone: "success",
+        title: created ? "Przychód dodany." : "Przychód zapisany.",
+        description: income.customerName,
+      });
+    },
+    [refreshData, toast],
+  );
+
+  const handleBudgetSaved = useCallback(
+    (budgets: Budget[], created: boolean) => {
+      setBudgetEditor(null);
+      refreshAfterChange();
+      const first = budgets[0];
+      if (created && first) {
+        setBudgetYear(Number(first.periodStart.slice(0, 4)));
+      }
+      if (!created && first) setBudgetDetailId(first.id);
+      toast.toast({
+        tone: "success",
+        title: !created
+          ? "Budżet zmieniony."
+          : budgets.length > 1
+            ? `Ustawiono ${budgets.length} budżety.`
+            : "Budżet ustawiony.",
+        description: first
+          ? `${first.unitName ?? "Jednostka"} · ${first.categoryName ?? "Wszystkie wydatki"}`
+          : undefined,
+      });
+    },
+    [refreshAfterChange, toast],
+  );
+
   const unitList = units.value?.units ?? [];
+  const myUnitIds = units.value?.myUnitIds ?? [];
   const categoryList = categories.value ?? [];
-  const referenceError = units.error ?? categories.error;
+  const incomeCategoryList = incomeCategories.value ?? [];
+  const referenceError = units.error ?? categories.error ?? incomeCategories.error;
 
   let content: ReactNode;
   if (view === "appearance") {
     content = <AppearanceView />;
   } else if (view === "settings") {
-    content = <CategoriesView client={client} canManage={capabilities.manageSettings} onChanged={refreshReferences} />;
+    content = <SettingsView client={client} canManage={capabilities.manageSettings} onChanged={refreshReferences} />;
   } else if (view === "expenses") {
     content = (
       <ExpensesView
@@ -308,16 +428,42 @@ function SignedInApp({
         onOpen={setDetailId}
       />
     );
+  } else if (view === "incomes") {
+    content = (
+      <IncomesView
+        client={client}
+        capabilities={capabilities}
+        units={unitList}
+        categories={incomeCategoryList}
+        version={dataVersion}
+        onAdd={openAddIncome}
+        onOpen={setIncomeDetailId}
+      />
+    );
   } else if (view === "budgets") {
     content = (
-      <StageEmptyView
-        title="Budżety"
-        icon={<PiggyBank aria-hidden />}
-        emptyTitle="Budżety pojawią się w etapie 2"
-        emptyDescription="W etapie 2 dojdą przychody, budżety oddziałów i zespołów według kategorii oraz plan a wykonanie."
-        busy={busy}
-        refreshing={refreshing}
-        onRefresh={handleRefresh}
+      <BudgetsView
+        client={client}
+        capabilities={capabilities}
+        units={unitList}
+        version={dataVersion}
+        year={budgetYear}
+        onYearChange={setBudgetYear}
+        onAdd={openAddBudget}
+        onOpen={setBudgetDetailId}
+      />
+    );
+  } else if (view === "inbox") {
+    content = (
+      <InboxView
+        client={client}
+        version={dataVersion}
+        unreadCount={unreadCount}
+        onUnreadChanged={(count) => {
+          if (count === null) void refreshUnread();
+          else setUnreadCount(count);
+        }}
+        onOpenBudget={setBudgetDetailId}
       />
     );
   } else {
@@ -339,11 +485,14 @@ function SignedInApp({
       personName={me.employee.fullName}
       capabilities={capabilities}
       view={view}
-      busy={busy}
+      busy={busy || refreshing}
       actionError={actionError}
+      inboxUnreadCount={unreadCount}
       onDismissActionError={onDismissActionError}
       onNavigate={onNavigate}
       onAddExpense={openAddExpense}
+      onAddIncome={openAddIncome}
+      onAddBudget={openAddBudget}
       onOpenApprovals={openApprovals}
       onRefresh={handleRefresh}
       onSignOut={onSignOut}
@@ -362,8 +511,9 @@ function SignedInApp({
           key={detailId}
           client={client}
           expenseId={detailId}
+          showBudgetImpact={canSeeBudgets(capabilities)}
           onClose={() => setDetailId(null)}
-          onChanged={refreshData}
+          onChanged={refreshAfterChange}
           onEdit={(expense) => {
             setDetailId(null);
             setEditor({ expense });
@@ -376,7 +526,7 @@ function SignedInApp({
           client={client}
           expense={editor.expense}
           units={unitList}
-          myUnitIds={units.value?.myUnitIds ?? []}
+          myUnitIds={myUnitIds}
           categories={categoryList}
           onClose={() => {
             setEditor(null);
@@ -385,44 +535,64 @@ function SignedInApp({
           onSaved={handleSaved}
         />
       ) : null}
+      {incomeDetailId ? (
+        <IncomeDetailDialog
+          key={incomeDetailId}
+          client={client}
+          incomeId={incomeDetailId}
+          onClose={() => setIncomeDetailId(null)}
+          onChanged={refreshData}
+          onEdit={(income) => {
+            setIncomeDetailId(null);
+            setIncomeEditor({ income });
+          }}
+        />
+      ) : null}
+      {incomeEditor ? (
+        <IncomeEditorDialog
+          key={incomeEditor.income?.id ?? "new-income"}
+          client={client}
+          income={incomeEditor.income}
+          units={unitList}
+          myUnitIds={myUnitIds}
+          categories={incomeCategoryList}
+          onClose={() => {
+            setIncomeEditor(null);
+            refreshData();
+          }}
+          onSaved={handleIncomeSaved}
+        />
+      ) : null}
+      {budgetDetailId ? (
+        <BudgetDetailDialog
+          key={`${budgetDetailId}#${dataVersion}`}
+          client={client}
+          budgetId={budgetDetailId}
+          onClose={() => setBudgetDetailId(null)}
+          onChanged={refreshAfterChange}
+          onEdit={(budget) => {
+            setBudgetDetailId(null);
+            setBudgetEditor({ budget });
+          }}
+          onOpenExpense={(expenseId) => {
+            setBudgetDetailId(null);
+            setDetailId(expenseId);
+          }}
+        />
+      ) : null}
+      {budgetEditor ? (
+        <BudgetEditorDialog
+          key={budgetEditor.budget?.id ?? "new-budget"}
+          client={client}
+          budget={budgetEditor.budget}
+          units={unitList}
+          myUnitIds={myUnitIds}
+          categories={categoryList}
+          defaultYear={budgetYear}
+          onClose={() => setBudgetEditor(null)}
+          onSaved={handleBudgetSaved}
+        />
+      ) : null}
     </FynraFinanceShell>
-  );
-}
-
-function StageEmptyView({
-  title,
-  icon,
-  emptyTitle,
-  emptyDescription,
-  busy,
-  refreshing,
-  onRefresh,
-}: {
-  title: string;
-  icon: ReactNode;
-  emptyTitle: string;
-  emptyDescription: string;
-  busy: boolean;
-  refreshing: boolean;
-  onRefresh: () => void;
-}) {
-  return (
-    <div className="flex flex-col gap-5">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <h1 className="text-xl font-semibold text-text-primary">{title}</h1>
-        <Button
-          variant="secondary"
-          size="sm"
-          icon={<RefreshCw aria-hidden />}
-          onClick={onRefresh}
-          disabled={busy || refreshing}
-        >
-          {refreshing ? "Odświeżanie…" : "Odśwież"}
-        </Button>
-      </div>
-      <Card surface="middle" className="p-6">
-        <EmptyState icon={icon} title={emptyTitle} description={emptyDescription} />
-      </Card>
-    </div>
   );
 }

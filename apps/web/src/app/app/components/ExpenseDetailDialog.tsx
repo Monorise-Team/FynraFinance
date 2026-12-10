@@ -1,19 +1,9 @@
 "use client";
 
-import type { Expense, FynraFinanceClient } from "@fynrafinance/client";
-import {
-  Badge,
-  Banner,
-  Button,
-  ConfirmDialog,
-  Dialog,
-  InputDialog,
-  Skeleton,
-  TextField,
-  useToast,
-} from "@monorise-team/ui";
-import { Check, CircleDollarSign, Download, FileText, Pencil, Send, Trash2, Undo2, X } from "lucide-react";
-import { useCallback, useEffect, useId, useRef, useState, type FormEvent, type ReactNode } from "react";
+import type { Expense, ExpenseStatus, FynraFinanceClient } from "@fynrafinance/client";
+import { Badge, Banner, Button, ConfirmDialog, Dialog, InputDialog, Skeleton, useToast } from "@monorise-team/ui";
+import { Check, CircleDollarSign, Pencil, Send, Trash2, Undo2, X } from "lucide-react";
+import { useCallback, useState, type ReactNode } from "react";
 import {
   EXPENSE_EVENT_LABELS,
   EXPENSE_STATUS_LABELS,
@@ -22,14 +12,16 @@ import {
   formatApiError,
   formatDate,
   formatDateTime,
-  formatFileSize,
   formatMoney,
-  isPreviewableImage,
-  todayInPoland,
 } from "../expense-ui";
+import { BudgetImpactSection } from "./BudgetImpactSection";
+import { DocumentsSection, ExchangeRateDialog, ExchangeRateLine, Field } from "./detail-parts";
 import { useLoad } from "./use-load";
 
 type PendingAction = "delete" | "reject" | "settle" | "rate" | null;
+
+/** Stany, w których wydatek liczy się do budżetu albo czeka na akceptację. */
+const BUDGET_STATUSES: readonly ExpenseStatus[] = ["SUBMITTED", "APPROVED", "SETTLED"];
 
 /**
  * Karta wydatku: dane dokumentu, kwoty (z przeliczeniem na złote), dokumenty, historia i działania,
@@ -39,12 +31,15 @@ type PendingAction = "delete" | "reject" | "settle" | "rate" | null;
 export function ExpenseDetailDialog({
   client,
   expenseId,
+  showBudgetImpact,
   onClose,
   onChanged,
   onEdit,
 }: {
   client: FynraFinanceClient;
   expenseId: string;
+  /** Czy pokazać wpływ na budżety (osoba widzi budżety). */
+  showBudgetImpact: boolean;
   onClose: () => void;
   onChanged: () => void;
   onEdit: (expense: Expense) => void;
@@ -134,7 +129,17 @@ export function ExpenseDetailDialog({
             <Skeleton className="h-24" />
           </div>
         ) : null}
-        {expense ? <ExpenseBody expense={expense} actionError={actionError} /> : null}
+        {expense ? (
+          <ExpenseBody
+            expense={expense}
+            actionError={actionError}
+            budgetSlot={
+              showBudgetImpact && BUDGET_STATUSES.includes(expense.status) ? (
+                <BudgetImpactSection client={client} expenseId={expense.id} version={String(version)} />
+              ) : null
+            }
+          />
+        ) : null}
       </Dialog>
 
       {expense ? (
@@ -200,7 +205,7 @@ export function ExpenseDetailDialog({
           />
           {pending === "rate" ? (
             <ExchangeRateDialog
-              expense={expense}
+              source={expense}
               onClose={() => setPending(null)}
               onSave={(rate, date) => {
                 setPending(null);
@@ -362,7 +367,15 @@ function ExpenseActions({
   return <div className="flex flex-wrap justify-end gap-2">{buttons}</div>;
 }
 
-function ExpenseBody({ expense, actionError }: { expense: Expense; actionError: string | null }) {
+function ExpenseBody({
+  expense,
+  actionError,
+  budgetSlot,
+}: {
+  expense: Expense;
+  actionError: string | null;
+  budgetSlot: ReactNode;
+}) {
   const line = expense.lines[0];
   const foreign = expense.currency !== "PLN";
   return (
@@ -399,15 +412,7 @@ function ExpenseBody({ expense, actionError }: { expense: Expense; actionError: 
         ) : null}
       </div>
 
-      {foreign && expense.exchangeRate ? (
-        <p className="text-sm text-text-secondary">
-          Kurs {expense.currency}:{" "}
-          <span className="text-text-primary tabular-nums">{expense.exchangeRate.replace(".", ",")}</span>{" "}
-          {expense.exchangeRateSource === "MANUAL"
-            ? `(ręczny, z ${formatDate(expense.exchangeRateDate)})`
-            : `(NBP${expense.exchangeRateTable ? `, tabela ${expense.exchangeRateTable}` : ""}, z ${formatDate(expense.exchangeRateDate)})`}
-        </p>
-      ) : null}
+      {foreign ? <ExchangeRateLine source={expense} /> : null}
 
       <dl className="grid grid-cols-2 gap-x-6 gap-y-3 sm:grid-cols-3">
         <Field label="Kontrahent">{expense.merchantName ?? "—"}</Field>
@@ -421,46 +426,9 @@ function ExpenseBody({ expense, actionError }: { expense: Expense; actionError: 
         <p className="text-sm whitespace-pre-line text-text-primary">{expense.description}</p>
       ) : null}
 
-      <section className="flex flex-col gap-2">
-        <h3 className="text-sm font-semibold text-text-primary">Dokumenty</h3>
-        {expense.documents.length === 0 ? (
-          <p className="text-sm text-text-secondary">Brak dokumentu.</p>
-        ) : (
-          <ul className="grid gap-3 sm:grid-cols-2">
-            {expense.documents.map((document) => (
-              <li key={document.id} className="flex flex-col gap-2 rounded-control border border-border-primary p-2">
-                {isPreviewableImage(document.contentType) ? (
-                  <a
-                    href={document.downloadUrl}
-                    target="_blank"
-                    rel="noreferrer"
-                    className="block overflow-hidden rounded-control"
-                  >
-                    <img
-                      src={document.downloadUrl}
-                      alt={`Dokument ${document.fileName}`}
-                      className="max-h-64 w-full bg-bg-secondary object-contain"
-                    />
-                  </a>
-                ) : null}
-                <a
-                  href={document.downloadUrl}
-                  className="flex items-center gap-2 text-sm text-text-secondary hover:text-text-primary"
-                  download={document.fileName}
-                >
-                  {isPreviewableImage(document.contentType) ? (
-                    <Download className="size-4 shrink-0" aria-hidden />
-                  ) : (
-                    <FileText className="size-4 shrink-0" aria-hidden />
-                  )}
-                  <span className="truncate">{document.fileName}</span>
-                  <span className="shrink-0 text-xs text-text-tertiary">{formatFileSize(document.sizeBytes)}</span>
-                </a>
-              </li>
-            ))}
-          </ul>
-        )}
-      </section>
+      {budgetSlot}
+
+      <DocumentsSection documents={expense.documents} />
 
       <section className="flex flex-col gap-2">
         <h3 className="text-sm font-semibold text-text-primary">Historia</h3>
@@ -476,88 +444,5 @@ function ExpenseBody({ expense, actionError }: { expense: Expense; actionError: 
         </ol>
       </section>
     </div>
-  );
-}
-
-function Field({ label, children }: { label: string; children: ReactNode }) {
-  return (
-    <div className="flex min-w-0 flex-col gap-0.5">
-      <dt className="text-xs tracking-wide text-text-tertiary uppercase">{label}</dt>
-      <dd className="truncate text-sm text-text-primary tabular-nums">{children}</dd>
-    </div>
-  );
-}
-
-function ExchangeRateDialog({
-  expense,
-  onClose,
-  onSave,
-}: {
-  expense: Expense;
-  onClose: () => void;
-  onSave: (rate: string, date: string) => void;
-}) {
-  const formId = useId();
-  const [rate, setRate] = useState(expense.exchangeRate?.replace(".", ",") ?? "");
-  const [date, setDate] = useState(expense.exchangeRateDate ?? expense.documentDate ?? todayInPoland());
-  const [error, setError] = useState<string | null>(null);
-  const rateRef = useRef<HTMLInputElement>(null);
-
-  useEffect(() => {
-    // Okno ustawia focus na pierwszym przycisku; przenosimy go do pola kursu po otwarciu.
-    const timer = window.setTimeout(() => rateRef.current?.select(), 0);
-    return () => window.clearTimeout(timer);
-  }, []);
-
-  const handleSubmit = (event: FormEvent<HTMLFormElement>) => {
-    event.preventDefault();
-    const normalized = rate.trim().replace(",", ".");
-    if (!/^\d{1,6}(\.\d{1,8})?$/.test(normalized) || Number(normalized) <= 0) {
-      setError("Wpisz kurs większy od zera, np. 4,2512");
-      return;
-    }
-    if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) {
-      setError("Podaj datę kursu");
-      return;
-    }
-    onSave(normalized, date);
-  };
-
-  return (
-    <Dialog
-      open
-      onOpenChange={(open) => {
-        if (!open) onClose();
-      }}
-      title={`Kurs ${expense.currency}`}
-      description="Ręczny kurs zastępuje kurs NBP i przelicza kwoty na złote."
-      className="max-w-sm"
-      footer={
-        <>
-          <Button variant="ghost" size="sm" onClick={onClose}>
-            Anuluj
-          </Button>
-          <Button variant="primary" size="sm" type="submit" form={formId}>
-            Zapisz kurs
-          </Button>
-        </>
-      }
-    >
-      <form id={formId} onSubmit={handleSubmit} className="flex flex-col gap-3">
-        <TextField
-          label={`Złotych za 1 ${expense.currency}`}
-          inputMode="decimal"
-          placeholder="4,2512"
-          value={rate}
-          error={error ?? undefined}
-          ref={rateRef}
-          onChange={(event) => {
-            setRate(event.target.value);
-            setError(null);
-          }}
-        />
-        <TextField label="Data kursu" type="date" value={date} onChange={(event) => setDate(event.target.value)} />
-      </form>
-    </Dialog>
   );
 }

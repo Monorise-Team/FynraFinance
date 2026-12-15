@@ -5,6 +5,7 @@ import {
   Banner,
   Card,
   CommandPalette,
+  ProductIcon,
   ShortcutsHelp,
   SidebarCollapseButton,
   SidebarItem,
@@ -27,7 +28,6 @@ import {
   FileArchive,
   HandCoins,
   Keyboard,
-  Landmark,
   LogOut,
   Palette,
   PiggyBank,
@@ -434,17 +434,13 @@ function SidebarHeader({ organizationName, personName }: { organizationName: str
   if (collapsed) {
     return (
       <div className="flex justify-center pt-3 pb-2" title={`FynraFinance · ${organizationName} · ${personName}`}>
-        <span className="flex size-8 items-center justify-center rounded-xl bg-accent text-accent-fg">
-          <Landmark className="size-4" aria-hidden />
-        </span>
+        <ProductIcon product="fynrafinance" size={32} alt="" />
       </div>
     );
   }
   return (
     <div className="flex items-start gap-2.5 px-3 pt-3 pb-2">
-      <span className="mt-0.5 flex size-8 shrink-0 items-center justify-center rounded-xl bg-accent text-accent-fg">
-        <Landmark className="size-4" aria-hidden />
-      </span>
+      <ProductIcon product="fynrafinance" size={32} alt="" className="mt-0.5" />
       <div className="min-w-0 flex-1">
         <p className="text-xs font-medium tracking-wide text-text-tertiary uppercase">FynraFinance</p>
         <p className="truncate text-sm font-semibold text-text-primary">{organizationName}</p>

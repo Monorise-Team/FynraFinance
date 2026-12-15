@@ -10,7 +10,7 @@ import {
   type Income,
   type Me,
 } from "@fynrafinance/client";
-import { Banner, ThemeProvider, ToastProvider, useToast } from "@monorise-team/ui";
+import { Banner, productThemes, ThemeProvider, ToastProvider, useToast } from "@monorise-team/ui";
 import { useCallback, useEffect, useMemo, useState, useSyncExternalStore, type ReactNode } from "react";
 import { AppearanceView } from "./AppearanceView";
 import { AccountingExportDialog } from "./components/AccountingExportDialog";
@@ -59,7 +59,7 @@ function getServerHashSnapshot(): string {
 /** Aplikacja FynraFinance w przeglądarce: sesja BFF w ciasteczku HttpOnly i wspólne API `/api/v1`. */
 export function FynraFinanceApp() {
   return (
-    <ThemeProvider>
+    <ThemeProvider defaultTheme={productThemes.fynrafinance}>
       <ToastProvider>
         <FynraFinanceContent />
       </ToastProvider>

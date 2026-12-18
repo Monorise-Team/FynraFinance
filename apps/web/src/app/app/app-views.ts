@@ -72,3 +72,11 @@ export function sanitizeReturnTo(pathname: string, search = ""): string {
   }
   return search ? `${normalized}${search.startsWith("?") ? search : `?${search}`}` : normalized;
 }
+
+/** Adres przełączenia konta w Core: zachowuje bieżącą ścieżkę i parametry bez `auth_error`. */
+export function switchAccountHref(pathname: string, search = ""): string {
+  const params = new URLSearchParams(search);
+  params.delete("auth_error");
+  const returnTo = sanitizeReturnTo(pathname, params.toString());
+  return `/api/auth/sign-in?prompt=select_account&returnTo=${encodeURIComponent(returnTo)}`;
+}

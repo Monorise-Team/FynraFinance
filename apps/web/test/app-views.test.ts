@@ -6,6 +6,7 @@ import {
   parseViewFromHash,
   resolveAccessDenialMessage,
   sanitizeReturnTo,
+  switchAccountHref,
 } from "@/app/app/app-views";
 
 const NO_PERMISSIONS: Capabilities = {
@@ -68,5 +69,39 @@ describe("adres powrotu po zalogowaniu", () => {
   it("nigdy nie pozwala wrócić na inny host", () => {
     expect(sanitizeReturnTo("//evil.example")).toBe("/");
     expect(sanitizeReturnTo("https://evil.example/")).toBe("/");
+  });
+});
+
+describe("adres przełączenia konta", () => {
+  it("przekazuje bieżącą ścieżkę i parametry zapytania w returnTo", () => {
+    expect(switchAccountHref("/app/wydatki", "?status=draft")).toBe(
+      "/api/auth/sign-in?prompt=select_account&returnTo=%2Fwydatki%3Fstatus%3Ddraft",
+    );
+  });
+
+  it("zachowuje fragment widoku (hash), gdy ścieżka jest bezpieczna", () => {
+    expect(switchAccountHref("/", "", "#expenses")).toBe(
+      "/api/auth/sign-in?prompt=select_account&returnTo=%2F%23expenses",
+    );
+    expect(switchAccountHref("/app/wydatki", "?status=draft", "#wydatki")).toBe(
+      "/api/auth/sign-in?prompt=select_account&returnTo=%2Fwydatki%3Fstatus%3Ddraft%23wydatki",
+    );
+  });
+
+  it("zastępuje niebezpieczną ścieżkę //evil.test adresem głównym", () => {
+    expect(switchAccountHref("//evil.test")).toBe("/api/auth/sign-in?prompt=select_account&returnTo=%2F");
+    expect(switchAccountHref("//evil.test", "?x=1")).toBe("/api/auth/sign-in?prompt=select_account&returnTo=%2F");
+    expect(switchAccountHref("//evil.test", "?x=1", "#expenses")).toBe(
+      "/api/auth/sign-in?prompt=select_account&returnTo=%2F",
+    );
+  });
+
+  it("usuwa parametr auth_error i zostawia pozostałe parametry", () => {
+    expect(switchAccountHref("/wydatki", "?auth_error=expired&status=submitted")).toBe(
+      "/api/auth/sign-in?prompt=select_account&returnTo=%2Fwydatki%3Fstatus%3Dsubmitted",
+    );
+    expect(switchAccountHref("/wydatki", "?auth_error=denied")).toBe(
+      "/api/auth/sign-in?prompt=select_account&returnTo=%2Fwydatki",
+    );
   });
 });

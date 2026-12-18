@@ -22,6 +22,7 @@ import {
 } from "@monorise-team/ui";
 import type { Capabilities } from "@fynrafinance/client";
 import {
+  ArrowLeftRight,
   BarChart3,
   Bell,
   ClipboardCheck,
@@ -38,8 +39,8 @@ import {
   Target,
   Wallet,
 } from "lucide-react";
-import { useMemo, useState, type ReactNode } from "react";
-import { VIEW_HASHES, canSeeBudgets, canSeeIncomes, type AppView } from "./app-views";
+import { useCallback, useMemo, useState, type ReactNode } from "react";
+import { VIEW_HASHES, canSeeBudgets, canSeeIncomes, switchAccountHref, type AppView } from "./app-views";
 import { canSeeReports } from "./report-ui";
 
 export interface FynraFinanceShellProps {
@@ -97,6 +98,10 @@ export function FynraFinanceShell({
   const canManageSettings = capabilities.manageSettings;
   const palette = useCommandPalette();
   const [helpOpen, setHelpOpen] = useState(false);
+
+  const handleSwitchAccount = useCallback(() => {
+    window.location.assign(switchAccountHref(window.location.pathname, window.location.search, window.location.hash));
+  }, []);
 
   const hotkeys = useMemo(
     () => [
@@ -290,6 +295,14 @@ export function FynraFinanceShell({
         onSelect: onRefresh,
       },
       {
+        id: "action-switch-account",
+        label: "Przełącz konto",
+        icon: <ArrowLeftRight size={16} aria-hidden />,
+        keywords: ["przelacz", "zmien", "konto", "inne konto", "switch", "account"],
+        disabled: busy,
+        onSelect: handleSwitchAccount,
+      },
+      {
         id: "action-sign-out",
         label: "Wyloguj",
         icon: <LogOut size={16} aria-hidden />,
@@ -312,6 +325,7 @@ export function FynraFinanceShell({
     onOpenExport,
     onOpenApprovals,
     onRefresh,
+    handleSwitchAccount,
     onSignOut,
     canAdd,
     canApprove,
@@ -357,7 +371,15 @@ export function FynraFinanceShell({
     <AppShell>
       <SidebarShell
         aria-label="Nawigacja FynraFinance"
-        footer={<SidebarFooter view={view} busy={busy} showSettings={canManageSettings} onSignOut={onSignOut} />}
+        footer={
+          <SidebarFooter
+            view={view}
+            busy={busy}
+            showSettings={canManageSettings}
+            onSwitchAccount={handleSwitchAccount}
+            onSignOut={onSignOut}
+          />
+        }
       >
         <SidebarHeader organizationName={organizationName} personName={personName} />
         <SidebarNav>
@@ -454,11 +476,13 @@ function SidebarFooter({
   view,
   busy,
   showSettings,
+  onSwitchAccount,
   onSignOut,
 }: {
   view: AppView;
   busy: boolean;
   showSettings: boolean;
+  onSwitchAccount: () => void;
   onSignOut: () => void;
 }) {
   const { collapsed } = useSidebar();
@@ -477,6 +501,12 @@ function SidebarFooter({
         icon={<Palette aria-hidden />}
         label="Wygląd"
         active={view === "appearance"}
+      />
+      <SidebarItem
+        icon={<ArrowLeftRight aria-hidden />}
+        label="Przełącz konto"
+        onClick={onSwitchAccount}
+        disabled={busy}
       />
       <SidebarItem icon={<LogOut aria-hidden />} label="Wyloguj" onClick={onSignOut} disabled={busy} />
       <SidebarCollapseButton />

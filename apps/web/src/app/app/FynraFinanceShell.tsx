@@ -5,7 +5,7 @@ import {
   Banner,
   Card,
   CommandPalette,
-  ProductIcon,
+  ThemedProductIcon,
   ShortcutsHelp,
   SidebarCollapseButton,
   SidebarItem,
@@ -456,13 +456,13 @@ function SidebarHeader({ organizationName, personName }: { organizationName: str
   if (collapsed) {
     return (
       <div className="flex justify-center pt-3 pb-2" title={`FynraFinance · ${organizationName} · ${personName}`}>
-        <ProductIcon product="fynrafinance" size={32} alt="" />
+        <ThemedProductIcon product="fynrafinance" size={32} alt="" />
       </div>
     );
   }
   return (
     <div className="flex items-start gap-2.5 px-3 pt-3 pb-2">
-      <ProductIcon product="fynrafinance" size={32} alt="" className="mt-0.5" />
+      <ThemedProductIcon product="fynrafinance" size={32} alt="" className="mt-0.5" />
       <div className="min-w-0 flex-1">
         <p className="text-xs font-medium tracking-wide text-text-tertiary uppercase">FynraFinance</p>
         <p className="truncate text-sm font-semibold text-text-primary">{organizationName}</p>

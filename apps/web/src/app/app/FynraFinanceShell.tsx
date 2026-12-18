@@ -100,7 +100,7 @@ export function FynraFinanceShell({
   const [helpOpen, setHelpOpen] = useState(false);
 
   const handleSwitchAccount = useCallback(() => {
-    window.location.assign(switchAccountHref(window.location.pathname, window.location.search));
+    window.location.assign(switchAccountHref(window.location.pathname, window.location.search, window.location.hash));
   }, []);
 
   const hotkeys = useMemo(

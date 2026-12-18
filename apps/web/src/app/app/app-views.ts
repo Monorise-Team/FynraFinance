@@ -73,10 +73,16 @@ export function sanitizeReturnTo(pathname: string, search = ""): string {
   return search ? `${normalized}${search.startsWith("?") ? search : `?${search}`}` : normalized;
 }
 
-/** Adres przełączenia konta w Core: zachowuje bieżącą ścieżkę i parametry bez `auth_error`. */
-export function switchAccountHref(pathname: string, search = ""): string {
-  const params = new URLSearchParams(search);
-  params.delete("auth_error");
-  const returnTo = sanitizeReturnTo(pathname, params.toString());
+/** Adres przełączenia konta w Core: zachowuje bieżącą ścieżkę, parametry (bez `auth_error`) i fragment widoku. */
+export function switchAccountHref(pathname: string, search = "", hash = ""): string {
+  const normalized = normalizeAppPathname(pathname);
+  const isSafePath = normalized.startsWith("/") && !normalized.startsWith("//");
+  let returnTo = "/";
+  if (isSafePath) {
+    const params = new URLSearchParams(search);
+    params.delete("auth_error");
+    const safeHash = hash.startsWith("#") ? hash : "";
+    returnTo = `${sanitizeReturnTo(pathname, params.toString())}${safeHash}`;
+  }
   return `/api/auth/sign-in?prompt=select_account&returnTo=${encodeURIComponent(returnTo)}`;
 }

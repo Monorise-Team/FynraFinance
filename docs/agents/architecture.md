@@ -36,6 +36,7 @@ Core jest źródłem tożsamości, pracowników, jednostek i przełożonych; jed
 
 - **Deklaracja:** `packages/contracts/src/permissions.ts` (`definePermissions("fynrafinance", ...)`):
   - `fynrafinance.expenses.submit|read|approve`, `fynrafinance.entries.manage`, `fynrafinance.budgets.read|manage`, `fynrafinance.reports.read`, `fynrafinance.settings.manage`.
+  - `fynrafinance.settings.manage` ma w manifeście `mfa: true` (ADR-0117): Core wymaga drugiego składnika logowania od każdej osoby z rolą, która je zawiera, a bez niego kończy sesję przy odświeżeniu tokenu (`mfa_required`).
   - Gotowe role: `fynrafinance.employee` (Pracownik), `fynrafinance.manager` (Kierownik), `fynrafinance.accountant` (Księgowość).
   - Własne wydatki widzi każda osoba z dostępem do produktu, bez ról; nikt nie akceptuje własnego wydatku.
 - **Rejestracja w Core:** `pnpm permissions:register` (`apps/web/scripts/register-permissions.mjs` i `src/server/core-registration.ts`, zakres `core:permissions.register`). Wysyła idempotentnie najpierw manifest uprawnień, potem szablony ról.

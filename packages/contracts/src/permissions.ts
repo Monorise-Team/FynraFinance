@@ -14,7 +14,10 @@ export const FYNRAFINANCE_PERMISSIONS = definePermissions("fynrafinance", {
   "budgets.read": "Podgląd budżetów w dostępnych jednostkach",
   "budgets.manage": "Ustawianie budżetów w dostępnych jednostkach",
   "reports.read": "Raporty i przychody w dostępnych jednostkach",
-  "settings.manage": "Ustawienia FynraFinance: kategorie i ustawienia firmy; tylko w zakresie całej firmy",
+  "settings.manage": {
+    description: "Ustawienia FynraFinance: kategorie i ustawienia firmy; tylko w zakresie całej firmy",
+    mfa: true,
+  },
 });
 
 export const FYNRAFINANCE_PERMISSION_MANIFEST = FYNRAFINANCE_PERMISSIONS.manifest;

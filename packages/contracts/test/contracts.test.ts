@@ -61,6 +61,14 @@ describe("manifest uprawnień FynraFinance", () => {
       expect(entry.description.length).toBeGreaterThan(10);
     }
   });
+
+  it("oznacza uprawnienia, które wymagają drugiego składnika logowania (ADR-0117)", () => {
+    const mfa = FYNRAFINANCE_PERMISSION_MANIFEST.filter((entry) => entry.mfa === true).map((entry) => entry.key);
+    expect(mfa).toEqual(["fynrafinance.settings.manage"]);
+    for (const entry of FYNRAFINANCE_PERMISSION_MANIFEST) {
+      if (!mfa.includes(entry.key)) expect(entry).not.toHaveProperty("mfa");
+    }
+  });
 });
 
 describe("gotowe role (szablony) FynraFinance", () => {

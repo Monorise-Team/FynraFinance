@@ -7,7 +7,7 @@ API FynraFinance działa pod ścieżką `/api/v1/*` na hoście `fynra.monorise.s
 - Każda trasa w `apps/web/src/app/api/v1/**/route.ts` jest opakowana w `route()` z `src/server/api.ts`.
 - Każda odpowiedź ma nagłówek `Cache-Control: no-store` i kopertę `{ data, meta: { requestId }, error }` (ADR-0044), z wyjątkiem `204` oraz binarnego pobierania dokumentu.
 - Listy stronicowane kursorowo zwracają `meta: { requestId, nextCursor }` (`paginated()`).
-- Błędy domenowe rzucane są przez `ApiFailure(status, code, message, details)` ze stałymi kodami `ERROR_CODES` z `@fynrafinance/contracts`: `UNAUTHENTICATED`, `PERMISSION_DENIED`, `PRODUCT_ACCESS_REQUIRED`, `NOT_FOUND`, `VALIDATION_FAILED`, `CONFLICT`, `CATEGORY_IN_USE`, `SELF_APPROVAL_FORBIDDEN`, `EXCHANGE_RATE_REQUIRED`, `PAYLOAD_TOO_LARGE`, `RATE_LIMITED`, `INTERNAL_ERROR`.
+- Błędy domenowe rzucane są przez `ApiFailure(status, code, message, details)` ze stałymi kodami `ERROR_CODES` z `@fynrafinance/contracts`: `UNAUTHENTICATED`, `PERMISSION_DENIED`, `PRODUCT_ACCESS_REQUIRED`, `NOT_FOUND`, `VALIDATION_FAILED`, `CONFLICT`, `CATEGORY_IN_USE`, `SELF_APPROVAL_FORBIDDEN`, `EXCHANGE_RATE_REQUIRED`, `PAYLOAD_TOO_LARGE`, `STORAGE_QUOTA_EXCEEDED`, `RATE_LIMITED`, `INTERNAL_ERROR`.
 - Błędy `ZodError`, `AuthError`, `PermissionError`, `CoreApiError` i `CoreMachineTokenError` są automatycznie mapowane na spójne kody HTTP i polskie komunikaty.
 - Żądania mutujące z ciasteczkiem sesji (bez nagłówka `Authorization`) przechodzą kontrolę `assertSameOrigin` (CSRF).
 
@@ -33,7 +33,7 @@ API FynraFinance działa pod ścieżką `/api/v1/*` na hoście `fynra.monorise.s
 | `POST /api/v1/expenses/{id}/reject`                   | Sesja BFF lub Bearer        | Odrzucenie z powodem 1–500 znaków (`expenses.approve` obejmuje jednostkę, `SUBMITTED` → `REJECTED`); własny wydatek daje `403 SELF_APPROVAL_FORBIDDEN`.                                                                  |
 | `POST /api/v1/expenses/{id}/settle`                   | Sesja BFF lub Bearer        | Rozliczenie (`entries.manage` obejmuje jednostkę, `APPROVED` → `SETTLED`); waluta obca bez kursu daje `409 EXCHANGE_RATE_REQUIRED`.                                                                                      |
 | `PUT /api/v1/expenses/{id}/exchange-rate`             | Sesja BFF lub Bearer        | Ręczny kurs waluty obcej (`entries.manage` obejmuje jednostkę, stan `SUBMITTED` lub `APPROVED`); przelicza kwoty PLN i zapisuje `RATE_CHANGED`.                                                                          |
-| `POST /api/v1/expenses/{id}/documents`                | Sesja BFF lub Bearer        | Wysłanie pliku `multipart/form-data` (pole `file`, maks. 25 MB; magiczne bajty PNG/JPEG/WebP/HEIC/PDF) dla autora w stanie `DRAFT` lub `REJECTED`.                                                                       |
+| `POST /api/v1/expenses/{id}/documents`                | Sesja BFF lub Bearer        | Wysłanie pliku `multipart/form-data` (pole `file`, maks. 25 MB; magiczne bajty PNG/JPEG/WebP/HEIC/PDF) dla autora w stanie `DRAFT` lub `REJECTED`; brak miejsca firmy daje `409 STORAGE_QUOTA_EXCEEDED` (ADR-0121).      |
 | `GET /api/v1/expenses/{id}/documents/{documentId}`    | Sesja BFF lub Bearer        | Pobranie dokumentu przez osobę widzącą wydatek (`Content-Disposition: attachment`, `X-Content-Type-Options: nosniff`, `Content-Security-Policy: default-src 'none'; sandbox`).                                           |
 | `DELETE /api/v1/expenses/{id}/documents/{documentId}` | Sesja BFF lub Bearer        | Usunięcie dokumentu przez autora w stanie `DRAFT` lub `REJECTED`.                                                                                                                                                        |
 
@@ -41,21 +41,21 @@ API FynraFinance działa pod ścieżką `/api/v1/*` na hoście `fynra.monorise.s
 
 Wszystkie przez sesję BFF albo token Bearer.
 
-| Metoda i ścieżka                                          | Opis                                                                                                                                                  |
-| --------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `GET /api/v1/income-categories`                           | Kategorie przychodów (przy pierwszym odczycie dopisuje gotową listę); `includeInactive=true` tylko z `settings.manage` w całej firmie.                |
-| `POST`, `PATCH`, `DELETE /api/v1/income-categories…`      | Zmiany kategorii przychodów (`settings.manage` w zakresie `ORGANIZATION`); używana kategoria daje `409 CATEGORY_IN_USE`.                              |
-| `GET /api/v1/incomes`                                     | Lista przychodów (filtry `unitId` z poddrzewem, `categoryId`, `month`, kursor); widoczność z `reports.read` albo `entries.manage`.                    |
-| `POST /api/v1/incomes`                                    | Dodanie przychodu (`entries.manage` obejmuje jednostkę); kurs NBP z ostatniego dnia roboczego przed datą dokumentu.                                   |
-| `GET`, `PATCH`, `DELETE /api/v1/incomes/{id}`             | Karta, zmiana (blokada po `updatedAt`, `409 CONFLICT`) i usunięcie z wpisem `fynrafinance.income.deleted` w dzienniku Core.                           |
-| `PUT /api/v1/incomes/{id}/exchange-rate`                  | Ręczny kurs waluty obcej przychodu (`entries.manage`).                                                                                                |
-| `POST`, `GET`, `DELETE /api/v1/incomes/{id}/documents…`   | Dokumenty przychodu jak w wydatkach; dodaje i usuwa `entries.manage`, pobiera każda osoba widząca przychód.                                           |
-| `GET /api/v1/budgets?year=`                               | Budżety roku z wykonaniem (`period`, `unitId` z poddrzewem); widoczność z `budgets.read` albo `budgets.manage`.                                       |
-| `POST /api/v1/budgets`                                    | Ustawienie budżetu (`budgets.manage` obejmuje jednostkę); zwraca listę, bo `wholeYear: true` tworzy budżety na cały rok; powtórzony okres daje `409`. |
-| `GET`, `PATCH`, `DELETE /api/v1/budgets/{id}`             | Karta z wydatkami okresu (do 500), zmiana kwoty albo notatki (sprawdza progi na nowo) i usunięcie.                                                    |
-| `GET /api/v1/expenses/{id}/budget-impact`                 | Budżety, do których liczy się wydatek, z wykonaniem po akceptacji (tylko budżety widoczne dla osoby).                                                 |
-| `GET /api/v1/inbox`, `GET /api/v1/inbox/summary`          | Własna skrzynka (`status=active\|archived`, kursor) i liczba nieprzeczytanych.                                                                        |
-| `PATCH /api/v1/inbox/{id}`, `POST /api/v1/inbox/read-all` | Oznaczenie wpisu jako przeczytanego albo zarchiwizowanego i całej skrzynki jako przeczytanej; cudzy wpis daje `404`.                                  |
+| Metoda i ścieżka                                          | Opis                                                                                                                                                              |
+| --------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `GET /api/v1/income-categories`                           | Kategorie przychodów (przy pierwszym odczycie dopisuje gotową listę); `includeInactive=true` tylko z `settings.manage` w całej firmie.                            |
+| `POST`, `PATCH`, `DELETE /api/v1/income-categories…`      | Zmiany kategorii przychodów (`settings.manage` w zakresie `ORGANIZATION`); używana kategoria daje `409 CATEGORY_IN_USE`.                                          |
+| `GET /api/v1/incomes`                                     | Lista przychodów (filtry `unitId` z poddrzewem, `categoryId`, `month`, kursor); widoczność z `reports.read` albo `entries.manage`.                                |
+| `POST /api/v1/incomes`                                    | Dodanie przychodu (`entries.manage` obejmuje jednostkę); kurs NBP z ostatniego dnia roboczego przed datą dokumentu.                                               |
+| `GET`, `PATCH`, `DELETE /api/v1/incomes/{id}`             | Karta, zmiana (blokada po `updatedAt`, `409 CONFLICT`) i usunięcie z wpisem `fynrafinance.income.deleted` w dzienniku Core.                                       |
+| `PUT /api/v1/incomes/{id}/exchange-rate`                  | Ręczny kurs waluty obcej przychodu (`entries.manage`).                                                                                                            |
+| `POST`, `GET`, `DELETE /api/v1/incomes/{id}/documents…`   | Dokumenty przychodu jak w wydatkach; dodaje i usuwa `entries.manage`, pobiera każda osoba widząca przychód; brak miejsca firmy daje `409 STORAGE_QUOTA_EXCEEDED`. |
+| `GET /api/v1/budgets?year=`                               | Budżety roku z wykonaniem (`period`, `unitId` z poddrzewem); widoczność z `budgets.read` albo `budgets.manage`.                                                   |
+| `POST /api/v1/budgets`                                    | Ustawienie budżetu (`budgets.manage` obejmuje jednostkę); zwraca listę, bo `wholeYear: true` tworzy budżety na cały rok; powtórzony okres daje `409`.             |
+| `GET`, `PATCH`, `DELETE /api/v1/budgets/{id}`             | Karta z wydatkami okresu (do 500), zmiana kwoty albo notatki (sprawdza progi na nowo) i usunięcie.                                                                |
+| `GET /api/v1/expenses/{id}/budget-impact`                 | Budżety, do których liczy się wydatek, z wykonaniem po akceptacji (tylko budżety widoczne dla osoby).                                                             |
+| `GET /api/v1/inbox`, `GET /api/v1/inbox/summary`          | Własna skrzynka (`status=active\|archived`, kursor) i liczba nieprzeczytanych.                                                                                    |
+| `PATCH /api/v1/inbox/{id}`, `POST /api/v1/inbox/read-all` | Oznaczenie wpisu jako przeczytanego albo zarchiwizowanego i całej skrzynki jako przeczytanej; cudzy wpis daje `404`.                                              |
 
 ## Trasy etapu 3a i 3b
 

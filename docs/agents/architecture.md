@@ -51,6 +51,13 @@ Core jest źródłem tożsamości, pracowników, jednostek i przełożonych; jed
   - Po odebraniu `organization.permissions.changed` natychmiast wywołuje `invalidatePermissionCache({ organizationId, accountId })`.
   - Ograniczenie: pamięć podręczna uprawnień działa w pamięci pojedynczego procesu; przed skalowaniem na wiele instancji potrzebna będzie wspólna pamięć podręczna albo kursor na instancję.
 
+## Wspólny limit miejsca na pliki (K-22, ADR-0121, `src/server/storage-limit.ts`)
+
+- Limit firmy zna Core i liczy do niego pliki ze wszystkich aplikacji (domyślnie 10 GB). FynraFinance zgłasza sumę dokumentów wydatków i przychodów (`reportProductUsage`, osobny token z samym `core:usage.report`), a w odpowiedzi dostaje przydział: limit firmy minus pliki innych aplikacji.
+- `checkStorage` sprawdza miejsce przed zapisem pliku w S3, a `claimStorage` ostatecznie w transakcji zapisującej dokument, pod blokadą doradczą na firmę. Brak miejsca daje `409 STORAGE_QUOTA_EXCEEDED`, a plik w S3 jest usuwany.
+- Przydział jest pamiętany najwyżej minutę, a raport idzie najwyżej raz na minutę na firmę po dodaniu i usunięciu dokumentu, szkicu wydatku albo przychodu (`createStorageLimit` z `@monorise-team/sdk`). Gdy Core nie odpowiada w 3 s, dokument jest przyjmowany, a raport idzie później.
+- `startStorageUsageJob()` (`src/server/storage-usage-job.ts`, `FYNRAFINANCE_STORAGE_USAGE_INTERVAL_MS`, domyślnie co 24 h, pierwszy raz minutę po starcie, `0` wyłącza) przelicza firmy z tabeli `document_organizations`.
+
 ## Model danych wydatków (etap 1a, `packages/db`)
 
 - **Tabele z RLS po `organization_id`** (migracja `20261210090000_expenses`):

@@ -41,6 +41,9 @@ export const MAX_ALLOWED_DOCUMENT_MAX_BYTES =
 /** Domyślny maksymalny rozmiar pojedynczego dokumentu: 25 MB. */
 export const DEFAULT_DOCUMENT_MAX_BYTES = 26_214_400;
 
+/** Domyślny interwał przeliczania zużycia miejsca na pliki (24 h, K-22, ADR-0121). */
+export const DEFAULT_STORAGE_USAGE_INTERVAL_MS = 86_400_000;
+
 let documentMaxBytesClampWarned = false;
 
 /** Resetuje jednorazowe ostrzeżenie o obcięciu `FYNRAFINANCE_DOCUMENT_MAX_BYTES` (do testów). */
@@ -141,5 +144,12 @@ export const config = {
       return MAX_ALLOWED_DOCUMENT_MAX_BYTES;
     }
     return configured;
+  },
+  /** Interwał przeliczania zużycia miejsca na pliki w ms (domyślnie 86400000 = 24 h; 0 wyłącza). */
+  get storageUsageIntervalMs() {
+    return parseEventFeedIntervalMs(
+      process.env.FYNRAFINANCE_STORAGE_USAGE_INTERVAL_MS,
+      DEFAULT_STORAGE_USAGE_INTERVAL_MS,
+    );
   },
 };

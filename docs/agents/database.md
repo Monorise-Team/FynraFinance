@@ -30,6 +30,12 @@ Po stronie TypeScript ustawia je wyłącznie `withUser(db, actor, fn)` w `packag
 - uruchamia `SELECT set_config('app.organization_id', ..., true), set_config('app.account_id', ..., true)` wewnątrz `db.$transaction`,
 - po zakończeniu transakcji zmienne znikają i nie przeciekają na inne połączenia z puli.
 
+Zadania w tle bez osoby używają `withOrganizationSystem(db, organizationId, fn)`: ustawia tylko firmę, więc polityki wymagające konta odmawiają.
+
+## Firmy z dokumentami (`20261222220000_document_organizations`)
+
+`public.document_organizations` (K-22, ADR-0121) ma tylko identyfikatory firm, które dodały dokument, bez danych firmowych i bez RLS. Wpis powstaje w transakcji dodania dokumentu. Przeliczenie zużycia miejsca raz na dobę bierze z niej firmy, a sumę plików każdej z nich liczy przez `withOrganizationSystem`, czyli pod jej RLS.
+
 ## Zasady dla nowych tabel (od etapu 1)
 
 1. Edytuj `packages/db/prisma/schema.prisma` i wygeneruj nową migrację (`pnpm --filter @fynrafinance/db exec prisma migrate diff --from-config-datasource --to-schema prisma/schema.prisma --script`) do nowego katalogu w `packages/db/prisma/migrations/`.

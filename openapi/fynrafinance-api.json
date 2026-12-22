@@ -1902,7 +1902,7 @@
             }
           },
           "409": {
-            "description": "Konflikt stanu zasobu (CONFLICT).",
+            "description": "Konflikt stanu zasobu (CONFLICT, STORAGE_QUOTA_EXCEEDED).",
             "content": {
               "application/json": {
                 "schema": {
@@ -4363,6 +4363,16 @@
               }
             }
           },
+          "409": {
+            "description": "Konflikt stanu zasobu (STORAGE_QUOTA_EXCEEDED).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            }
+          },
           "413": {
             "description": "Plik przekracza dopuszczalny rozmiar (PAYLOAD_TOO_LARGE).",
             "content": {
@@ -6027,6 +6037,7 @@
           "CATEGORY_IN_USE",
           "EXCHANGE_RATE_REQUIRED",
           "PAYLOAD_TOO_LARGE",
+          "STORAGE_QUOTA_EXCEEDED",
           "RATE_LIMITED",
           "INTERNAL_ERROR"
         ]

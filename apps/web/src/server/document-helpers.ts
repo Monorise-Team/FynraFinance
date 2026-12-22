@@ -184,6 +184,12 @@ export function expenseDocumentDownloadUrl(expenseId: string, documentId: string
   return `/api/v1/expenses/${encodeURIComponent(expenseId)}/documents/${encodeURIComponent(documentId)}`;
 }
 
+/** Formatuje komunikat błędu 409 `STORAGE_QUOTA_EXCEEDED` z limitem firmy w GB. */
+export function formatStorageLimitMessage(limitBytes: number): string {
+  const limit = new Intl.NumberFormat("pl-PL", { maximumFractionDigits: 2 }).format(limitBytes / 1024 ** 3);
+  return `Firma wykorzystała miejsce na pliki (${limit} GB). Usuń niepotrzebne pliki albo poproś Ownera o więcej miejsca.`;
+}
+
 /** Formatuje komunikat błędu 413 `PAYLOAD_TOO_LARGE` z limitem rozmiaru pliku w MB. */
 export function formatMaxFileLimitMessage(maxFileBytes: number): string {
   const mb = maxFileBytes / (1024 * 1024);

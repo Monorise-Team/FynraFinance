@@ -9,6 +9,7 @@ import type {
   VatRate,
 } from "@fynrafinance/contracts";
 import type { Prisma } from "@fynrafinance/db";
+import type { StorageAllowance } from "@monorise-team/sdk";
 import type { Caller } from "./auth";
 import type { ExpenseCursorPayload, ExpenseUnitScope } from "./expenses-access";
 
@@ -167,6 +168,8 @@ export interface CreateExpenseDocumentStoreInput {
   readonly sizeBytes: number;
   readonly sha256: string;
   readonly storageKey: string;
+  /** Przydział miejsca z Core (ADR-0121); `null`, gdy Core nie odpowiada i dokument jest przyjmowany bez limitu. */
+  readonly allowance: StorageAllowance | null;
 }
 
 export interface ExpensesStore {

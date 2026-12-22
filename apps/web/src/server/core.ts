@@ -5,7 +5,7 @@ import type { Me } from "@fynrafinance/contracts";
 import { ApiFailure } from "./api";
 import type { Caller } from "./auth";
 import { config } from "./config";
-import { CORE_MACHINE_SCOPES, createMachineTokenProvider } from "./core-machine";
+import { CORE_MACHINE_SCOPES, CORE_USAGE_REPORT_SCOPE, createMachineTokenProvider } from "./core-machine";
 
 const machineTokenProvider = createMachineTokenProvider({
   getConfig: () => ({
@@ -16,6 +16,26 @@ const machineTokenProvider = createMachineTokenProvider({
   }),
   scope: CORE_MACHINE_SCOPES,
 });
+
+/** Osobny token z samym `core:usage.report` do raportów zużycia miejsca (ADR-0121), poza głównym tokenem. */
+const usageTokenProvider = createMachineTokenProvider({
+  getConfig: () => ({
+    coreAuthUrl: config.coreAuthUrl,
+    coreApiUrl: config.coreApiUrl,
+    clientId: config.oauthClientId,
+    clientSecret: config.oauthClientSecret,
+  }),
+  scope: CORE_USAGE_REPORT_SCOPE,
+});
+
+/** Klient Core do raportów zużycia miejsca na pliki (`reportProductUsage`, ADR-0121). */
+export function getUsageCoreClient(): CoreClient {
+  return createCoreClient({
+    baseUrl: config.coreApiUrl,
+    getAccessToken: () => usageTokenProvider.getAccessToken(),
+    retry: coreRetryOption,
+  });
+}
 
 /**
  * Domyślna polityka ponawiania żądań do Core API przy chwilowych błędach sieci, 429 oraz 502/503/504.
@@ -64,6 +84,7 @@ export function getMachineCoreClient(): CoreClient {
 /** Czyści pamięć podręczną tokenu maszynowego (używane głównie w testach). */
 export function resetMachineCoreTokenCache(): void {
   machineTokenProvider.clear();
+  usageTokenProvider.clear();
 }
 
 /**

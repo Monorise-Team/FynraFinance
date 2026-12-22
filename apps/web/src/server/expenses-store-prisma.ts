@@ -27,6 +27,7 @@ import type {
   UpdateExchangeRateStoreInput,
   UpdateExpenseStoreInput,
 } from "./expenses-store";
+import { claimStorage } from "./storage-limit";
 
 const MAX_CATEGORY_POSITION = 10_000;
 
@@ -757,6 +758,7 @@ export const prismaExpensesStore: ExpensesStore = {
         throw new ApiFailure(409, "CONFLICT", "Dokumenty można dodawać wyłącznie do szkicu lub odrzuconego wydatku");
       }
 
+      await claimStorage(tx, caller.organizationId, input.sizeBytes, input.allowance);
       const created = await tx.expenseDocument.create({
         data: {
           id: input.id,

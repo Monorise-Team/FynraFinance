@@ -38,10 +38,13 @@ import {
   CORE_NOTIFICATIONS_SEND_SCOPE,
   CORE_PERMISSIONS_READ_SCOPE,
   CORE_PERMISSIONS_REGISTER_SCOPE,
+  CORE_USAGE_REPORT_SCOPE,
 } from "@/server/core-machine";
 import { getDb } from "@/server/db";
 import { setFileStorageForTests } from "@/server/file-storage";
 import { invalidatePermissionCache } from "@/server/permissions";
+import { resetStorageLimitForTests } from "@/server/storage-limit";
+import { runStorageUsageJobOnce } from "@/server/storage-usage-job";
 
 const API = "http://fynra.localhost:3700";
 const BASE = `${API}/api/v1`;
@@ -49,6 +52,7 @@ const FAKE_CORE_URL = "http://core.expenses.test";
 const FAKE_NBP_URL = "http://nbp.expenses.test";
 const CLIENT_ID = "fynrafinance-web";
 const CLIENT_SECRET = "sekret-klienta-tylko-do-testow";
+const PDF_BYTES = new TextEncoder().encode("%PDF-1.4\n%test\n");
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any -- w testach czytamy koperty API swobodnie
 type TestEnvelope = { data: any; meta: any; error: any };
@@ -304,6 +308,7 @@ beforeAll(async () => {
           CORE_EVENTS_PUBLISH_SCOPE,
           CORE_NOTIFICATIONS_SEND_SCOPE,
           CORE_AUDIT_WRITE_SCOPE,
+          CORE_USAGE_REPORT_SCOPE,
         ],
       },
     ],
@@ -323,6 +328,7 @@ beforeEach(async () => {
   invalidatePermissionCache();
   invalidateDirectoryCache();
   resetMachineCoreTokenCache();
+  resetStorageLimitForTests();
 });
 
 afterEach(() => {
@@ -731,5 +737,60 @@ describe("API wydatków i kursów NBP (etap 1b i 1c)", () => {
     );
     expect(deleteUsed.status).toBe(409);
     expect(deleteUsed.body.error.code).toBe("CATEGORY_IN_USE");
+  });
+
+  it("liczy dokumenty do wspólnego limitu firmy z Core, zgłasza zużycie i przyjmuje pliki przy awarii Core (K-22)", async () => {
+    vi.spyOn(globalThis, "fetch").mockImplementation(createTestFetch(() => new Response(null, { status: 404 })));
+    const used = () => fakeCore.productUsage(acme.id, "fynrafinance");
+    const uploadPdf = async (expenseId: string) => {
+      const formData = new FormData();
+      formData.append("file", new Blob([PDF_BYTES], { type: "application/pdf" }), "faktura.pdf");
+      const response = await documentsRoute.POST(
+        new NextRequest(`${BASE}/expenses/${expenseId}/documents`, {
+          method: "POST",
+          headers: { host: "fynra.localhost:3700", authorization: `Bearer ${janToken}` },
+          body: formData,
+        }),
+        { params: Promise.resolve({ id: expenseId }) },
+      );
+      return { status: response.status, body: (await response.json()) as TestEnvelope };
+    };
+    const created = await call(expensesRoute.POST, "/expenses", { method: "POST", token: janToken, body: {} });
+    expect(created.status).toBe(201);
+    const expenseId: string = created.body.data.id;
+
+    // Pliki innych aplikacji zajmują prawie cały limit: mieści się jeden dokument, a z dwóch naraz przechodzi jeden
+    const size = PDF_BYTES.byteLength;
+    fakeCore.setStorageLimit(acme.id, 1000);
+    fakeCore.setProductUsage(acme.id, "kivotasks", 1000 - size - 1);
+    const results = await Promise.all([uploadPdf(expenseId), uploadPdf(expenseId)]);
+    expect(results.map((result) => result.status).sort()).toEqual([201, 409]);
+    const refused = results.find((result) => result.status === 409)!;
+    expect(refused.body.error.code).toBe("STORAGE_QUOTA_EXCEEDED");
+    expect(refused.body.error.message).toContain("Firma wykorzystała miejsce na pliki");
+    // Plik odrzuconego dokumentu nie zostaje w magazynie
+    expect(memoryObjects.size).toBe(1);
+
+    // Przeliczenie raz na dobę bierze firmę z listy i zgłasza aktualną sumę
+    await runStorageUsageJobOnce({ organizationIds: [acme.id] });
+    expect(used()).toBe(size);
+
+    // Usunięcie szkicu zwalnia miejsce
+    const deleted = await call(
+      expenseByIdRoute.DELETE,
+      `/expenses/${expenseId}`,
+      { method: "DELETE", token: janToken },
+      { id: expenseId },
+    );
+    expect(deleted.status).toBe(204);
+    await runStorageUsageJobOnce({ organizationIds: [acme.id] });
+    expect(used()).toBe(0);
+
+    // Awaria Core nie blokuje dokumentów, nawet gdy ostatnio znany limit był pełny
+    resetStorageLimitForTests();
+    fakeCore.setProductUsage(acme.id, "kivotasks", 1000);
+    fakeCore.failNext("reportProductUsage", { networkError: true });
+    const second = await call(expensesRoute.POST, "/expenses", { method: "POST", token: janToken, body: {} });
+    expect((await uploadPdf(second.body.data.id)).status).toBe(201);
   });
 });

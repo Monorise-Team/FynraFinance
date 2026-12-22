@@ -3,10 +3,12 @@ import { describe, expect, it } from "vitest";
 import {
   DEFAULT_NO_ACCESS_MESSAGE,
   normalizeAppPathname,
+  parseSettingsSectionFromHash,
   parseViewFromHash,
   resolveAccessDenialMessage,
   sanitizeReturnTo,
   switchAccountHref,
+  visibleSettingsSections,
 } from "@/app/app/app-views";
 
 const NO_PERMISSIONS: Capabilities = {
@@ -28,15 +30,47 @@ describe("rozpoznawanie widoku z fragmentu adresu (hash)", () => {
     expect(parseViewFromHash("#nieznany")).toBe("myExpenses");
   });
 
-  it("rozpoznaje widoki Wydatki, Budżety i Wygląd niezależnie od wielkości liter", () => {
+  it("rozpoznaje widoki Wydatki, Budżety i Ustawienia (w tym stary #wyglad) niezależnie od wielkości liter", () => {
     expect(parseViewFromHash("#wydatki")).toBe("expenses");
     expect(parseViewFromHash("#WYDATKI")).toBe("expenses");
     expect(parseViewFromHash("#budzety")).toBe("budgets");
     expect(parseViewFromHash("#przychody")).toBe("incomes");
     expect(parseViewFromHash("#SKRZYNKA")).toBe("inbox");
     expect(parseViewFromHash("#ustawienia")).toBe("settings");
-    expect(parseViewFromHash("#wyglad")).toBe("appearance");
-    expect(parseViewFromHash(" #WYGLAD ")).toBe("appearance");
+    expect(parseViewFromHash("#ustawienia/wyglad")).toBe("settings");
+    expect(parseViewFromHash("#ustawienia/kategorie")).toBe("settings");
+    expect(parseViewFromHash("#ustawienia/nieznana")).toBe("settings");
+    expect(parseViewFromHash("#wyglad")).toBe("settings");
+    expect(parseViewFromHash(" #WYGLAD ")).toBe("settings");
+  });
+});
+
+describe("sekcje ustawień i uprawnienia", () => {
+  const withSettings: Capabilities = { ...NO_PERMISSIONS, hasProductAccess: true, manageSettings: true };
+  const withoutSettings: Capabilities = { ...NO_PERMISSIONS, hasProductAccess: true };
+
+  it("rozpoznaje nowe i stare adresy sekcji ustawień", () => {
+    expect(parseSettingsSectionFromHash("#ustawienia", withoutSettings)).toBe("appearance");
+    expect(parseSettingsSectionFromHash("#ustawienia/wyglad", withoutSettings)).toBe("appearance");
+    expect(parseSettingsSectionFromHash("#wyglad", withoutSettings)).toBe("appearance");
+    expect(parseSettingsSectionFromHash(" #WYGLAD ", withoutSettings)).toBe("appearance");
+    expect(parseSettingsSectionFromHash("#ustawienia/kategorie", withSettings)).toBe("categories");
+    expect(parseSettingsSectionFromHash("#USTAWIENIA/KATEGORIE", withSettings)).toBe("categories");
+  });
+
+  it("wraca do sekcji Wygląd przy nieznanej sekcji lub bez uprawnienia do kategorii", () => {
+    expect(parseSettingsSectionFromHash("#ustawienia/kategorie", withoutSettings)).toBe("appearance");
+    expect(parseSettingsSectionFromHash("#ustawienia/nieznana", withSettings)).toBe("appearance");
+  });
+
+  it("pokazuje sekcję Kategorie tylko osobom z uprawnieniem do ustawień", () => {
+    expect(visibleSettingsSections(withoutSettings).map((item) => [item.id, item.href])).toEqual([
+      ["appearance", "#ustawienia/wyglad"],
+    ]);
+    expect(visibleSettingsSections(withSettings).map((item) => [item.id, item.href])).toEqual([
+      ["appearance", "#ustawienia/wyglad"],
+      ["categories", "#ustawienia/kategorie"],
+    ]);
   });
 });
 

@@ -12,7 +12,6 @@ import {
 } from "@fynrafinance/client";
 import { Banner, productThemes, ThemeProvider, ToastProvider, useToast } from "@monorise-team/ui";
 import { useCallback, useEffect, useMemo, useState, useSyncExternalStore, type ReactNode } from "react";
-import { AppearanceView } from "./AppearanceView";
 import { AccountingExportDialog } from "./components/AccountingExportDialog";
 import { currentYearInPoland } from "./budget-ui";
 import { BudgetDetailDialog } from "./components/BudgetDetailDialog";
@@ -32,11 +31,14 @@ import { FynraFinanceShell } from "./FynraFinanceShell";
 import { LoadErrorView, LoadingView, NoAccessView, SignedOutView } from "./SignedOutView";
 import {
   AUTH_ERROR_MESSAGES,
+  SETTINGS_SECTION_HASHES,
   VIEW_HASHES,
   canSeeBudgets,
+  parseSettingsSectionFromHash,
   parseViewFromHash,
   resolveAccessDenialMessage,
   type AppView,
+  type SettingsSection,
 } from "./app-views";
 
 function subscribeHash(onStoreChange: () => void): () => void {
@@ -161,6 +163,13 @@ function FynraFinanceContent() {
     }
   }, []);
 
+  const navigateToSettings = useCallback((section: SettingsSection) => {
+    const nextHash = SETTINGS_SECTION_HASHES[section];
+    if (window.location.hash !== nextHash) {
+      window.location.hash = nextHash;
+    }
+  }, []);
+
   const dismissActionError = useCallback(() => {
     setActionError(null);
   }, []);
@@ -199,11 +208,13 @@ function FynraFinanceContent() {
       client={client}
       me={me}
       view={parseViewFromHash(hash)}
+      settingsSection={parseSettingsSectionFromHash(hash, me.capabilities)}
       busy={busy}
       refreshing={refreshing}
       actionError={actionError}
       onDismissActionError={dismissActionError}
       onNavigate={navigateTo}
+      onNavigateSettings={navigateToSettings}
       onRefreshProfile={handleRefresh}
       onSignOut={handleSignOutClick}
     />
@@ -225,22 +236,26 @@ function SignedInApp({
   client,
   me,
   view,
+  settingsSection,
   busy,
   refreshing,
   actionError,
   onDismissActionError,
   onNavigate,
+  onNavigateSettings,
   onRefreshProfile,
   onSignOut,
 }: {
   client: FynraFinanceClient;
   me: Me;
   view: AppView;
+  settingsSection: SettingsSection;
   busy: boolean;
   refreshing: boolean;
   actionError: string | null;
   onDismissActionError: () => void;
   onNavigate: (view: AppView) => void;
+  onNavigateSettings: (section: SettingsSection) => void;
   onRefreshProfile: () => Promise<void>;
   onSignOut: () => void;
 }) {
@@ -428,10 +443,16 @@ function SignedInApp({
   const referenceError = units.error ?? categories.error ?? incomeCategories.error;
 
   let content: ReactNode;
-  if (view === "appearance") {
-    content = <AppearanceView />;
-  } else if (view === "settings") {
-    content = <SettingsView client={client} canManage={capabilities.manageSettings} onChanged={refreshReferences} />;
+  if (view === "settings") {
+    content = (
+      <SettingsView
+        client={client}
+        capabilities={capabilities}
+        section={settingsSection}
+        onSectionChange={onNavigateSettings}
+        onCategoriesChanged={refreshReferences}
+      />
+    );
   } else if (view === "expenses") {
     content = (
       <ExpensesView
@@ -520,6 +541,7 @@ function SignedInApp({
       inboxUnreadCount={unreadCount}
       onDismissActionError={onDismissActionError}
       onNavigate={onNavigate}
+      onNavigateSettings={onNavigateSettings}
       onAddExpense={openAddExpense}
       onAddIncome={openAddIncome}
       onAddBudget={openAddBudget}
@@ -528,7 +550,7 @@ function SignedInApp({
       onRefresh={handleRefresh}
       onSignOut={onSignOut}
     >
-      {referenceError && view !== "appearance" ? (
+      {referenceError && !(view === "settings" && settingsSection === "appearance") ? (
         <Banner
           tone="warning"
           message={`${referenceError} Lista jednostek albo kategorii może być niepełna.`}

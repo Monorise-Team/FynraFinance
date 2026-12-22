@@ -1,7 +1,6 @@
 import type { Capabilities } from "@fynrafinance/client";
 
-export type AppView =
-  "myExpenses" | "expenses" | "incomes" | "budgets" | "reports" | "inbox" | "settings" | "appearance";
+export type AppView = "myExpenses" | "expenses" | "incomes" | "budgets" | "reports" | "inbox" | "settings";
 
 export const VIEW_HASHES: Record<AppView, string> = {
   myExpenses: "#moje-wydatki",
@@ -11,8 +10,46 @@ export const VIEW_HASHES: Record<AppView, string> = {
   reports: "#raporty",
   inbox: "#skrzynka",
   settings: "#ustawienia",
-  appearance: "#wyglad",
 };
+
+export type SettingsSection = "appearance" | "categories";
+
+export const SETTINGS_SECTION_HASHES: Record<SettingsSection, string> = {
+  appearance: "#ustawienia/wyglad",
+  categories: "#ustawienia/kategorie",
+};
+
+export interface SettingsSectionDefinition {
+  id: SettingsSection;
+  label: string;
+  description: string;
+  href: string;
+}
+
+export const SETTINGS_SECTIONS: readonly SettingsSectionDefinition[] = [
+  {
+    id: "appearance",
+    label: "Wygląd",
+    description: "Tylko dla Ciebie, w tej przeglądarce. Zmiany działają od razu.",
+    href: SETTINGS_SECTION_HASHES.appearance,
+  },
+  {
+    id: "categories",
+    label: "Kategorie",
+    description: "Dla całej firmy. Kategorie wybiera się przy wydatkach i przychodach.",
+    href: SETTINGS_SECTION_HASHES.categories,
+  },
+];
+
+/** Zwraca sekcje ustawień widoczne dla osoby według jej uprawnień. */
+export function visibleSettingsSections(capabilities: Capabilities): SettingsSectionDefinition[] {
+  return SETTINGS_SECTIONS.filter((section) => section.id !== "categories" || capabilities.manageSettings);
+}
+
+/** Zawęża identyfikator sekcji ustawień z `SettingsLayout`. */
+export function isSettingsSection(value: string): value is SettingsSection {
+  return value === "appearance" || value === "categories";
+}
 
 export const DEFAULT_NO_ACCESS_MESSAGE =
   "FynraFinance nie jest włączony dla Twojego konta. Poproś Ownera firmy o dostęp.";
@@ -38,12 +75,27 @@ export function resolveAccessDenialMessage(capabilities: Capabilities): string |
 
 /**
  * Zamienia fragment adresu (`#moje-wydatki`, `#wydatki`, `#przychody`, `#budzety`, `#raporty`, `#skrzynka`, `#ustawienia`,
- * `#wyglad`) na aktywny widok aplikacji. Nieznany albo pusty fragment wraca do widoku „Moje wydatki”.
+ * `#ustawienia/*`, stary `#wyglad`) na aktywny widok aplikacji. Nieznany albo pusty fragment wraca do widoku „Moje wydatki”.
  */
 export function parseViewFromHash(hash: string): AppView {
   const normalized = hash.trim().toLowerCase();
+  if (normalized === "#wyglad" || normalized === VIEW_HASHES.settings || normalized.startsWith("#ustawienia/")) {
+    return "settings";
+  }
   const match = (Object.entries(VIEW_HASHES) as [AppView, string][]).find(([, value]) => value === normalized);
   return match ? match[0] : "myExpenses";
+}
+
+/**
+ * Zamienia fragment adresu ustawień (`#ustawienia`, `#ustawienia/wyglad`, `#ustawienia/kategorie`, stary `#wyglad`)
+ * na aktywną sekcję. Nieznana sekcja albo sekcja bez uprawnienia wraca do „Wygląd”.
+ */
+export function parseSettingsSectionFromHash(hash: string, capabilities: Capabilities): SettingsSection {
+  const normalized = hash.trim().toLowerCase();
+  if (normalized === SETTINGS_SECTION_HASHES.categories && capabilities.manageSettings) {
+    return "categories";
+  }
+  return "appearance";
 }
 
 /** Czy osoba widzi przychody (podgląd raportów albo księgowanie). */

@@ -67,8 +67,9 @@ export function resetMachineCoreTokenCache(): void {
 }
 
 /**
- * Zwraca osobę, pracownika i firmę z MonoriseCore (`GET /core/v1/me`), aby nagłówek pokazał np. „Anna Nowak · Acme”.
- * Pola `capabilities` dokłada trasa `/api/v1/me` na podstawie migawki uprawnień z Core.
+ * Zwraca osobę, pracownika, firmę i dostępne aplikacje z MonoriseCore (`GET /core/v1/me`),
+ * aby nagłówek pokazał np. „Anna Nowak · Acme” oraz przełącznik aplikacji (ADR-0118).
+ * Pole `capabilities` dokłada trasa `/api/v1/me` na podstawie migawki uprawnień z Core.
  */
 export async function getCurrentProfile(caller: Caller): Promise<Omit<Me, "capabilities">> {
   if (!caller.session) {
@@ -96,6 +97,10 @@ export async function getCurrentProfile(caller: Caller): Promise<Omit<Me, "capab
     organization: {
       id: me.organization.id,
       name: me.organization.name,
+    },
+    apps: {
+      products: me.apps.products,
+      portal: me.apps.portal,
     },
   };
 }

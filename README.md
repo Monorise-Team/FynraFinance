@@ -38,4 +38,6 @@ pnpm dev            # http://fynrafinance.localhost:3700
 
 Firma potrzebuje dostępu do produktu (`pnpm entitlement:grant -- --organization <domena> --product fynrafinance` w MonoriseCore), a osoba dostępu do aplikacji w Portalu.
 
+Trasa `GET /api/v1/me` przekazuje pole `apps` z MonoriseCore (`products` i `portal`). Gdy osoba ma dostęp do co najmniej dwóch aplikacji w firmie, na górze paska bocznego pojawia się przełącznik aplikacji (ADR-0118). Każdy link prowadzi przez `/api/auth/sign-in` docelowej aplikacji z parametrem `login_hint`, dzięki czemu przy kilku kontach w przeglądarce osoba zostaje na tym samym koncie. W środowiskach podglądu przełącznik pozostaje ukryty, ponieważ nie mają jeszcze stałych adresów (ADR-0097).
+
 `pnpm check` uruchamia formatowanie, zgodność wersji, OpenAPI, lint, typy, testy (z lokalną bazą) i budowę.

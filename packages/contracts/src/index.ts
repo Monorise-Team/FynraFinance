@@ -132,6 +132,11 @@ export const Me = z.object({
     id: z.string(),
     name: z.string(),
   }),
+  /** Aplikacje Monorise dostępne dla zalogowanej osoby w tej firmie (ADR-0118). */
+  apps: z.object({
+    products: z.array(z.string()),
+    portal: z.boolean(),
+  }),
   capabilities: Capabilities,
 });
 export type Me = z.infer<typeof Me>;

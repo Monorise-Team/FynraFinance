@@ -9,10 +9,13 @@ import {
 } from "@monorise-team/events";
 import type { CoreClient } from "@monorise-team/sdk";
 import { FYNRAFINANCE_PERMISSIONS } from "@fynrafinance/contracts";
+import type { Tx } from "@fynrafinance/db";
 import { config } from "./config";
 import { getMachineCoreClient } from "./core";
+import { invalidateDirectoryCache } from "./core-directory";
 import { getDb } from "./db";
 import { invalidatePermissionCache } from "./permissions";
+import { removePersonInTx } from "./person-removals";
 
 const CORE_EVENT_CONSUMER_NAME = "fynrafinance";
 const CORE_FEED_CURSOR_ID = "core";
@@ -20,6 +23,8 @@ const DEFAULT_FEED_LIMIT = 100;
 
 /** Minimalny podzbiór klienta transakcji potrzebny odbiorcy zdarzeń (ułatwia wstrzyknięcie atrapy w testach). */
 export interface EventFeedTx {
+  $executeRaw?: Tx["$executeRaw"];
+  $queryRaw?: Tx["$queryRaw"];
   processedEvent: {
     findUnique(args: { where: { consumer_eventId: { consumer: string; eventId: string } } }): Promise<unknown | null>;
     create(args: { data: { consumer: string; eventId: string; processedAt: Date } }): Promise<unknown>;
@@ -49,8 +54,9 @@ export interface CreateCoreEventPollerOptions {
 
 /**
  * Tworzy idempotentnego odbiorcę zdarzeń z MonoriseCore (`@monorise-team/events`).
- * Zapisuje przetworzone identyfikatory w `processed_events`, a po zdarzeniu zmiany uprawnień
- * natychmiast unieważnia pamięć podręczną migawek uprawnień dla firmy i konta.
+ * Zapisuje przetworzone identyfikatory w `processed_events`:
+ * - `organization.permissions.changed`: natychmiast unieważnia pamięć podręczną migawek uprawnień dla firmy i konta,
+ * - `organization.employee.anonymized` (K-26, ADR-0120): usuwa dane osoby i zapisuje zlecenie do potwierdzenia w Core.
  */
 export function createCoreEventConsumer(db: EventFeedDb): EventConsumer {
   return createEventConsumer<EventFeedTx, typeof coreEvents.definitions>({
@@ -76,6 +82,28 @@ export function createCoreEventConsumer(db: EventFeedDb): EventConsumer {
           organizationId: event.organizationId ?? undefined,
           accountId: event.resourceId,
         });
+      },
+      "organization.employee.anonymized": async (event, { tx }) => {
+        if (!event.organizationId || event.source !== "core" || event.resourceType !== "employee") return;
+        if (!tx.$executeRaw || !tx.$queryRaw) {
+          throw new Error("Klient transakcji kanału zdarzeń nie pozwala usunąć danych osoby");
+        }
+        await removePersonInTx(
+          { $executeRaw: tx.$executeRaw.bind(tx), $queryRaw: tx.$queryRaw.bind(tx) },
+          {
+            requestId: event.data.requestId,
+            organizationId: event.organizationId,
+            employeeId: event.resourceId,
+            accountId: event.data.accountId,
+          },
+        );
+        invalidateDirectoryCache(event.organizationId);
+        if (event.data.accountId) {
+          invalidatePermissionCache({
+            organizationId: event.organizationId,
+            accountId: event.data.accountId,
+          });
+        }
       },
     },
   });

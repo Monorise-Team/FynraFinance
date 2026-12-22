@@ -5,27 +5,35 @@ import type { Me } from "@fynrafinance/contracts";
 import { ApiFailure } from "./api";
 import type { Caller } from "./auth";
 import { config } from "./config";
-import { CORE_MACHINE_SCOPES, CORE_USAGE_REPORT_SCOPE, createMachineTokenProvider } from "./core-machine";
+import {
+  CORE_DATA_REQUESTS_WRITE_SCOPE,
+  CORE_MACHINE_SCOPES,
+  CORE_USAGE_REPORT_SCOPE,
+  createMachineTokenProvider,
+} from "./core-machine";
+
+const getMachineConfig = () => ({
+  coreAuthUrl: config.coreAuthUrl,
+  coreApiUrl: config.coreApiUrl,
+  clientId: config.oauthClientId,
+  clientSecret: config.oauthClientSecret,
+});
 
 const machineTokenProvider = createMachineTokenProvider({
-  getConfig: () => ({
-    coreAuthUrl: config.coreAuthUrl,
-    coreApiUrl: config.coreApiUrl,
-    clientId: config.oauthClientId,
-    clientSecret: config.oauthClientSecret,
-  }),
+  getConfig: getMachineConfig,
   scope: CORE_MACHINE_SCOPES,
 });
 
 /** Osobny token z samym `core:usage.report` do raportów zużycia miejsca (ADR-0121), poza głównym tokenem. */
 const usageTokenProvider = createMachineTokenProvider({
-  getConfig: () => ({
-    coreAuthUrl: config.coreAuthUrl,
-    coreApiUrl: config.coreApiUrl,
-    clientId: config.oauthClientId,
-    clientSecret: config.oauthClientSecret,
-  }),
+  getConfig: getMachineConfig,
   scope: CORE_USAGE_REPORT_SCOPE,
+});
+
+/** Osobny token z samym `core:data_requests.write` do potwierdzania usunięcia danych osoby (ADR-0120). */
+const dataRequestsTokenProvider = createMachineTokenProvider({
+  getConfig: getMachineConfig,
+  scope: CORE_DATA_REQUESTS_WRITE_SCOPE,
 });
 
 /** Klient Core do raportów zużycia miejsca na pliki (`reportProductUsage`, ADR-0121). */
@@ -34,6 +42,17 @@ export function getUsageCoreClient(): CoreClient {
     baseUrl: config.coreApiUrl,
     getAccessToken: () => usageTokenProvider.getAccessToken(),
     retry: coreRetryOption,
+  });
+}
+
+/**
+ * Klient Core API do potwierdzania usunięcia danych osób (ADR-0120). Zakres `core:data_requests.write` ma osobny token,
+ * więc jego brak w Core nie odbiera FynraFinance pozostałych uprawnień. Zlecenia ponawia `createPersonRemovals`.
+ */
+export function getDataRequestsCoreClient(): CoreClient {
+  return createCoreClient({
+    baseUrl: config.coreApiUrl,
+    getAccessToken: () => dataRequestsTokenProvider.getAccessToken(),
   });
 }
 
@@ -85,6 +104,7 @@ export function getMachineCoreClient(): CoreClient {
 export function resetMachineCoreTokenCache(): void {
   machineTokenProvider.clear();
   usageTokenProvider.clear();
+  dataRequestsTokenProvider.clear();
 }
 
 /**

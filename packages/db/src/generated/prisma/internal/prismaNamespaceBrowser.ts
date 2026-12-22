@@ -67,7 +67,9 @@ export const ModelName = {
   Budget: 'Budget',
   BudgetAlert: 'BudgetAlert',
   InboxItem: 'InboxItem',
-  DocumentOrganization: 'DocumentOrganization'
+  DocumentOrganization: 'DocumentOrganization',
+  PersonRemoval: 'PersonRemoval',
+  PersonRemovalFile: 'PersonRemovalFile'
 } as const
 
 export type ModelName = (typeof ModelName)[keyof typeof ModelName]
@@ -346,6 +348,29 @@ export const DocumentOrganizationScalarFieldEnum = {
 } as const
 
 export type DocumentOrganizationScalarFieldEnum = (typeof DocumentOrganizationScalarFieldEnum)[keyof typeof DocumentOrganizationScalarFieldEnum]
+
+
+export const PersonRemovalScalarFieldEnum = {
+  requestId: 'requestId',
+  organizationId: 'organizationId',
+  employeeId: 'employeeId',
+  accountId: 'accountId',
+  retainedUntil: 'retainedUntil',
+  confirmedAt: 'confirmedAt',
+  createdAt: 'createdAt'
+} as const
+
+export type PersonRemovalScalarFieldEnum = (typeof PersonRemovalScalarFieldEnum)[keyof typeof PersonRemovalScalarFieldEnum]
+
+
+export const PersonRemovalFileScalarFieldEnum = {
+  storageKey: 'storageKey',
+  requestId: 'requestId',
+  organizationId: 'organizationId',
+  createdAt: 'createdAt'
+} as const
+
+export type PersonRemovalFileScalarFieldEnum = (typeof PersonRemovalFileScalarFieldEnum)[keyof typeof PersonRemovalFileScalarFieldEnum]
 
 
 export const SortOrder = {

@@ -271,6 +271,8 @@ export async function notifyExpenseDecided(
   options: ExpenseNotificationOptions = {},
 ): Promise<void> {
   if (params.expense.accountId.toLowerCase() === params.deciderAccountId.toLowerCase()) return;
+  // Po usunięciu danych osoby autor nie ma już konta w katalogu Core; e-maila do niego nie wysyłamy.
+  if (params.directory && !params.directory.peopleByAccount.has(params.expense.accountId.toLowerCase())) return;
   const deciderName = params.directory?.peopleByAccount.get(params.deciderAccountId.toLowerCase())?.fullName ?? null;
   const message = buildExpenseDecidedMessage({ expense: params.expense, decision: params.decision, deciderName });
   await deliver(

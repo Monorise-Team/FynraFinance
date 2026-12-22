@@ -152,7 +152,7 @@ function CategoriesSection({
         </div>
 
         <form onSubmit={(event) => void handleAdd(event)} className="flex flex-wrap items-end gap-2">
-          <div className="min-w-56 flex-1">
+          <div className="min-w-[min(14rem,100%)] flex-1">
             <TextField
               label="Nowa kategoria"
               placeholder={placeholder}

@@ -1,6 +1,6 @@
 /**
  * K-26 (ADR-0120): usunięcie danych osoby po zdarzeniu z Core, kolejka plików S3, zatrzymanie dokumentów
- * wydatków do końca okresu przechowywania (R + 5) i potwierdzenie w Core. Prawdziwy PostgreSQL z RLS i atrapa Core.
+ * wydatków do końca okresu przechowywania (jak `documentRetentionUntil`) i potwierdzenie w Core. Prawdziwy PostgreSQL z RLS i atrapa Core.
  */
 import { uuidv7 } from "@monorise-team/events";
 import { createFakeCore, type FakeCore, type FakeOrganizationBuilder } from "@monorise-team/testing";
@@ -465,6 +465,9 @@ beforeEach(() => {
 
 afterEach(async () => {
   await getDb().session.deleteMany({ where: { organizationId: acme.id } });
+  // Niepotwierdzone zlecenia podjęłaby pętla w kolejnym teście
+  await getDb().personRemovalFile.deleteMany({ where: { organizationId: acme.id } });
+  await getDb().personRemoval.updateMany({ where: { organizationId: acme.id }, data: { confirmedAt: new Date() } });
   setFileStorageForTests(null);
   resetStorageLimitForTests();
   invalidateDirectoryCache();
@@ -479,7 +482,7 @@ afterAll(async () => {
 });
 
 describe("Usunięcie danych osoby", () => {
-  it("usuwa szkic, odrzucony wydatek, skrzynkę i sesję, a fakturę trzyma do 31.12.2031 i potem czyści opisy oraz plik", async () => {
+  it("usuwa szkic, odrzucony wydatek, skrzynkę i sesję, a fakturę trzyma do 31.12.2032 i potem czyści opisy oraz plik", async () => {
     const janData = await addRecords(jan, anna, "jan");
     const annaData = await addRecords(anna, jan, "anna");
     const annaBefore = await recordsOf(anna);
@@ -524,23 +527,23 @@ describe("Usunięcie danych osoby", () => {
     expect(memoryObjects.has(annaData.rejectedStorageKey)).toBe(true);
     expect(memoryObjects.has(annaData.settledStorageKey)).toBe(true);
 
-    // Pętla w tle usuwa pliki szkicu i odrzuconego, zostawia plik faktury i potwierdza w Core termin 2031-12-31.
+    // Pętla w tle usuwa pliki szkicu i odrzuconego, zostawia plik faktury i potwierdza w Core termin 2032-12-31.
     await removals("2026-12-22T10:00:00").runOnce();
     expect(memoryObjects.has(janData.draftStorageKey)).toBe(false);
     expect(memoryObjects.has(janData.rejectedStorageKey)).toBe(false);
     expect(memoryObjects.has(janData.settledStorageKey)).toBe(true);
     expect(coreProduct(request.id)).toMatchObject({
       status: "COMPLETED",
-      retention: { reason: "ACCOUNTING_DOCUMENTS", until: "2031-12-31" },
+      retention: { reason: "ACCOUNTING_DOCUMENTS", until: "2032-12-31" },
     });
 
     // Ostatni dzień terminu: plik i opisy nadal istnieją.
-    await removals("2031-12-31T10:00:00").runOnce();
+    await removals("2032-12-31T10:00:00").runOnce();
     expect(memoryObjects.has(janData.settledStorageKey)).toBe(true);
     expect((await recordsOf(jan)).expenses[0]?.description).toBe("Delegacja jan do Gdańska");
 
     // Dzień po terminie: plik i opisy znikają, kwoty zostają, a Core dostaje retention: null.
-    await removals("2032-01-01T10:00:00").runOnce();
+    await removals("2033-01-01T10:00:00").runOnce();
     const afterPurge = await recordsOf(jan);
     expect(memoryObjects.has(janData.settledStorageKey)).toBe(false);
     expect(afterPurge.expenses).toHaveLength(1);

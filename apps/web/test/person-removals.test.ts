@@ -6,7 +6,6 @@
 import { organizationEmployeeAnonymized, uuidv7 } from "@monorise-team/events";
 import type { PrismaClient } from "@fynrafinance/db";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { ApiFailure } from "@/server/api";
 import { config, DEFAULT_PERSON_REMOVALS_INTERVAL_MS } from "@/server/config";
 import { CORE_DATA_REQUESTS_WRITE_SCOPE, CORE_MACHINE_SCOPES } from "@/server/core-machine";
 import { createCoreEventConsumer, type EventFeedDb, type EventFeedTx } from "@/server/event-feed";
@@ -72,7 +71,7 @@ describe("deleteRemovedFiles", () => {
     return { db, remaining };
   }
 
-  it("usuwa pliki porcjami, traktuje brak obiektu jak sukces i zgłasza zużycie raz na firmę", async () => {
+  it("usuwa pliki porcjami i zgłasza zużycie raz na firmę", async () => {
     const orgA = uuidv7();
     const orgB = uuidv7();
     const requestId = uuidv7();
@@ -81,8 +80,6 @@ describe("deleteRemovedFiles", () => {
       requestId,
       organizationId: index < 102 ? orgA : orgB,
     }));
-    const missingKey = rows[0]!.storageKey;
-    const missing404Key = rows[1]!.storageKey;
     const { db, remaining } = createQueueDb(rows);
 
     const deletedKeys: string[] = [];
@@ -92,12 +89,6 @@ describe("deleteRemovedFiles", () => {
         throw new Error("not used");
       },
       deleteObject: async (key) => {
-        if (key === missingKey) {
-          throw Object.assign(new Error("NoSuchKey"), { name: "NoSuchKey" });
-        }
-        if (key === missing404Key) {
-          throw new ApiFailure(404, "NOT_FOUND", "Brak");
-        }
         deletedKeys.push(key);
       },
     });
@@ -106,7 +97,7 @@ describe("deleteRemovedFiles", () => {
     await deleteRemovedFiles(db);
 
     expect(remaining.size).toBe(0);
-    expect(deletedKeys).toHaveLength(103);
+    expect(deletedKeys).toHaveLength(105);
     expect(reportSpy).toHaveBeenCalledTimes(2);
     expect(reportSpy).toHaveBeenCalledWith(orgA);
     expect(reportSpy).toHaveBeenCalledWith(orgB);

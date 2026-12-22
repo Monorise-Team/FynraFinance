@@ -1,8 +1,8 @@
 -- Usunięcie danych osoby (K-26, ADR-0120).
 --
 -- Core zleca usunięcie, a FynraFinance od razu usuwa szkice, odrzucone wydatki (z plikami przez kolejkę),
--- wpisy skrzynki, sesje oraz powód odrzucenia i notatki zdarzeń REJECTED na zatrzymanych wydatkach.
--- Wydatki SUBMITTED, APPROVED i SETTLED zostają na 5 lat po roku ostatniego dokumentu, a po terminie znikają ich
+-- wpisy skrzynki, sesje oraz notatki o dawnym odrzuceniu na zatrzymanych wydatkach.
+-- Wydatki SUBMITTED, APPROVED i SETTLED zostają do końca przechowywania dokumentów, a po terminie znikają ich
 -- dokumenty i opisy; kwoty zostają do raportów firmy.
 -- Baza pilnuje, że:
 --   1. samo ustawienie zmiennej transakcji bez zlecenia w "person_removals" nic nie daje,

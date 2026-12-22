@@ -1,8 +1,7 @@
 import "server-only";
-import { FYNRAFINANCE_PERMISSIONS } from "@fynrafinance/contracts";
+import { documentRetentionUntil, FYNRAFINANCE_PERMISSIONS } from "@fynrafinance/contracts";
 import { applyPersonRemovalScope, type PrismaClient, type Tx } from "@fynrafinance/db";
 import { CoreApiError, createPersonRemovals, type PersonRemoval, type PersonRemovals } from "@monorise-team/sdk";
-import { ApiFailure } from "./api";
 import { config } from "./config";
 import { getDataRequestsCoreClient } from "./core";
 import { CoreMachineTokenError } from "./core-machine";
@@ -13,12 +12,11 @@ import { reportStorageChange } from "./storage-limit";
 /**
  * Usunięcie danych osoby (K-26, ADR-0120). Core zastępuje imię i nazwisko wpisem „Usunięta osoba #1”,
  * a FynraFinance od razu usuwa szkice, odrzucone wydatki (z plikami przez kolejkę), wpisy skrzynki, sesje
- * oraz powód odrzucenia i notatki zdarzeń REJECTED na zatrzymanych wydatkach. Wydatki SUBMITTED, APPROVED
- * i SETTLED zostają do 31 grudnia roku R + 5 (gdzie R to rok najpóźniejszego document_date), a potem
- * znikają ich dokumenty i opisy; kwoty zostają do raportów firmy.
+ * oraz notatki o dawnym odrzuceniu na zatrzymanych wydatkach. Wydatki SUBMITTED, APPROVED i SETTLED zostają
+ * do końca przechowywania najpóźniejszego dokumentu (`documentRetentionUntil`, ten sam termin co na ekranach),
+ * a potem znikają ich dokumenty i opisy; kwoty zostają do raportów firmy.
  */
 
-const RETENTION_YEARS = 5;
 const RETENTION_REASON = "ACCOUNTING_DOCUMENTS" as const;
 const FILE_DELETE_BATCH_SIZE = 100;
 
@@ -32,21 +30,6 @@ export interface RemovedPerson {
   readonly accountId: string | null;
 }
 
-function isMissingObjectError(error: unknown): boolean {
-  if (error instanceof ApiFailure && (error.status === 404 || error.code === "NOT_FOUND")) {
-    return true;
-  }
-  if (!error || typeof error !== "object") return false;
-  const record = error as {
-    name?: unknown;
-    Code?: unknown;
-    $metadata?: { httpStatusCode?: unknown };
-  };
-  if (record.name === "NoSuchKey" || record.name === "NotFound") return true;
-  if (record.Code === "NoSuchKey" || record.Code === "NotFound") return true;
-  return record.$metadata?.httpStatusCode === 404;
-}
-
 function describeRemovalError(error: unknown): string {
   if (error instanceof CoreApiError) {
     return `CoreApiError (HTTP ${error.status}, ${error.code})`;
@@ -58,24 +41,19 @@ function describeRemovalError(error: unknown): string {
   return error instanceof Error ? error.name : "UnknownError";
 }
 
-/** Rok najpóźniejszego `document_date` spośród zatrzymanych wydatków osoby albo `null`, gdy ich nie ma. */
-async function lastRetainedExpenseYear(tx: RawTx, organizationId: string, accountId: string): Promise<number | null> {
-  const [row] = await tx.$queryRaw<{ year: number | null }[]>`
-    SELECT max(extract(year FROM "document_date"))::int AS "year"
+/** Data najpóźniejszego dokumentu spośród zatrzymanych wydatków osoby albo `null`, gdy ich nie ma. */
+async function lastRetainedDocumentDate(tx: RawTx, organizationId: string, accountId: string): Promise<string | null> {
+  const [row] = await tx.$queryRaw<{ date: string | null }[]>`
+    SELECT max("document_date")::text AS "date"
     FROM "public"."expenses"
     WHERE "organization_id" = ${organizationId}::uuid
       AND "account_id" = ${accountId}::uuid
       AND "status" IN ('SUBMITTED', 'APPROVED', 'SETTLED')`;
-  return row?.year ?? null;
+  return row?.date ?? null;
 }
 
-/** Na zatrzymanych wydatkach od razu czyści powód odrzucenia i notatki zdarzeń REJECTED. */
-async function clearImmediateRetainedTexts(tx: RawTx, organizationId: string, accountId: string): Promise<void> {
-  await tx.$executeRaw`UPDATE "public"."expenses"
-    SET "rejection_reason" = NULL
-    WHERE "organization_id" = ${organizationId}::uuid
-      AND "account_id" = ${accountId}::uuid
-      AND "rejection_reason" IS NOT NULL`;
+/** Od razu czyści na zatrzymanych wydatkach notatki o dawnym odrzuceniu (sam powód baza trzyma tylko przy `REJECTED`). */
+async function clearRejectionNotes(tx: RawTx, organizationId: string, accountId: string): Promise<void> {
   await tx.$executeRaw`UPDATE "public"."expense_events" ev
     SET "note" = NULL
     FROM "public"."expenses" e
@@ -174,8 +152,7 @@ export async function removePersonInTx(tx: RawTx, person: RemovedPerson, now: Da
       AND "account_id" = ${accountId}::uuid
       AND "status" IN ('DRAFT', 'REJECTED')`;
 
-  const year = await lastRetainedExpenseYear(tx, organizationId, accountId);
-  const retainedUntil = year === null ? null : `${year + RETENTION_YEARS}-12-31`;
+  const retainedUntil = documentRetentionUntil(await lastRetainedDocumentDate(tx, organizationId, accountId));
   if (retainedUntil === null) return;
 
   if (retainedUntil < now.toISOString().slice(0, 10)) {
@@ -183,7 +160,7 @@ export async function removePersonInTx(tx: RawTx, person: RemovedPerson, now: Da
     return;
   }
 
-  await clearImmediateRetainedTexts(tx, organizationId, accountId);
+  await clearRejectionNotes(tx, organizationId, accountId);
   await tx.$executeRaw`UPDATE "public"."person_removals"
     SET "retained_until" = ${retainedUntil}::date
     WHERE "request_id" = ${requestId}::uuid`;
@@ -191,7 +168,7 @@ export async function removePersonInTx(tx: RawTx, person: RemovedPerson, now: Da
 
 /**
  * Usuwa z magazynu S3 pliki z kolejki `person_removal_files` porcjami. Wiersz znika dopiero po udanym usunięciu
- * obiektu (brak obiektu liczy się jak sukces). Błąd jednego pliku nie przerywa pozostałych i nie rzuca wyjątku;
+ * obiektu (S3 zgłasza sukces także dla obiektu, którego już nie ma). Błąd jednego pliku nie przerywa pozostałych i nie rzuca wyjątku;
  * ostrzeżenie w logu nie zawiera klucza pliku ani danych osoby. Po zakończeniu zgłasza zmianę zużycia raz na firmę.
  */
 export async function deleteRemovedFiles(db: PrismaClient = getDb()): Promise<void> {
@@ -210,11 +187,7 @@ export async function deleteRemovedFiles(db: PrismaClient = getDb()): Promise<vo
 
     for (const file of batch) {
       try {
-        try {
-          await deleteObject(file.storageKey);
-        } catch (error) {
-          if (!isMissingObjectError(error)) throw error;
-        }
+        await deleteObject(file.storageKey);
         await db.personRemovalFile.deleteMany({ where: { storageKey: file.storageKey } });
         deletedOrgs.add(file.organizationId);
       } catch (error) {

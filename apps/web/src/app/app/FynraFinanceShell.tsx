@@ -38,12 +38,20 @@ import {
   Receipt,
   RefreshCw,
   Settings,
+  Tags,
   Target,
   Wallet,
 } from "lucide-react";
 import { useCallback, useMemo, useState, type ReactNode } from "react";
 import { appSwitchHref } from "./app-links";
-import { VIEW_HASHES, canSeeBudgets, canSeeIncomes, switchAccountHref, type AppView } from "./app-views";
+import {
+  VIEW_HASHES,
+  canSeeBudgets,
+  canSeeIncomes,
+  switchAccountHref,
+  type AppView,
+  type SettingsSection,
+} from "./app-views";
 import { canSeeReports } from "./report-ui";
 
 export interface FynraFinanceShellProps {
@@ -58,6 +66,7 @@ export interface FynraFinanceShellProps {
   inboxUnreadCount: number;
   onDismissActionError: () => void;
   onNavigate: (view: AppView) => void;
+  onNavigateSettings: (section: SettingsSection) => void;
   onAddExpense: () => void;
   onAddIncome: () => void;
   onAddBudget: () => void;
@@ -84,6 +93,7 @@ export function FynraFinanceShell({
   inboxUnreadCount,
   onDismissActionError,
   onNavigate,
+  onNavigateSettings,
   onAddExpense,
   onAddIncome,
   onAddBudget,
@@ -119,12 +129,13 @@ export function FynraFinanceShell({
       ...(showIncomes ? [{ shortcut: "g p", handler: () => onNavigate("incomes") }] : []),
       ...(showBudgets ? [{ shortcut: "g b", handler: () => onNavigate("budgets") }] : []),
       ...(showReports ? [{ shortcut: "g r", handler: () => onNavigate("reports") }] : []),
-      ...(canManageSettings ? [{ shortcut: "g s", handler: () => onNavigate("settings") }] : []),
-      { shortcut: "g w", handler: () => onNavigate("appearance") },
+      { shortcut: "g o", handler: () => onNavigate("settings") },
+      { shortcut: "g w", handler: () => onNavigateSettings("appearance") },
       ...(canAdd ? [{ shortcut: "n", handler: onAddExpense }] : []),
     ],
     [
       onNavigate,
+      onNavigateSettings,
       onOpenApprovals,
       onAddExpense,
       canAdd,
@@ -133,7 +144,6 @@ export function FynraFinanceShell({
       showIncomes,
       showBudgets,
       showReports,
-      canManageSettings,
     ],
   );
 
@@ -217,26 +227,33 @@ export function FynraFinanceShell({
             },
           ]
         : []),
-      ...(canManageSettings
-        ? [
-            {
-              id: "go-settings",
-              label: "Ustawienia",
-              icon: <Settings size={16} aria-hidden />,
-              shortcut: "g s",
-              keywords: ["ustawienia", "kategorie", "kategorie wydatkow", "kategorie przychodow", "settings"],
-              onSelect: () => onNavigate("settings"),
-            },
-          ]
-        : []),
+      {
+        id: "go-settings",
+        label: "Ustawienia",
+        icon: <Settings size={16} aria-hidden />,
+        shortcut: "g o",
+        keywords: ["ustawienia", "opcje", "settings"],
+        onSelect: () => onNavigate("settings"),
+      },
       {
         id: "go-appearance",
         label: "Wygląd",
         icon: <Palette size={16} aria-hidden />,
         shortcut: "g w",
         keywords: ["wyglad", "motyw", "ciemny", "jasny", "tapeta", "ustawienia"],
-        onSelect: () => onNavigate("appearance"),
+        onSelect: () => onNavigateSettings("appearance"),
       },
+      ...(canManageSettings
+        ? [
+            {
+              id: "go-settings-categories",
+              label: "Kategorie",
+              icon: <Tags size={16} aria-hidden />,
+              keywords: ["ustawienia", "kategorie", "kategorie wydatkow", "kategorie przychodow", "settings"],
+              onSelect: () => onNavigateSettings("categories"),
+            },
+          ]
+        : []),
       {
         id: "go-shortcuts",
         label: "Skróty klawiszowe",
@@ -326,6 +343,7 @@ export function FynraFinanceShell({
   }, [
     busy,
     onNavigate,
+    onNavigateSettings,
     onAddExpense,
     onAddIncome,
     onAddBudget,
@@ -365,28 +383,20 @@ export function FynraFinanceShell({
           ...(showIncomes ? [{ label: "Przychody", shortcut: "g p" }] : []),
           ...(showBudgets ? [{ label: "Budżety", shortcut: "g b" }] : []),
           ...(showReports ? [{ label: "Raporty", shortcut: "g r" }] : []),
-          ...(canManageSettings ? [{ label: "Ustawienia", shortcut: "g s" }] : []),
+          { label: "Ustawienia", shortcut: "g o" },
           { label: "Wygląd", shortcut: "g w" },
         ],
       },
       ...(canAdd ? [{ category: "Wydatki", items: [{ label: "Dodaj wydatek", shortcut: "n" }] }] : []),
     ],
-    [canAdd, canApprove, canSeeTeam, showIncomes, showBudgets, showReports, canManageSettings],
+    [canAdd, canApprove, canSeeTeam, showIncomes, showBudgets, showReports],
   );
 
   return (
     <AppShell>
       <SidebarShell
         aria-label="Nawigacja FynraFinance"
-        footer={
-          <SidebarFooter
-            view={view}
-            busy={busy}
-            showSettings={canManageSettings}
-            onSwitchAccount={handleSwitchAccount}
-            onSignOut={onSignOut}
-          />
-        }
+        footer={<SidebarFooter view={view} busy={busy} onSwitchAccount={handleSwitchAccount} onSignOut={onSignOut} />}
       >
         <SidebarHeader
           organizationName={organizationName}
@@ -511,32 +521,22 @@ function SidebarHeader({
 function SidebarFooter({
   view,
   busy,
-  showSettings,
   onSwitchAccount,
   onSignOut,
 }: {
   view: AppView;
   busy: boolean;
-  showSettings: boolean;
   onSwitchAccount: () => void;
   onSignOut: () => void;
 }) {
   const { collapsed } = useSidebar();
   return (
     <div className={cn("flex w-full flex-col gap-1", collapsed && "items-center")}>
-      {showSettings ? (
-        <SidebarLink
-          href={VIEW_HASHES.settings}
-          icon={<Settings aria-hidden />}
-          label="Ustawienia"
-          active={view === "settings"}
-        />
-      ) : null}
       <SidebarLink
-        href={VIEW_HASHES.appearance}
-        icon={<Palette aria-hidden />}
-        label="Wygląd"
-        active={view === "appearance"}
+        href={VIEW_HASHES.settings}
+        icon={<Settings aria-hidden />}
+        label="Ustawienia"
+        active={view === "settings"}
       />
       <SidebarItem
         icon={<ArrowLeftRight aria-hidden />}

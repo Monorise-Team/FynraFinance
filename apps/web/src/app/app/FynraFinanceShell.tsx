@@ -2,6 +2,7 @@
 
 import {
   AppShell,
+  AppSwitcher,
   Banner,
   Card,
   CommandPalette,
@@ -16,6 +17,7 @@ import {
   useCommandPalette,
   useHotkeys,
   useSidebar,
+  type AppSwitcherApps,
   type CommandPaletteGroup,
   type CommandPaletteItem,
   type ShortcutHelpCategory,
@@ -40,12 +42,15 @@ import {
   Wallet,
 } from "lucide-react";
 import { useCallback, useMemo, useState, type ReactNode } from "react";
+import { appSwitchHref } from "./app-links";
 import { VIEW_HASHES, canSeeBudgets, canSeeIncomes, switchAccountHref, type AppView } from "./app-views";
 import { canSeeReports } from "./report-ui";
 
 export interface FynraFinanceShellProps {
   organizationName: string;
   personName: string;
+  accountEmail: string;
+  apps: AppSwitcherApps;
   capabilities: Capabilities;
   view: AppView;
   busy: boolean;
@@ -70,6 +75,8 @@ export interface FynraFinanceShellProps {
 export function FynraFinanceShell({
   organizationName,
   personName,
+  accountEmail,
+  apps,
   capabilities,
   view,
   busy,
@@ -381,7 +388,12 @@ export function FynraFinanceShell({
           />
         }
       >
-        <SidebarHeader organizationName={organizationName} personName={personName} />
+        <SidebarHeader
+          organizationName={organizationName}
+          personName={personName}
+          accountEmail={accountEmail}
+          apps={apps}
+        />
         <SidebarNav>
           <SidebarLink
             href={VIEW_HASHES.inbox}
@@ -451,12 +463,33 @@ export function FynraFinanceShell({
   );
 }
 
-function SidebarHeader({ organizationName, personName }: { organizationName: string; personName: string }) {
+function SidebarHeader({
+  organizationName,
+  personName,
+  accountEmail,
+  apps,
+}: {
+  organizationName: string;
+  personName: string;
+  accountEmail: string;
+  apps: AppSwitcherApps;
+}) {
   const { collapsed } = useSidebar();
+  const switcher = (
+    <AppSwitcher
+      apps={apps}
+      current="fynrafinance"
+      hrefFor={(app) => appSwitchHref(app, accountEmail, window.location.origin)}
+      className={collapsed ? undefined : "-my-1.5"}
+    />
+  );
   if (collapsed) {
     return (
-      <div className="flex justify-center pt-3 pb-2" title={`FynraFinance · ${organizationName} · ${personName}`}>
-        <ThemedProductIcon product="fynrafinance" size={32} alt="" />
+      <div className="flex flex-col items-center gap-2 pt-3 pb-2">
+        <div title={`FynraFinance · ${organizationName} · ${personName}`}>
+          <ThemedProductIcon product="fynrafinance" size={32} alt="" />
+        </div>
+        {switcher}
       </div>
     );
   }
@@ -464,7 +497,10 @@ function SidebarHeader({ organizationName, personName }: { organizationName: str
     <div className="flex items-start gap-2.5 px-3 pt-3 pb-2">
       <ThemedProductIcon product="fynrafinance" size={32} alt="" className="mt-0.5" />
       <div className="min-w-0 flex-1">
-        <p className="text-xs font-medium tracking-wide text-text-tertiary uppercase">FynraFinance</p>
+        <div className="flex items-center justify-between gap-2">
+          <p className="text-xs font-medium tracking-wide text-text-tertiary uppercase">FynraFinance</p>
+          {switcher}
+        </div>
         <p className="truncate text-sm font-semibold text-text-primary">{organizationName}</p>
         <p className="truncate text-xs text-text-secondary">{personName}</p>
       </div>

@@ -511,6 +511,8 @@ function SignedInApp({
     <FynraFinanceShell
       organizationName={me.organization.name}
       personName={me.employee.fullName}
+      accountEmail={me.account.email}
+      apps={me.apps}
       capabilities={capabilities}
       view={view}
       busy={busy || refreshing}

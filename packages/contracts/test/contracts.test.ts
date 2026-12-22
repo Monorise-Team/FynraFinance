@@ -132,6 +132,7 @@ describe("schematy kopert API i profilu Me", () => {
       account: { id: "acc-1", email: "anna@acme.test" },
       employee: { id: "emp-1", firstName: "Anna", lastName: "Nowak", fullName: "Anna Nowak", jobTitle: null },
       organization: { id: "org-1", name: "Acme" },
+      apps: { products: ["fynrafinance"], portal: false },
       capabilities: {
         hasProductAccess: true,
         submitExpenses: true,
@@ -144,6 +145,7 @@ describe("schematy kopert API i profilu Me", () => {
         manageSettings: false,
       },
     });
+    expect(meParsed.apps).toEqual({ products: ["fynrafinance"], portal: false });
     expect(meParsed.capabilities).toEqual({
       hasProductAccess: true,
       submitExpenses: true,

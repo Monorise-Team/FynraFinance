@@ -446,3 +446,38 @@ model DocumentOrganization {
   @@map("document_organizations")
   @@schema("public")
 }
+
+/// Zlecenie usunięcia danych osoby z Core (K-26, ADR-0120): tylko identyfikatory i daty, bez RLS.
+model PersonRemoval {
+  /// Numer zlecenia w Core, który FynraFinance potwierdza.
+  requestId      String              @id @map("request_id") @db.Uuid
+  organizationId String              @map("organization_id") @db.Uuid
+  employeeId     String              @map("employee_id") @db.Uuid
+  /// Dawne konto osoby; puste, gdy osoba nie miała konta w Core.
+  accountId      String?             @map("account_id") @db.Uuid
+  /// Ostatni dzień przechowywania dokumentów wydatków; puste, gdy nic już nie zostało.
+  retainedUntil  DateTime?           @map("retained_until") @db.Date
+  /// Kiedy Core przyjął obecny wynik; puste, gdy jeszcze go nie zna.
+  confirmedAt    DateTime?           @map("confirmed_at") @db.Timestamptz(3)
+  createdAt      DateTime            @default(now()) @map("created_at") @db.Timestamptz(3)
+  files          PersonRemovalFile[]
+
+  @@unique([organizationId, employeeId])
+  @@index([organizationId, accountId])
+  @@map("person_removals")
+  @@schema("public")
+}
+
+/// Kolejka plików dokumentów do usunięcia z magazynu S3 po usunięciu wierszy z bazy (K-26, ADR-0120).
+/// Tylko identyfikatory, bez RLS; Core dostaje potwierdzenie dopiero, gdy kolejka zlecenia jest pusta.
+model PersonRemovalFile {
+  storageKey     String        @id @map("storage_key")
+  requestId      String        @map("request_id") @db.Uuid
+  organizationId String        @map("organization_id") @db.Uuid
+  createdAt      DateTime      @default(now()) @map("created_at") @db.Timestamptz(3)
+  removal        PersonRemoval @relation(fields: [requestId], references: [requestId], onDelete: Cascade)
+
+  @@index([requestId])
+  @@map("person_removal_files")
+  @@schema("public")
+}

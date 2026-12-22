@@ -109,3 +109,14 @@ export type InboxItem = Prisma.InboxItemModel
  * Przeliczenie zużycia miejsca raz na dobę bierze z niej firmy, a sumę plików liczy pod RLS każdej z nich.
  */
 export type DocumentOrganization = Prisma.DocumentOrganizationModel
+/**
+ * Model PersonRemoval
+ * Zlecenie usunięcia danych osoby z Core (K-26, ADR-0120): tylko identyfikatory i daty, bez RLS.
+ */
+export type PersonRemoval = Prisma.PersonRemovalModel
+/**
+ * Model PersonRemovalFile
+ * Kolejka plików dokumentów do usunięcia z magazynu S3 po usunięciu wierszy z bazy (K-26, ADR-0120).
+ * Tylko identyfikatory, bez RLS; Core dostaje potwierdzenie dopiero, gdy kolejka zlecenia jest pusta.
+ */
+export type PersonRemovalFile = Prisma.PersonRemovalFileModel

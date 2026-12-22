@@ -82,3 +82,20 @@ export async function withOrganizationSystem<T>(
     return fn(tx);
   });
 }
+
+/**
+ * Ustawia bieżącą transakcję na usuwanie danych jednej osoby (K-26, ADR-0120). Ustawia firmę,
+ * dawne konto (`app.account_id` dla polityk `own_inbox_select` i `own_draft_delete`) oraz
+ * `app.removed_account_id`. Bez zlecenia w `person_removals` ustawienie nic nie daje.
+ */
+export async function applyPersonRemovalScope(
+  tx: Pick<Tx, "$executeRaw">,
+  organizationId: string,
+  accountId: string,
+): Promise<void> {
+  const validOrganizationId = assertUuid(organizationId, "organizationId");
+  const validAccountId = assertUuid(accountId, "accountId");
+  await tx.$executeRaw`SELECT set_config('app.organization_id', ${validOrganizationId}, true),
+                              set_config('app.account_id', ${validAccountId}, true),
+                              set_config('app.removed_account_id', ${validAccountId}, true)`;
+}

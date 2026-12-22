@@ -1,5 +1,5 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { createDb, uuidv7, withUser, type Actor } from "../src/index.js";
+import { createDb, uuidv7, withOrganizationSystem, withUser, type Actor } from "../src/index.js";
 
 // Rola aplikacji (fynra_finance_app): RLS obowiązuje ją zawsze. Lokalnie: pnpm db:up && pnpm db:migrate.
 const url =
@@ -43,6 +43,7 @@ afterAll(async () => {
   await db.session.deleteMany({ where: { organizationId: { in: [acme, globex] } } });
   await db.processedEvent.deleteMany({ where: { consumer: "fynrafinance-rls-test" } });
   await db.eventFeedCursor.deleteMany({ where: { id: "core-rls-test" } });
+  await db.documentOrganization.deleteMany({ where: { organizationId: acme } });
   await db.$disconnect();
 });
 
@@ -157,6 +158,28 @@ describe("RLS i uprawnienia roli aplikacji fynra_finance_app (etap 0)", () => {
         where: { consumer_eventId: { consumer: "fynrafinance-rls-test", eventId } },
       }),
     ).not.toBeNull();
+  });
+
+  it("withOrganizationSystem widzi dane jednej firmy, ale nie może działać w imieniu osoby", async () => {
+    const inside = await withOrganizationSystem(
+      db,
+      acme,
+      (tx) =>
+        tx.$queryRaw<{ organizationId: string | null; accountId: string | null }[]>`
+        SELECT "public"."current_organization_id"()::text AS "organizationId",
+               "public"."current_account_id"()::text AS "accountId"
+      `,
+    );
+    expect(inside).toEqual([{ organizationId: acme, accountId: null }]);
+    await expect(withOrganizationSystem(db, "nie-uuid", async () => true)).rejects.toThrow(/UUID/);
+  });
+
+  it("lista firm z dokumentami ma tylko identyfikatory i nie da się jej zmieniać", async () => {
+    await db.documentOrganization.createMany({ data: [{ organizationId: acme }], skipDuplicates: true });
+    expect(await db.documentOrganization.count({ where: { organizationId: acme } })).toBe(1);
+    await expect(
+      db.documentOrganization.update({ where: { organizationId: acme }, data: { createdAt: new Date() } }),
+    ).rejects.toThrow(/permission denied/);
   });
 
   it("rola aplikacji nie widzi historii migracji", async () => {

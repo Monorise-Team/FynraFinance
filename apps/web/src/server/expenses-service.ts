@@ -71,6 +71,7 @@ import {
   assertProductAccess,
   getPermissionSnapshot,
 } from "./permissions";
+import { checkStorage, reportStorageChange } from "./storage-limit";
 
 function queryParamsToRecord(searchParams: URLSearchParams): Record<string, string> {
   const record: Record<string, string> = {};
@@ -547,6 +548,7 @@ export async function deleteExpense(
   if (!deleted) {
     throw new ApiFailure(409, "CONFLICT", "Nie udało się usunąć szkicu wydatku");
   }
+  if (expense.documents.length > 0) reportStorageChange(caller.organizationId);
 }
 
 // ── Obieg akceptacji i rozliczenia ───────────────────────────────────────────
@@ -821,6 +823,7 @@ export async function uploadExpenseDocument(
   }
 
   const upload = await parseDocumentUpload(request);
+  const allowance = await checkStorage(caller, upload.bytes.byteLength);
 
   const documentId = uuidv7();
   const storageKey = buildExpenseDocumentStorageKey({
@@ -840,11 +843,13 @@ export async function uploadExpenseDocument(
       sizeBytes: upload.bytes.byteLength,
       sha256: upload.sha256,
       storageKey,
+      allowance,
     });
   } catch (error) {
     await deleteObjectBestEffort(storageKey, documentId);
     throw error;
   }
+  reportStorageChange(caller.organizationId);
 
   return toExpenseDocumentDto(created);
 }
@@ -884,5 +889,6 @@ export async function deleteExpenseDocument(
     throw new ApiFailure(404, "NOT_FOUND", "Nie znaleziono dokumentu");
   }
 
+  reportStorageChange(caller.organizationId);
   await deleteObjectBestEffort(removed.storageKey, documentId);
 }

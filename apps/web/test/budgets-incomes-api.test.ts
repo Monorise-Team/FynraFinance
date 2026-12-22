@@ -22,6 +22,7 @@ import * as inboxByIdRoute from "@/app/api/v1/inbox/[id]/route";
 import * as inboxRoute from "@/app/api/v1/inbox/route";
 import * as inboxSummaryRoute from "@/app/api/v1/inbox/summary/route";
 import * as incomeCategoriesRoute from "@/app/api/v1/income-categories/route";
+import * as incomeDocumentsRoute from "@/app/api/v1/incomes/[id]/documents/route";
 import * as incomeByIdRoute from "@/app/api/v1/incomes/[id]/route";
 import * as incomesRoute from "@/app/api/v1/incomes/route";
 import { resetMachineCoreTokenCache, setCoreRetryForTests } from "@/server/core";
@@ -34,9 +35,11 @@ import {
   CORE_NOTIFICATIONS_SEND_SCOPE,
   CORE_PERMISSIONS_READ_SCOPE,
   CORE_PERMISSIONS_REGISTER_SCOPE,
+  CORE_USAGE_REPORT_SCOPE,
 } from "@/server/core-machine";
 import { getDb } from "@/server/db";
 import { invalidatePermissionCache } from "@/server/permissions";
+import { resetStorageLimitForTests } from "@/server/storage-limit";
 
 const API = "http://fynra.localhost:3700";
 const BASE = `${API}/api/v1`;
@@ -188,6 +191,7 @@ beforeAll(async () => {
           CORE_EVENTS_PUBLISH_SCOPE,
           CORE_NOTIFICATIONS_SEND_SCOPE,
           CORE_AUDIT_WRITE_SCOPE,
+          CORE_USAGE_REPORT_SCOPE,
         ],
       },
     ],
@@ -206,6 +210,7 @@ beforeEach(async () => {
   invalidatePermissionCache();
   invalidateDirectoryCache();
   resetMachineCoreTokenCache();
+  resetStorageLimitForTests();
   stubFetch();
 });
 
@@ -262,6 +267,21 @@ describe("Przychody (etap 2b)", () => {
     );
     expect(updated.status).toBe(200);
     expect(updated.body.data).toMatchObject({ netAmount: 50000, vatAmount: 4000, grossAmountPln: 54000 });
+
+    // Dokument przychodu też liczy się do wspólnego limitu miejsca firmy (K-22)
+    fakeCore.setStorageLimit(acme.id, 4);
+    const formData = new FormData();
+    formData.append("file", new Blob(["%PDF-1.4\n%test\n"], { type: "application/pdf" }), "faktura.pdf");
+    const refused = await incomeDocumentsRoute.POST(
+      new NextRequest(`${BASE}/incomes/${incomeId}/documents`, {
+        method: "POST",
+        headers: { host: "fynra.localhost:3700", authorization: `Bearer ${ewaToken}` },
+        body: formData,
+      }),
+      { params: Promise.resolve({ id: incomeId }) },
+    );
+    expect(refused.status).toBe(409);
+    expect(((await refused.json()) as TestEnvelope).error.code).toBe("STORAGE_QUOTA_EXCEEDED");
 
     const deleted = await call(
       incomeByIdRoute.DELETE,

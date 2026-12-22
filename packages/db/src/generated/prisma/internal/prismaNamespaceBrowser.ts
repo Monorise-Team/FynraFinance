@@ -66,7 +66,8 @@ export const ModelName = {
   IncomeDocument: 'IncomeDocument',
   Budget: 'Budget',
   BudgetAlert: 'BudgetAlert',
-  InboxItem: 'InboxItem'
+  InboxItem: 'InboxItem',
+  DocumentOrganization: 'DocumentOrganization'
 } as const
 
 export type ModelName = (typeof ModelName)[keyof typeof ModelName]
@@ -337,6 +338,14 @@ export const InboxItemScalarFieldEnum = {
 } as const
 
 export type InboxItemScalarFieldEnum = (typeof InboxItemScalarFieldEnum)[keyof typeof InboxItemScalarFieldEnum]
+
+
+export const DocumentOrganizationScalarFieldEnum = {
+  organizationId: 'organizationId',
+  createdAt: 'createdAt'
+} as const
+
+export type DocumentOrganizationScalarFieldEnum = (typeof DocumentOrganizationScalarFieldEnum)[keyof typeof DocumentOrganizationScalarFieldEnum]
 
 
 export const SortOrder = {

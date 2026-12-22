@@ -51,6 +51,7 @@ import { scopeCoversUnit, type ExpenseUnitScope } from "./expenses-access";
 import { putObject } from "./file-storage";
 import { fetchNbpRateForDocument } from "./nbp-rates";
 import { assertOrganizationWidePermission, assertProductAccess, getPermissionSnapshot } from "./permissions";
+import { checkStorage, claimStorage, reportStorageChange } from "./storage-limit";
 
 export const INCOME_NOT_FOUND_MESSAGE = "Nie znaleziono przychodu";
 const INCOME_CATEGORY_NOT_FOUND_MESSAGE = "Nie znaleziono kategorii przychodu";
@@ -676,6 +677,7 @@ export async function deleteIncome(caller: Caller, incomeId: string): Promise<vo
   const deleted = await withUser(getDb(), caller, (tx) => tx.income.deleteMany({ where: { id: incomeId } }));
   if (deleted.count === 0) throw new ApiFailure(404, "NOT_FOUND", INCOME_NOT_FOUND_MESSAGE);
 
+  if (row.documents.length > 0) reportStorageChange(caller.organizationId);
   for (const doc of row.documents) await deleteObjectBestEffort(doc.storageKey, doc.id);
   const totals = sumLines(row.lines.map(lineFromRow));
   await recordAuditEntry({
@@ -745,13 +747,15 @@ export async function uploadIncomeDocument(
   const { snapshot, row } = await resolveVisibleIncome(caller, incomeId);
   assertCanManageUnit(snapshot, row.unitId);
   const upload = await parseDocumentUpload(request);
+  const allowance = await checkStorage(caller, upload.bytes.byteLength);
 
   const documentId = uuidv7();
   const storageKey = `incomes/${caller.organizationId}/${incomeId}/${documentId}`;
   await putObject(storageKey, upload.bytes, upload.contentType);
   try {
-    const created = await withUser(getDb(), caller, (tx) =>
-      tx.incomeDocument.create({
+    const created = await withUser(getDb(), caller, async (tx) => {
+      await claimStorage(tx, caller.organizationId, upload.bytes.byteLength, allowance);
+      return tx.incomeDocument.create({
         data: {
           id: documentId,
           organizationId: caller.organizationId,
@@ -763,8 +767,9 @@ export async function uploadIncomeDocument(
           storageKey,
           uploadedByAccountId: caller.accountId,
         },
-      }),
-    );
+      });
+    });
+    reportStorageChange(caller.organizationId);
     return toDocumentDto(created);
   } catch (error) {
     await deleteObjectBestEffort(storageKey, documentId);
@@ -794,5 +799,6 @@ export async function deleteIncomeDocument(caller: Caller, incomeId: string, doc
     tx.incomeDocument.deleteMany({ where: { id: documentId, incomeId } }),
   );
   if (deleted.count === 0) throw new ApiFailure(404, "NOT_FOUND", "Nie znaleziono dokumentu");
+  reportStorageChange(caller.organizationId);
   await deleteObjectBestEffort(doc.storageKey, documentId);
 }

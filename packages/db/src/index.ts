@@ -65,3 +65,20 @@ export async function withUser<T>(db: PrismaClient, actor: Actor, fn: (tx: Tx) =
     return fn(tx);
   });
 }
+
+/**
+ * Działanie procesu w tle w kontekście jednej firmy, bez osoby (np. przeliczenie miejsca na pliki, K-22). Polityki RLS
+ * oparte tylko na `app.organization_id` działają jak dla osoby z tej firmy; polityki wymagające konta odmawiają.
+ */
+export async function withOrganizationSystem<T>(
+  db: PrismaClient,
+  organizationId: string,
+  fn: (tx: Tx) => Promise<T>,
+): Promise<T> {
+  const orgId = assertUuid(organizationId, "organizationId");
+  return db.$transaction(async (tx) => {
+    await tx.$executeRaw`SELECT set_config('app.organization_id', ${orgId}, true),
+                                set_config('app.account_id', '', true)`;
+    return fn(tx);
+  });
+}

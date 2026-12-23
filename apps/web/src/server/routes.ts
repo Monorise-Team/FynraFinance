@@ -287,7 +287,8 @@ export const ROUTES = {
     description:
       "Zwraca profil osoby i firmy oraz pole `apps` (ADR-0118) pobrane z MonoriseCore (`GET /core/v1/me`), a także pole `capabilities` wyliczone " +
       "z migawki uprawnień produktu `fynrafinance`. Dostępne wyłącznie przez sesję BFF przeglądarki (ciasteczko); " +
-      "wywołania z tokenem Bearer otrzymują `403 PERMISSION_DENIED`, bo profil osoby i firmy pobierają bezpośrednio z Core API.",
+      "wywołania z tokenem Bearer otrzymują `403 PERMISSION_DENIED`, bo profil osoby i firmy pobierają bezpośrednio z Core API. " +
+      "W trybie wsparcia (ADR-0119) pole `support` ma termin końca dostępu, a `account.email` jest puste.",
     auth: "session",
     successStatus: 200,
     envelope: true,
@@ -1631,3 +1632,22 @@ export const ROUTES = {
 } as const satisfies Record<string, RouteDefinition>;
 
 export const ROUTE_LIST: readonly RouteDefinition[] = Object.values(ROUTES);
+
+/**
+ * Trasy dla operatora w trybie wsparcia (ADR-0119). To lista dozwolonych, a nie całe `ROUTE_LIST`: pliki dokumentów,
+ * eksporty i skrzynka zostają zamknięte, a nowa trasa nie może się dla niego otworzyć przez przeoczenie.
+ */
+export const SUPPORT_ROUTES: readonly RouteDefinition[] = [
+  ROUTES.getMe,
+  ROUTES.listUnits,
+  ROUTES.listExpenseCategories,
+  ROUTES.listExpenses,
+  ROUTES.getExpense,
+  ROUTES.getExpenseBudgetImpact,
+  ROUTES.listIncomeCategories,
+  ROUTES.listIncomes,
+  ROUTES.getIncome,
+  ROUTES.listBudgets,
+  ROUTES.getBudget,
+  ROUTES.getReportSummary,
+];

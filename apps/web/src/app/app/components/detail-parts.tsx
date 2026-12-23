@@ -27,13 +27,16 @@ interface ShownDocument {
 /**
  * Sekcja „Dokumenty” w karcie: podgląd zdjęć i linki do pobrania, z terminem przechowywania
  * (31 grudnia szóstego roku po roku dokumentu, np. dokument z 2027 do 31.12.2033).
+ * Bez `canOpenFiles` (tryb wsparcia, ADR-0119) widać tylko nazwy i rozmiary plików.
  */
 export function DocumentsSection({
   documents,
   retainUntil,
+  canOpenFiles,
 }: {
   documents: readonly ShownDocument[];
   retainUntil?: string | null;
+  canOpenFiles: boolean;
 }) {
   return (
     <section className="flex flex-col gap-2">
@@ -44,9 +47,25 @@ export function DocumentsSection({
             Dokument przechowujemy do {formatDate(retainUntil)} (przepisy podatkowe i o rachunkowości).
           </p>
         ) : null}
+        {!canOpenFiles && documents.length > 0 ? (
+          <p className="text-xs text-text-tertiary">W trybie wsparcia nie można otwierać plików.</p>
+        ) : null}
       </div>
       {documents.length === 0 ? (
         <p className="text-sm text-text-secondary">Brak dokumentu.</p>
+      ) : !canOpenFiles ? (
+        <ul className="grid gap-3 sm:grid-cols-2">
+          {documents.map((document) => (
+            <li
+              key={document.id}
+              className="flex items-center gap-2 rounded-control border border-border-primary p-2 text-sm text-text-secondary"
+            >
+              <FileText className="size-4 shrink-0" aria-hidden />
+              <span className="truncate">{document.fileName}</span>
+              <span className="shrink-0 text-xs text-text-tertiary">{formatFileSize(document.sizeBytes)}</span>
+            </li>
+          ))}
+        </ul>
       ) : (
         <ul className="grid gap-3 sm:grid-cols-2">
           {documents.map((document) => (

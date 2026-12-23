@@ -69,6 +69,13 @@ describe("manifest uprawnień FynraFinance", () => {
       if (!mfa.includes(entry.key)) expect(entry).not.toHaveProperty("mfa");
     }
   });
+
+  it("operatorowi w trybie wsparcia (ADR-0119) daje tylko podgląd wydatków, budżetów i raportów", () => {
+    const support = FYNRAFINANCE_PERMISSION_MANIFEST.filter((entry) => entry.support === true).map(
+      (entry) => entry.key,
+    );
+    expect(support).toEqual(["fynrafinance.expenses.read", "fynrafinance.budgets.read", "fynrafinance.reports.read"]);
+  });
 });
 
 describe("gotowe role (szablony) FynraFinance", () => {
@@ -133,6 +140,7 @@ describe("schematy kopert API i profilu Me", () => {
       employee: { id: "emp-1", firstName: "Anna", lastName: "Nowak", fullName: "Anna Nowak", jobTitle: null },
       organization: { id: "org-1", name: "Acme" },
       apps: { products: ["fynrafinance"], portal: false },
+      support: null,
       capabilities: {
         hasProductAccess: true,
         submitExpenses: true,

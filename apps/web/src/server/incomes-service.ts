@@ -426,7 +426,8 @@ export async function listIncomeCategories(caller: Caller, searchParams: URLSear
     assertProductAccess(await getPermissionSnapshot(caller));
   }
   return withUser(getDb(), caller, async (tx) => {
-    await ensureDefaultIncomeCategories(tx, caller.organizationId);
+    // Operator w trybie wsparcia (ADR-0119) tylko czyta: domyślne kategorie założy pierwsza osoba z firmy
+    if (!caller.readOnly) await ensureDefaultIncomeCategories(tx, caller.organizationId);
     const rows = await tx.incomeCategory.findMany({
       where: includeInactive ? undefined : { active: true },
       orderBy: [{ position: "asc" }, { name: "asc" }],

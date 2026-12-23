@@ -7,6 +7,7 @@ import {
   parseViewFromHash,
   resolveAccessDenialMessage,
   sanitizeReturnTo,
+  supportView,
   switchAccountHref,
   visibleSettingsSections,
 } from "@/app/app/app-views";
@@ -103,6 +104,14 @@ describe("adres powrotu po zalogowaniu", () => {
   it("nigdy nie pozwala wrócić na inny host", () => {
     expect(sanitizeReturnTo("//evil.example")).toBe("/");
     expect(sanitizeReturnTo("https://evil.example/")).toBe("/");
+  });
+});
+
+describe("widoki w trybie wsparcia (ADR-0119)", () => {
+  it("prowadzi widoki osobiste do Wydatków, a pozostałe zostawia", () => {
+    expect((["myExpenses", "inbox", "expenses"] as const).map(supportView)).toEqual(Array(3).fill("expenses"));
+    const shared = ["incomes", "budgets", "reports", "settings"] as const;
+    expect(shared.map(supportView)).toEqual(shared);
   });
 });
 

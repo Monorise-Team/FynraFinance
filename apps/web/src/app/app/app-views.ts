@@ -86,6 +86,11 @@ export function parseViewFromHash(hash: string): AppView {
   return match ? match[0] : "myExpenses";
 }
 
+/** Widok w trybie wsparcia (ADR-0119): operator nie ma własnych wydatków ani skrzynki, więc zaczyna od „Wydatków”. */
+export function supportView(view: AppView): AppView {
+  return view === "myExpenses" || view === "inbox" ? "expenses" : view;
+}
+
 /**
  * Zamienia fragment adresu ustawień (`#ustawienia`, `#ustawienia/wyglad`, `#ustawienia/kategorie`, stary `#wyglad`)
  * na aktywną sekcję. Nieznana sekcja albo sekcja bez uprawnienia wraca do „Wygląd”.

@@ -44,12 +44,15 @@ export function ReportsView({
   capabilities,
   units,
   version,
+  canDownload,
   onExport,
 }: {
   client: FynraFinanceClient;
   capabilities: Capabilities;
   units: readonly Unit[];
   version: number;
+  /** W trybie wsparcia (ADR-0119) raport można tylko oglądać. */
+  canDownload: boolean;
   onExport: () => void;
 }) {
   const allowed = capabilities.readReports;
@@ -97,9 +100,9 @@ export function ReportsView({
           rozliczone.
         </p>
       </div>
-      {allowed || exportButton ? (
+      {(allowed && canDownload) || exportButton ? (
         <div className="flex flex-wrap gap-2">
-          {allowed ? (
+          {allowed && canDownload ? (
             <Button asChild variant="outline" size="sm">
               <a href={client.reports.summaryCsvUrl(query)} download>
                 <Download className="size-4" aria-hidden />

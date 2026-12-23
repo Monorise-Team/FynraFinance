@@ -32,6 +32,7 @@ export function ExpenseDetailDialog({
   client,
   expenseId,
   showBudgetImpact,
+  canOpenFiles,
   onClose,
   onChanged,
   onEdit,
@@ -40,6 +41,8 @@ export function ExpenseDetailDialog({
   expenseId: string;
   /** Czy pokazać wpływ na budżety (osoba widzi budżety). */
   showBudgetImpact: boolean;
+  /** Czy dokumenty mają podgląd i pobieranie (w trybie wsparcia nie, ADR-0119). */
+  canOpenFiles: boolean;
   onClose: () => void;
   onChanged: () => void;
   onEdit: (expense: Expense) => void;
@@ -132,6 +135,7 @@ export function ExpenseDetailDialog({
         {expense ? (
           <ExpenseBody
             expense={expense}
+            canOpenFiles={canOpenFiles}
             actionError={actionError}
             budgetSlot={
               showBudgetImpact && BUDGET_STATUSES.includes(expense.status) ? (
@@ -369,10 +373,12 @@ function ExpenseActions({
 
 function ExpenseBody({
   expense,
+  canOpenFiles,
   actionError,
   budgetSlot,
 }: {
   expense: Expense;
+  canOpenFiles: boolean;
   actionError: string | null;
   budgetSlot: ReactNode;
 }) {
@@ -428,7 +434,7 @@ function ExpenseBody({
 
       {budgetSlot}
 
-      <DocumentsSection documents={expense.documents} retainUntil={expense.retainUntil} />
+      <DocumentsSection documents={expense.documents} retainUntil={expense.retainUntil} canOpenFiles={canOpenFiles} />
 
       <section className="flex flex-col gap-2">
         <h3 className="text-sm font-semibold text-text-primary">Historia</h3>

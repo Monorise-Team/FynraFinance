@@ -84,6 +84,24 @@ export async function withOrganizationSystem<T>(
 }
 
 /**
+ * Eksport danych firmy (K-26, ADR-0120): odczyt wszystkich danych jednej firmy bez osoby. Transakcja jest tylko
+ * do odczytu, a firmę wskazuje Core w odebranym zleceniu.
+ */
+export async function withCompanyExport<T>(
+  db: PrismaClient,
+  organizationId: string,
+  fn: (tx: Tx) => Promise<T>,
+): Promise<T> {
+  const validOrganizationId = assertUuid(organizationId, "organizationId");
+  return db.$transaction(async (tx) => {
+    await tx.$executeRaw`SET TRANSACTION READ ONLY`;
+    await tx.$executeRaw`SELECT set_config('app.organization_id', ${validOrganizationId}, true),
+                                set_config('app.account_id', '', true)`;
+    return fn(tx);
+  });
+}
+
+/**
  * Ustawia bieżącą transakcję na usuwanie danych jednej osoby (K-26, ADR-0120). Ustawia firmę,
  * dawne konto (`app.account_id` dla polityk `own_inbox_select` i `own_draft_delete`) oraz
  * `app.removed_account_id`. Bez zlecenia w `person_removals` ustawienie nic nie daje.

@@ -37,6 +37,7 @@ Imiona i nazwiska pochodzą z katalogu Core (`listProductDirectoryEmployees`). D
 - `DocumentOrganization`: lista techniczna firm do przeliczania zużycia miejsca na pliki.
 - `PersonRemoval`: stan zleceń, które eksportuje Core.
 - `PersonRemovalFile`: kolejka techniczna usuwania plików po usunięciu danych osoby.
+- `CompanyRemoval`: znacznik firmy, której dane już usunięto.
 
 W żadnej tabeli nie eksportujemy klucza obiektu w magazynie (`storageKey`).
 

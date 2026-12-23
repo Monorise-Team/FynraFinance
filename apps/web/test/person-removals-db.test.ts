@@ -72,6 +72,9 @@ function setupMemoryStorage(options: { failDelete?: Error } = {}): void {
       if (options.failDelete) throw options.failDelete;
       memoryObjects.delete(key);
     },
+    async listObjects(prefix) {
+      return { keys: [...memoryObjects.keys()].filter((key) => key.startsWith(prefix)).sort() };
+    },
   });
 }
 

@@ -83,6 +83,9 @@ function setupMemoryStorage(failKey?: string, failError?: Error) {
     deleteObject: async (key) => {
       memoryObjects.delete(key);
     },
+    listObjects: async (prefix) => ({
+      keys: [...memoryObjects.keys()].filter((key) => key.startsWith(prefix)).sort(),
+    }),
   });
 }
 

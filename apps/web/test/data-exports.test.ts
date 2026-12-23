@@ -143,10 +143,12 @@ describe("event-feed: organization.data_export.requested", () => {
     };
   }
 
-  it("tylko budzi pętlę eksportu i nie wywołuje żadnych zapytań SQL", async () => {
+  it("tylko budzi pętlę eksportu i nie wywołuje innych zapytań SQL poza sprawdzeniem usuniętej firmy", async () => {
+    const sqlText = (call: unknown[] | undefined) =>
+      Array.isArray(call?.[0]) ? call[0].join("") : String(call?.[0] ?? "");
     const wakeSpy = vi.spyOn(dataExports, "wakeDataExports").mockImplementation(() => {});
-    const executeRaw = vi.fn();
-    const queryRaw = vi.fn();
+    const executeRaw = vi.fn().mockResolvedValue(0);
+    const queryRaw = vi.fn().mockResolvedValue([]);
     const consumer = createCoreEventConsumer(
       createMockDb({
         $executeRaw: executeRaw as EventFeedTx["$executeRaw"],
@@ -164,8 +166,10 @@ describe("event-feed: organization.data_export.requested", () => {
 
     await expect(consumer.handle(event)).resolves.toBe("processed");
     expect(wakeSpy).toHaveBeenCalledTimes(1);
-    expect(executeRaw).not.toHaveBeenCalled();
-    expect(queryRaw).not.toHaveBeenCalled();
+    expect(executeRaw).toHaveBeenCalledTimes(1);
+    expect(sqlText(executeRaw.mock.calls[0])).toContain("pg_advisory_xact_lock_shared");
+    expect(queryRaw).toHaveBeenCalledTimes(1);
+    expect(sqlText(queryRaw.mock.calls[0])).toContain("company_removals");
   });
 });
 

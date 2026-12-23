@@ -4,7 +4,10 @@ import {
   createEventConsumer,
   createEventFeedPoller,
   type EventConsumer,
+  type EventEnvelope,
   type EventFeedPoller,
+  type EventHandler,
+  type EventHandlers,
   type FeedPage,
 } from "@monorise-team/events";
 import type { CoreClient } from "@monorise-team/sdk";
@@ -13,6 +16,7 @@ import type { Tx } from "@fynrafinance/db";
 import { config } from "./config";
 import { getMachineCoreClient } from "./core";
 import { invalidateDirectoryCache } from "./core-directory";
+import { shouldSkipCompany, wakeDataDeletions } from "./data-deletions";
 import { wakeDataExports } from "./data-exports";
 import { getDb } from "./db";
 import { invalidatePermissionCache } from "./permissions";
@@ -53,12 +57,30 @@ export interface CreateCoreEventPollerOptions {
   onError?: (error: unknown) => void;
 }
 
+type FynraFinanceEventHandlers = EventHandlers<typeof coreEvents.definitions, EventFeedTx>;
+
+/** Spóźnione zdarzenie nie może odtworzyć danych firmy, które usunięto po końcu umowy (K-26, ADR-0120). */
+function skipRemovedCompanies(handlers: FynraFinanceEventHandlers): FynraFinanceEventHandlers {
+  const guarded = Object.entries(handlers).map(([type, handler]) => {
+    const run = handler as EventHandler<EventEnvelope, EventFeedTx>;
+    const guardedRun: typeof run = async (event, context) => {
+      if (await shouldSkipCompany(context.tx, event.organizationId)) return;
+      await run(event, context);
+    };
+    return [type, guardedRun];
+  });
+  return Object.fromEntries(guarded) as FynraFinanceEventHandlers;
+}
+
 /**
  * Tworzy idempotentnego odbiorcę zdarzeń z MonoriseCore (`@monorise-team/events`).
  * Zapisuje przetworzone identyfikatory w `processed_events`:
  * - `organization.permissions.changed`: natychmiast unieważnia pamięć podręczną migawek uprawnień dla firmy i konta,
  * - `organization.employee.anonymized` (K-26, ADR-0120): usuwa dane osoby i zapisuje zlecenie do potwierdzenia w Core,
- * - `organization.data_export.requested` (K-26, ADR-0120): tylko budzi pętlę eksportu, która odbiera zlecenie z Core.
+ * - `organization.data_export.requested` i `organization.data_deletion.requested` (K-26, ADR-0120): tylko budzą pętlę,
+ *   która odbiera zlecenie z Core.
+ *
+ * Zdarzenia firmy, której dane usunięto po końcu umowy, są pomijane (`skipRemovedCompanies`).
  */
 export function createCoreEventConsumer(db: EventFeedDb): EventConsumer {
   return createEventConsumer<EventFeedTx, typeof coreEvents.definitions>({
@@ -78,7 +100,7 @@ export function createCoreEventConsumer(db: EventFeedDb): EventConsumer {
         });
       },
     },
-    handlers: {
+    handlers: skipRemovedCompanies({
       "organization.permissions.changed": async (event) => {
         invalidatePermissionCache({
           organizationId: event.organizationId ?? undefined,
@@ -86,6 +108,7 @@ export function createCoreEventConsumer(db: EventFeedDb): EventConsumer {
         });
       },
       "organization.data_export.requested": async () => wakeDataExports(),
+      "organization.data_deletion.requested": async () => wakeDataDeletions(),
       "organization.employee.anonymized": async (event, { tx }) => {
         if (!event.organizationId || event.source !== "core" || event.resourceType !== "employee") return;
         if (!tx.$executeRaw || !tx.$queryRaw) {
@@ -108,7 +131,7 @@ export function createCoreEventConsumer(db: EventFeedDb): EventConsumer {
           });
         }
       },
-    },
+    }),
   });
 }
 

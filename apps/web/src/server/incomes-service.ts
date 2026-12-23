@@ -33,6 +33,7 @@ import {
   type OrganizationDirectory,
 } from "./core-directory";
 import { getDb } from "./db";
+import { buildIncomeDocumentStorageKey } from "./document-helpers";
 import { deleteObjectBestEffort, parseDocumentUpload, streamDocumentDownload } from "./document-upload";
 import {
   computeLineAmounts,
@@ -750,7 +751,11 @@ export async function uploadIncomeDocument(
   const allowance = await checkStorage(caller, upload.bytes.byteLength);
 
   const documentId = uuidv7();
-  const storageKey = `incomes/${caller.organizationId}/${incomeId}/${documentId}`;
+  const storageKey = buildIncomeDocumentStorageKey({
+    organizationId: caller.organizationId,
+    incomeId,
+    documentId,
+  });
   await putObject(storageKey, upload.bytes, upload.contentType);
   try {
     const created = await withUser(getDb(), caller, async (tx) => {

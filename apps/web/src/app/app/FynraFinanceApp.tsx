@@ -28,7 +28,7 @@ import { ReportsView } from "./components/ReportsView";
 import { SettingsView } from "./components/SettingsView";
 import { useLoad } from "./components/use-load";
 import { FynraFinanceShell } from "./FynraFinanceShell";
-import { LoadErrorView, LoadingView, NoAccessView, SignedOutView } from "./SignedOutView";
+import { LoadErrorView, LoadingView, NoAccessView, SignedOutView, SupportEndedView } from "./SignedOutView";
 import {
   AUTH_ERROR_MESSAGES,
   SETTINGS_SECTION_HASHES,
@@ -37,6 +37,7 @@ import {
   parseSettingsSectionFromHash,
   parseViewFromHash,
   resolveAccessDenialMessage,
+  supportView,
   type AppView,
   type SettingsSection,
 } from "./app-views";
@@ -75,46 +76,54 @@ function FynraFinanceContent() {
 
   const [me, setMe] = useState<Me | null>(null);
   const [authState, setAuthState] = useState<"loading" | "signed-out" | "signed-in" | "error">("loading");
+  // Po końcu sesji operator widzi ekran bez logowania: wraca przez MonoriseAdmin, a nie przez zwykłe logowanie (ADR-0119)
+  const [supportSession, setSupportSession] = useState(false);
   const [authError, setAuthError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
   const [actionError, setActionError] = useState<string | null>(null);
 
+  const applyProfile = useCallback((profile: Me) => {
+    setSupportSession(profile.support !== null);
+    setMe(profile);
+  }, []);
+
+  const endSession = useCallback(() => {
+    setMe(null);
+    setAuthState("signed-out");
+  }, []);
+
   const reload = useCallback(async () => {
     setAuthState("loading");
     setAuthError(null);
     try {
-      const profile = await client.session.me();
-      setMe(profile);
+      applyProfile(await client.session.me());
       setAuthState("signed-in");
     } catch (error) {
       if (error instanceof ApiError && error.status === 401) {
-        setMe(null);
-        setAuthState("signed-out");
+        endSession();
         return;
       }
       setAuthError(error instanceof Error ? error.message : "Nie udało się połączyć z serwerem FynraFinance.");
       setAuthState("error");
     }
-  }, [client]);
+  }, [client, applyProfile, endSession]);
 
   const handleRefresh = useCallback(async () => {
     setRefreshing(true);
     setActionError(null);
     try {
-      const profile = await client.session.me();
-      setMe(profile);
+      applyProfile(await client.session.me());
     } catch (error) {
       if (error instanceof ApiError && error.status === 401) {
-        setMe(null);
-        setAuthState("signed-out");
+        endSession();
         return;
       }
       setActionError(error instanceof Error ? error.message : "Nie udało się odświeżyć danych.");
     } finally {
       setRefreshing(false);
     }
-  }, [client]);
+  }, [client, applyProfile, endSession]);
 
   useEffect(() => {
     let cancelled = false;
@@ -122,7 +131,7 @@ function FynraFinanceContent() {
     client.session.me().then(
       (profile) => {
         if (cancelled) return;
-        setMe(profile);
+        applyProfile(profile);
         setAuthState("signed-in");
       },
       (error: unknown) => {
@@ -142,19 +151,39 @@ function FynraFinanceContent() {
     return () => {
       cancelled = true;
     };
-  }, [client]);
+  }, [client, applyProfile]);
+
+  // Zgoda na dostęp serwisowy może się skończyć w trakcie oglądania. Sprawdzamy to co minutę i po powrocie do okna,
+  // żeby dane firmy zniknęły z ekranu także bez kliknięcia.
+  const isSupport = Boolean(me?.support);
+  useEffect(() => {
+    if (!isSupport) return;
+    const checkSession = () => {
+      client.session.me().catch((error: unknown) => {
+        if (error instanceof ApiError && error.status === 401) endSession();
+      });
+    };
+    const checkWhenVisible = () => {
+      if (document.visibilityState === "visible") checkSession();
+    };
+    const timer = window.setInterval(checkSession, 60_000);
+    document.addEventListener("visibilitychange", checkWhenVisible);
+    return () => {
+      window.clearInterval(timer);
+      document.removeEventListener("visibilitychange", checkWhenVisible);
+    };
+  }, [client, endSession, isSupport]);
 
   const handleSignOut = useCallback(async () => {
     setBusy(true);
     try {
       await client.session.signOut();
-      setMe(null);
       setActionError(null);
-      setAuthState("signed-out");
+      endSession();
     } finally {
       setBusy(false);
     }
-  }, [client]);
+  }, [client, endSession]);
 
   const navigateTo = useCallback((view: AppView) => {
     const nextHash = VIEW_HASHES[view];
@@ -183,7 +212,7 @@ function FynraFinanceContent() {
   }
 
   if (authState === "signed-out") {
-    return <SignedOutView authError={authError} />;
+    return supportSession ? <SupportEndedView /> : <SignedOutView authError={authError} />;
   }
 
   if (authState === "error" || !me) {
@@ -203,11 +232,12 @@ function FynraFinanceContent() {
     );
   }
 
+  const view = parseViewFromHash(hash);
   return (
     <SignedInApp
       client={client}
       me={me}
-      view={parseViewFromHash(hash)}
+      view={me.support ? supportView(view) : view}
       settingsSection={parseSettingsSectionFromHash(hash, me.capabilities)}
       busy={busy}
       refreshing={refreshing}
@@ -261,6 +291,7 @@ function SignedInApp({
 }) {
   const toast = useToast();
   const capabilities = me.capabilities;
+  const isSupport = me.support !== null;
   const [dataVersion, setDataVersion] = useState(0);
   const [referenceVersion, setReferenceVersion] = useState(0);
   const [editor, setEditor] = useState<EditorState>(null);
@@ -300,15 +331,18 @@ function SignedInApp({
   );
 
   const refreshUnread = useCallback(async () => {
+    // Operator w trybie wsparcia (ADR-0119) nie ma skrzynki
+    if (isSupport) return;
     try {
       const summary = await client.inbox.summary();
       setUnreadCount(summary.unreadCount);
     } catch {
       // Licznik jest pomocniczy: przy błędzie zostaje poprzednia wartość.
     }
-  }, [client]);
+  }, [client, isSupport]);
 
   useEffect(() => {
+    if (isSupport) return;
     const first = window.setTimeout(() => void refreshUnread(), 0);
     const timer = window.setInterval(() => void refreshUnread(), INBOX_REFRESH_MS);
     const handleFocus = () => void refreshUnread();
@@ -323,7 +357,7 @@ function SignedInApp({
       window.removeEventListener("focus", handleFocus);
       document.removeEventListener("visibilitychange", handleVisibility);
     };
-  }, [refreshUnread]);
+  }, [isSupport, refreshUnread]);
 
   const refreshData = useCallback(() => setDataVersion((value) => value + 1), []);
   const refreshReferences = useCallback(() => setReferenceVersion((value) => value + 1), []);
@@ -499,6 +533,7 @@ function SignedInApp({
         capabilities={capabilities}
         units={unitList}
         version={dataVersion}
+        canDownload={!isSupport}
         onExport={openExport}
       />
     );
@@ -534,6 +569,7 @@ function SignedInApp({
       personName={me.employee.fullName}
       accountEmail={me.account.email}
       apps={me.apps}
+      support={me.support}
       capabilities={capabilities}
       view={view}
       busy={busy || refreshing}
@@ -565,6 +601,7 @@ function SignedInApp({
           client={client}
           expenseId={detailId}
           showBudgetImpact={canSeeBudgets(capabilities)}
+          canOpenFiles={!isSupport}
           onClose={() => setDetailId(null)}
           onChanged={refreshAfterChange}
           onEdit={(expense) => {
@@ -593,6 +630,7 @@ function SignedInApp({
           key={incomeDetailId}
           client={client}
           incomeId={incomeDetailId}
+          canOpenFiles={!isSupport}
           onClose={() => setIncomeDetailId(null)}
           onChanged={refreshData}
           onEdit={(income) => {

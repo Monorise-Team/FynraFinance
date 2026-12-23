@@ -1,4 +1,5 @@
 import "server-only";
+import type { Session } from "@monorise-team/auth/next";
 import { paginate, type CoreClient } from "@monorise-team/sdk";
 import { FYNRAFINANCE_PERMISSIONS, type Unit } from "@fynrafinance/contracts";
 import { ApiFailure } from "./api";
@@ -171,6 +172,17 @@ export async function tryGetOrganizationDirectory(organizationId: string): Promi
   }
 }
 
+/** Aktywne jednostki z Core. Core API nie przyjmuje tokenu operatora (ADR-0119), więc jemu podaje je katalog produktu. */
+function fetchActiveUnits(caller: Caller, session: Session) {
+  if (caller.support) {
+    return paginate(getMachineCoreClient().listProductDirectoryUnits, {
+      path: { productKey: FYNRAFINANCE_PERMISSIONS.product },
+      query: { organizationId: caller.organizationId, status: "ACTIVE", limit: 100 },
+    });
+  }
+  return paginate(createUserCoreClient(session).listUnits, { query: { status: "ACTIVE", limit: 100 } });
+}
+
 /**
  * Aktywne jednostki firmy z MonoriseCore (`GET /core/v1/units`) w imieniu zalogowanej osoby;
  * wymaga sesji przeglądarki (BFF). Buforuje nazwy jednostek firmy na 60 s.
@@ -179,11 +191,9 @@ export async function listCoreUnits(caller: Caller, now: () => number = Date.now
   if (!caller.session) {
     throw new ApiFailure(403, "PERMISSION_DENIED", "Lista jednostek jest dostępna tylko w sesji przeglądarki");
   }
-  const core = createUserCoreClient(caller.session);
   const units: Unit[] = [];
   try {
-    for await (const unit of paginate(core.listUnits, { query: { limit: 100 } })) {
-      if (unit.status !== "ACTIVE") continue;
+    for await (const unit of fetchActiveUnits(caller, caller.session)) {
       units.push({ id: unit.id, name: unit.name, type: unit.type, parentId: unit.parentId });
       if (units.length >= 5_000) break;
     }

@@ -15,12 +15,15 @@ import { useLoad } from "./use-load";
 export function IncomeDetailDialog({
   client,
   incomeId,
+  canOpenFiles,
   onClose,
   onChanged,
   onEdit,
 }: {
   client: FynraFinanceClient;
   incomeId: string;
+  /** Czy dokumenty mają podgląd i pobieranie (w trybie wsparcia nie, ADR-0119). */
+  canOpenFiles: boolean;
   onClose: () => void;
   onChanged: () => void;
   onEdit: (income: Income) => void;
@@ -160,7 +163,11 @@ export function IncomeDetailDialog({
               <p className="text-sm whitespace-pre-line text-text-primary">{income.description}</p>
             ) : null}
 
-            <DocumentsSection documents={income.documents} retainUntil={income.retainUntil} />
+            <DocumentsSection
+              documents={income.documents}
+              retainUntil={income.retainUntil}
+              canOpenFiles={canOpenFiles}
+            />
 
             <p className="text-xs text-text-tertiary">
               Dodane {formatDateTime(income.createdAt)}

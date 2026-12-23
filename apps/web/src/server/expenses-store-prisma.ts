@@ -186,7 +186,8 @@ async function assertActiveCategory(tx: Tx, categoryId: string): Promise<void> {
 export const prismaExpensesStore: ExpensesStore = {
   async listCategories(caller, { includeInactive }) {
     return withUser(getDb(), caller, async (tx) => {
-      await ensureDefaultExpenseCategories(tx, caller.organizationId);
+      // Operator w trybie wsparcia (ADR-0119) tylko czyta: domyślne kategorie założy pierwsza osoba z firmy
+      if (!caller.readOnly) await ensureDefaultExpenseCategories(tx, caller.organizationId);
       const rows = await tx.expenseCategory.findMany({
         where: includeInactive ? undefined : { active: true },
         orderBy: [{ position: "asc" }, { name: "asc" }],

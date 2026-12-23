@@ -13,6 +13,7 @@ import {
   SidebarLink,
   SidebarNav,
   SidebarShell,
+  SupportBanner,
   cn,
   useCommandPalette,
   useHotkeys,
@@ -22,7 +23,7 @@ import {
   type CommandPaletteItem,
   type ShortcutHelpCategory,
 } from "@monorise-team/ui";
-import type { Capabilities } from "@fynrafinance/client";
+import type { Capabilities, Me } from "@fynrafinance/client";
 import {
   ArrowLeftRight,
   BarChart3,
@@ -54,11 +55,17 @@ import {
 } from "./app-views";
 import { canSeeReports } from "./report-ui";
 
+/** Polecenia dla osoby z firmy, ukryte w trybie wsparcia (ADR-0119). */
+const PERSONAL_PALETTE_ITEMS: ReadonlySet<string> = new Set(["go-inbox", "go-my-expenses", "action-switch-account"]);
+
 export interface FynraFinanceShellProps {
   organizationName: string;
   personName: string;
-  accountEmail: string;
+  /** `null` w trybie wsparcia: operator nie przechodzi do innych aplikacji firmy. */
+  accountEmail: string | null;
   apps: AppSwitcherApps;
+  /** Tryb wsparcia (ADR-0119): pasek z terminem, bez widoków osobistych, innych kont i aplikacji. */
+  support: Me["support"];
   capabilities: Capabilities;
   view: AppView;
   busy: boolean;
@@ -86,6 +93,7 @@ export function FynraFinanceShell({
   personName,
   accountEmail,
   apps,
+  support,
   capabilities,
   view,
   busy,
@@ -115,6 +123,7 @@ export function FynraFinanceShell({
   const canManageSettings = capabilities.manageSettings;
   const palette = useCommandPalette();
   const [helpOpen, setHelpOpen] = useState(false);
+  const isSupport = support !== null;
 
   const handleSwitchAccount = useCallback(() => {
     window.location.assign(switchAccountHref(window.location.pathname, window.location.search, window.location.hash));
@@ -122,8 +131,8 @@ export function FynraFinanceShell({
 
   const hotkeys = useMemo(
     () => [
-      { shortcut: "g n", handler: () => onNavigate("inbox") },
-      { shortcut: "g m", handler: () => onNavigate("myExpenses") },
+      { shortcut: "g n", handler: () => onNavigate("inbox"), enabled: !isSupport },
+      { shortcut: "g m", handler: () => onNavigate("myExpenses"), enabled: !isSupport },
       ...(canSeeTeam ? [{ shortcut: "g e", handler: () => onNavigate("expenses") }] : []),
       ...(canApprove ? [{ shortcut: "g a", handler: onOpenApprovals }] : []),
       ...(showIncomes ? [{ shortcut: "g p", handler: () => onNavigate("incomes") }] : []),
@@ -144,6 +153,7 @@ export function FynraFinanceShell({
       showIncomes,
       showBudgets,
       showReports,
+      isSupport,
     ],
   );
 
@@ -336,9 +346,10 @@ export function FynraFinanceShell({
       },
     ];
 
+    const isAvailable = (item: CommandPaletteItem) => !isSupport || !PERSONAL_PALETTE_ITEMS.has(item.id);
     return [
-      { id: "go", label: "Przejdź do", items: goItems },
-      { id: "actions", label: "Działania", items: actionItems },
+      { id: "go", label: "Przejdź do", items: goItems.filter(isAvailable) },
+      { id: "actions", label: "Działania", items: actionItems.filter(isAvailable) },
     ];
   }, [
     busy,
@@ -362,6 +373,7 @@ export function FynraFinanceShell({
     showReports,
     canExport,
     canManageSettings,
+    isSupport,
   ]);
 
   const shortcutCategories = useMemo<ShortcutHelpCategory[]>(
@@ -376,8 +388,12 @@ export function FynraFinanceShell({
       {
         category: "Przejdź do",
         items: [
-          { label: "Skrzynka", shortcut: "g n" },
-          { label: "Moje wydatki", shortcut: "g m" },
+          ...(isSupport
+            ? []
+            : [
+                { label: "Skrzynka", shortcut: "g n" },
+                { label: "Moje wydatki", shortcut: "g m" },
+              ]),
           ...(canSeeTeam ? [{ label: "Wydatki", shortcut: "g e" }] : []),
           ...(canApprove ? [{ label: "Wydatki do akceptacji", shortcut: "g a" }] : []),
           ...(showIncomes ? [{ label: "Przychody", shortcut: "g p" }] : []),
@@ -389,14 +405,21 @@ export function FynraFinanceShell({
       },
       ...(canAdd ? [{ category: "Wydatki", items: [{ label: "Dodaj wydatek", shortcut: "n" }] }] : []),
     ],
-    [canAdd, canApprove, canSeeTeam, showIncomes, showBudgets, showReports],
+    [canAdd, canApprove, canSeeTeam, showIncomes, showBudgets, showReports, isSupport],
   );
 
   return (
-    <AppShell>
+    <AppShell titleBar={support ? <SupportBanner expiresAt={support.expiresAt} /> : undefined}>
       <SidebarShell
         aria-label="Nawigacja FynraFinance"
-        footer={<SidebarFooter view={view} busy={busy} onSwitchAccount={handleSwitchAccount} onSignOut={onSignOut} />}
+        footer={
+          <SidebarFooter
+            view={view}
+            busy={busy}
+            onSwitchAccount={isSupport ? undefined : handleSwitchAccount}
+            onSignOut={onSignOut}
+          />
+        }
       >
         <SidebarHeader
           organizationName={organizationName}
@@ -405,20 +428,24 @@ export function FynraFinanceShell({
           apps={apps}
         />
         <SidebarNav>
-          <SidebarLink
-            href={VIEW_HASHES.inbox}
-            icon={<Bell aria-hidden />}
-            label="Skrzynka"
-            count={inboxUnreadCount > 0 ? inboxUnreadCount : undefined}
-            active={view === "inbox"}
-            aria-label={inboxUnreadCount > 0 ? `Skrzynka, nieprzeczytane: ${inboxUnreadCount}` : "Skrzynka"}
-          />
-          <SidebarLink
-            href={VIEW_HASHES.myExpenses}
-            icon={<Wallet aria-hidden />}
-            label="Moje wydatki"
-            active={view === "myExpenses"}
-          />
+          {isSupport ? null : (
+            <>
+              <SidebarLink
+                href={VIEW_HASHES.inbox}
+                icon={<Bell aria-hidden />}
+                label="Skrzynka"
+                count={inboxUnreadCount > 0 ? inboxUnreadCount : undefined}
+                active={view === "inbox"}
+                aria-label={inboxUnreadCount > 0 ? `Skrzynka, nieprzeczytane: ${inboxUnreadCount}` : "Skrzynka"}
+              />
+              <SidebarLink
+                href={VIEW_HASHES.myExpenses}
+                icon={<Wallet aria-hidden />}
+                label="Moje wydatki"
+                active={view === "myExpenses"}
+              />
+            </>
+          )}
           {canSeeTeam ? (
             <SidebarLink
               href={VIEW_HASHES.expenses}
@@ -481,18 +508,19 @@ function SidebarHeader({
 }: {
   organizationName: string;
   personName: string;
-  accountEmail: string;
+  accountEmail: string | null;
   apps: AppSwitcherApps;
 }) {
   const { collapsed } = useSidebar();
-  const switcher = (
-    <AppSwitcher
-      apps={apps}
-      current="fynrafinance"
-      hrefFor={(app) => appSwitchHref(app, accountEmail, window.location.origin)}
-      className={collapsed ? undefined : "-my-1.5"}
-    />
-  );
+  const switcher =
+    accountEmail === null ? null : (
+      <AppSwitcher
+        apps={apps}
+        current="fynrafinance"
+        hrefFor={(app) => appSwitchHref(app, accountEmail, window.location.origin)}
+        className={collapsed ? undefined : "-my-1.5"}
+      />
+    );
   if (collapsed) {
     return (
       <div className="flex flex-col items-center gap-2 pt-3 pb-2">
@@ -526,7 +554,7 @@ function SidebarFooter({
 }: {
   view: AppView;
   busy: boolean;
-  onSwitchAccount: () => void;
+  onSwitchAccount?: () => void;
   onSignOut: () => void;
 }) {
   const { collapsed } = useSidebar();
@@ -538,12 +566,14 @@ function SidebarFooter({
         label="Ustawienia"
         active={view === "settings"}
       />
-      <SidebarItem
-        icon={<ArrowLeftRight aria-hidden />}
-        label="Przełącz konto"
-        onClick={onSwitchAccount}
-        disabled={busy}
-      />
+      {onSwitchAccount ? (
+        <SidebarItem
+          icon={<ArrowLeftRight aria-hidden />}
+          label="Przełącz konto"
+          onClick={onSwitchAccount}
+          disabled={busy}
+        />
+      ) : null}
       <SidebarItem icon={<LogOut aria-hidden />} label="Wyloguj" onClick={onSignOut} disabled={busy} />
       <SidebarCollapseButton />
     </div>

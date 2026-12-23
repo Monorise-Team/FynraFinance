@@ -5,15 +5,18 @@ import { definePermissions, type PermissionKeyOf } from "@monorise-team/permissi
  * Manifest i gotowe role są rejestrowane w MonoriseCore poleceniem `pnpm permissions:register`.
  * Zakres (`ORGANIZATION` albo jednostki Core z poddrzewem, ADR-0033) ogranicza, czyje wydatki, budżety i raporty widać.
  * `settings.manage` FynraFinance uznaje wyłącznie w zakresie całej firmy (ADR-0111).
+ *
+ * `support: true` dostaje operator Monorise, gdy Owner zgodzi się na dostęp serwisowy (ADR-0119): tylko odczyt,
+ * w zakresie całej firmy. Szkiców, plików dokumentów i eksportów operator nie widzi.
  */
 export const FYNRAFINANCE_PERMISSIONS = definePermissions("fynrafinance", {
   "expenses.submit": "Dodawanie i składanie własnych wydatków",
-  "expenses.read": "Podgląd wydatków w dostępnych jednostkach",
+  "expenses.read": { description: "Podgląd wydatków w dostępnych jednostkach", support: true },
   "expenses.approve": "Akceptacja i odrzucanie wydatków innych osób w dostępnych jednostkach",
   "entries.manage": "Rozliczanie wydatków, przychody i korekty w dostępnych jednostkach",
-  "budgets.read": "Podgląd budżetów w dostępnych jednostkach",
+  "budgets.read": { description: "Podgląd budżetów w dostępnych jednostkach", support: true },
   "budgets.manage": "Ustawianie budżetów w dostępnych jednostkach",
-  "reports.read": "Raporty i przychody w dostępnych jednostkach",
+  "reports.read": { description: "Raporty i przychody w dostępnych jednostkach", support: true },
   "settings.manage": {
     description: "Ustawienia FynraFinance: kategorie i ustawienia firmy; tylko w zakresie całej firmy",
     mfa: true,

@@ -49,6 +49,7 @@ Core jest źródłem tożsamości, pracowników, jednostek i przełożonych; jed
 - **Kanał zdarzeń Core (`src/server/event-feed.ts` i `src/instrumentation.ts`, ADR-0100):**
   - W środowisku Node.js `register()` uruchamia `startCoreEventPolling()`, gdy `FYNRAFINANCE_EVENT_FEED_INTERVAL_MS > 0` (domyślnie `5000` w `development`, `0` poza nim).
   - Po odebraniu `organization.permissions.changed` natychmiast wywołuje `invalidatePermissionCache({ organizationId, accountId })`.
+  - Po odebraniu `organization.data_export.requested` budzi pętlę eksportu (`startDataExports()` / `wakeDataExports()` z `src/server/data-exports.ts`, `FYNRAFINANCE_DATA_EXPORTS_INTERVAL_MS`, domyślnie 5 min; szczegóły w [data-exports.md](data-exports.md)).
   - Ograniczenie: pamięć podręczna uprawnień działa w pamięci pojedynczego procesu; przed skalowaniem na wiele instancji potrzebna będzie wspólna pamięć podręczna albo kursor na instancję.
 
 ## Wspólny limit miejsca na pliki (K-22, ADR-0121, `src/server/storage-limit.ts`)

@@ -20,7 +20,7 @@ Finanse firmy Monorise w przeglądarce: wydatki z dokumentami i akceptacją, prz
 | `packages/db`        | Prisma 7 z RLS, lokalnie PostgreSQL w Dockerze na porcie 5438                                            |
 | `packages/client`    | typowany klient API dla przeglądarki                                                                     |
 
-Szczegóły dla agentów: [architektura](docs/agents/architecture.md), [API](docs/agents/api.md), [baza](docs/agents/database.md), [usuwanie danych osoby](docs/agents/person-removals.md).
+Szczegóły dla agentów: [architektura](docs/agents/architecture.md), [API](docs/agents/api.md), [baza](docs/agents/database.md), [usuwanie danych osoby](docs/agents/person-removals.md), [eksport danych firmy](docs/agents/data-exports.md).
 
 ## Uruchomienie lokalnie
 

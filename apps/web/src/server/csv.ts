@@ -28,14 +28,27 @@ export function csvValue(value: string | number | null | undefined): string {
   return quote(String(value));
 }
 
-/** Kwota w groszach jako tekst z przecinkiem, np. `123456` → `1234,56`, `-5` → `-0,05`; brak kwoty → pole puste. */
-export function csvAmount(minor: number | bigint | null | undefined): string {
-  if (minor === null || minor === undefined) return "";
+function formatMinorUnits(minor: number | bigint, separator: "." | ","): string {
   const value = BigInt(minor);
   const negative = value < 0n;
   const abs = negative ? -value : value;
   const cents = (abs % 100n).toString().padStart(2, "0");
-  return `${negative ? "-" : ""}${abs / 100n},${cents}`;
+  return `${negative ? "-" : ""}${abs / 100n}${separator}${cents}`;
+}
+
+/** Kwota w groszach jako tekst z przecinkiem, np. `123456` → `1234,56`, `-5` → `-0,05`; brak kwoty → pole puste. */
+export function csvAmount(minor: number | bigint | null | undefined): string {
+  if (minor === null || minor === undefined) return "";
+  return formatMinorUnits(minor, ",");
+}
+
+/**
+ * Kwota z najmniejszej jednostki waluty (grosze, centy) jako liczba w jednostce głównej bez dzielenia
+ * zmiennoprzecinkowego, które daje artefakty typu `12.340000000000002`.
+ */
+export function minorToMajor(minor: number | bigint | null | undefined): number | null {
+  if (minor === null || minor === undefined) return null;
+  return Number(formatMinorUnits(minor, "."));
 }
 
 /** Cały plik CSV: nagłówek i wiersze (pola już przygotowane przez `csvText`, `csvValue` i `csvAmount`). */

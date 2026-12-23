@@ -82,3 +82,4 @@ Finanse firmy Monorise w przeglądarce, wzorem Pleo i Spendesk dopasowanych do p
 5. Szczegóły (moduły, polecenia, przykłady) opisuj w `docs/agents/*.md` i linkuj stąd; ten plik ma zostać krótki.
 6. Zmiany w logowaniu, uprawnieniach i strukturze bazy scalamy dopiero po zgodzie właściciela projektu.
 7. Usunięcie danych osoby (K-26, ADR-0120, `apps/web/src/server/person-removals.ts`, `FYNRAFINANCE_PERSON_REMOVALS_INTERVAL_MS`): każda nowa tabela z danymi osoby musi się w nim znaleźć; szczegóły w [docs/agents/person-removals.md](docs/agents/person-removals.md).
+8. Eksport danych firmy (K-26, ADR-0120, `apps/web/src/server/data-exports.ts`, `FYNRAFINANCE_DATA_EXPORTS_INTERVAL_MS`): nową tabelę dopisz do eksportu albo do `NOT_EXPORTED_MODELS`; szczegóły w [docs/agents/data-exports.md](docs/agents/data-exports.md).

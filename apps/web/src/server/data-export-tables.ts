@@ -264,8 +264,8 @@ function isMissingObjectError(error: unknown): boolean {
 }
 
 /**
- * Pierwszy przebieg kopiuje pliki dokumentów do ZIP-a jeden po drugim i zapamiętuje brakujące obiekty oraz górny
- * identyfikator (`maxId`), żeby drugi przebieg (tabela metadanych) oddał dokładnie ten sam zestaw wierszy.
+ * Pierwszy przebieg kopiuje pliki dokumentów do ZIP-a jeden po drugim i zapamiętuje ich ścieżki, a drugi zapisuje
+ * tabelę. Zmiana numeru dokumentu albo usunięcie pliku w trakcie eksportu nie zmieni więc podanej ścieżki.
  */
 async function collectDocumentsAndFiles<T extends { id: string; fileName: string; storageKey: string }>(params: {
   writer: ExportWriter;
@@ -282,39 +282,25 @@ async function collectDocumentsAndFiles<T extends { id: string; fileName: string
     params;
   writer.describeFolder(rootFolder, folderDescription);
 
-  const missingIds = new Set<string>();
-  const passOnePaths = new Set<string>();
-  let maxId: string | null = null;
-
+  const used = new Set<string>();
+  const archivePaths = new Map<string, string>();
   for await (const doc of readPages(readBatch, context)) {
     context.signal.throwIfAborted();
-    maxId = doc.id;
-    const archivePath = allocateArchivePath(passOnePaths, folderOf(doc), doc.fileName, doc.id);
     try {
       const stored = await context.storage.getObject(doc.storageKey, { abortSignal: context.signal });
       const data = await readStreamBytes(stored.body);
-      await writer.addFile({ path: archivePath, data });
+      const path = allocateArchivePath(used, folderOf(doc), doc.fileName, doc.id);
+      await writer.addFile({ path, data });
+      archivePaths.set(doc.id, path);
     } catch (error) {
-      if (isMissingObjectError(error)) {
-        missingIds.add(doc.id);
-      } else {
-        throw error;
-      }
+      if (!isMissingObjectError(error)) throw error;
     }
   }
 
-  const passTwoPaths = new Set<string>();
   async function* rowsWithArchive(): AsyncGenerator<T & DocumentWithArchive> {
-    if (maxId === null) return;
     for await (const doc of readPages(readBatch, context)) {
-      if (doc.id > maxId) break;
-      const archivePath = allocateArchivePath(passTwoPaths, folderOf(doc), doc.fileName, doc.id);
-      const fileIncluded = !missingIds.has(doc.id);
-      yield {
-        ...doc,
-        archivePath: fileIncluded ? archivePath : null,
-        fileIncluded,
-      };
+      const archivePath = archivePaths.get(doc.id) ?? null;
+      yield { ...doc, archivePath, fileIncluded: archivePath !== null };
     }
   }
 
@@ -380,7 +366,7 @@ export async function writeCompanyTables(writer: ExportWriter, context: TableExp
       { key: "netAmount", label: "Netto", value: (row) => minorToMajor(summarizeLineTotals(row.lines).netAmount) },
       { key: "vatAmount", label: "VAT", value: (row) => minorToMajor(summarizeLineTotals(row.lines).vatAmount) },
       { key: "grossAmount", label: "Brutto", value: (row) => minorToMajor(summarizeLineTotals(row.lines).grossAmount) },
-      { key: "exchangeRate", label: "Kurs", value: (row) => row.exchangeRate?.toString() ?? null },
+      { key: "exchangeRate", label: "Kurs", value: (row) => row.exchangeRate?.toNumber() ?? null },
       { key: "exchangeRateDate", label: "Data kursu", value: (row) => formatDateOnly(row.exchangeRateDate) },
       { key: "exchangeRateTable", label: "Tabela NBP", value: (row) => row.exchangeRateTable },
       {
@@ -573,7 +559,7 @@ export async function writeCompanyTables(writer: ExportWriter, context: TableExp
       { key: "netAmount", label: "Netto", value: (row) => minorToMajor(summarizeLineTotals(row.lines).netAmount) },
       { key: "vatAmount", label: "VAT", value: (row) => minorToMajor(summarizeLineTotals(row.lines).vatAmount) },
       { key: "grossAmount", label: "Brutto", value: (row) => minorToMajor(summarizeLineTotals(row.lines).grossAmount) },
-      { key: "exchangeRate", label: "Kurs", value: (row) => row.exchangeRate?.toString() ?? null },
+      { key: "exchangeRate", label: "Kurs", value: (row) => row.exchangeRate?.toNumber() ?? null },
       { key: "exchangeRateDate", label: "Data kursu", value: (row) => formatDateOnly(row.exchangeRateDate) },
       { key: "exchangeRateTable", label: "Tabela NBP", value: (row) => row.exchangeRateTable },
       {

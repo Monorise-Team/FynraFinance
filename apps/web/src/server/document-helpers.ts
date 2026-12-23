@@ -167,6 +167,21 @@ export function computeSha256Hex(bytes: Uint8Array): string {
   return createHash("sha256").update(bytes).digest("hex");
 }
 
+/** Prefiks obiektów dokumentów wydatków firmy w magazynie S3. */
+export function expenseDocumentsPrefix(organizationId: string): string {
+  return `expenses/${organizationId}/`;
+}
+
+/** Prefiks obiektów dokumentów przychodów firmy w magazynie S3. */
+export function incomeDocumentsPrefix(organizationId: string): string {
+  return `incomes/${organizationId}/`;
+}
+
+/** Wszystkie prefiksy plików firmy w magazynie S3 (usuwane przy końcu umowy). */
+export function companyDocumentStoragePrefixes(organizationId: string): readonly [string, string] {
+  return [expenseDocumentsPrefix(organizationId), incomeDocumentsPrefix(organizationId)];
+}
+
 /**
  * Buduje klucz obiektu w magazynie S3 zgodny z ograniczeniem `expense_documents_storage_key_check` w bazie:
  * `expenses/<organizationId>/<expenseId>/<documentId>`.
@@ -176,7 +191,19 @@ export function buildExpenseDocumentStorageKey(params: {
   expenseId: string;
   documentId: string;
 }): string {
-  return `expenses/${params.organizationId}/${params.expenseId}/${params.documentId}`;
+  return `${expenseDocumentsPrefix(params.organizationId)}${params.expenseId}/${params.documentId}`;
+}
+
+/**
+ * Buduje klucz obiektu w magazynie S3 zgodny z ograniczeniem `income_documents_storage_key_check` w bazie:
+ * `incomes/<organizationId>/<incomeId>/<documentId>`.
+ */
+export function buildIncomeDocumentStorageKey(params: {
+  organizationId: string;
+  incomeId: string;
+  documentId: string;
+}): string {
+  return `${incomeDocumentsPrefix(params.organizationId)}${params.incomeId}/${params.documentId}`;
 }
 
 /** Zwraca ścieżkę API do pobierania zawartości dokumentu wydatku. */

@@ -2,6 +2,7 @@ import "server-only";
 import {
   DeleteObjectCommand,
   GetObjectCommand,
+  ListObjectsV2Command,
   NoSuchKey,
   PutObjectCommand,
   S3Client,
@@ -23,6 +24,9 @@ export const S3_MAX_ATTEMPTS = 2;
 
 /** Limit czasu best-effort usuwania obiektu S3/MinIO w ms. */
 export const S3_DELETE_TIMEOUT_MS = 5_000;
+
+/** Maksymalna liczba równoległych usuwań obiektów podczas czyszczenia prefiksu firmy. */
+const S3_DELETE_CONCURRENCY = 10;
 
 export interface RawS3ConfigInput {
   readonly endpoint: string;
@@ -104,10 +108,19 @@ export interface StoredObjectStream {
   readonly contentLength: number | null;
 }
 
+export interface ListedObjectsPage {
+  readonly keys: readonly string[];
+  readonly nextContinuationToken?: string;
+}
+
 export interface FileStorage {
   putObject(key: string, body: Uint8Array, contentType: string): Promise<void>;
   getObject(key: string, options?: { readonly abortSignal?: AbortSignal }): Promise<StoredObjectStream>;
-  deleteObject(key: string): Promise<void>;
+  deleteObject(key: string, options?: { readonly abortSignal?: AbortSignal }): Promise<void>;
+  listObjects(
+    prefix: string,
+    options?: { readonly continuationToken?: string; readonly abortSignal?: AbortSignal },
+  ): Promise<ListedObjectsPage>;
 }
 
 interface CachedS3Client {
@@ -265,20 +278,98 @@ export async function getObject(
 }
 
 /** Usuwa obiekt z magazynu S3 pod wskazanym kluczem (z krótkim limitem czasu dla operacji best-effort). */
-export async function deleteObject(key: string): Promise<void> {
+export async function deleteObject(key: string, options?: { readonly abortSignal?: AbortSignal }): Promise<void> {
   if (processGlobal.__fynrafinanceTestFileStorage) {
-    return processGlobal.__fynrafinanceTestFileStorage.deleteObject(key);
+    return processGlobal.__fynrafinanceTestFileStorage.deleteObject(key, options);
   }
   try {
     const { client, bucket } = getS3ClientAndBucket();
+    const timeoutSignal = AbortSignal.timeout(S3_DELETE_TIMEOUT_MS);
+    const abortSignal = options?.abortSignal ? AbortSignal.any([options.abortSignal, timeoutSignal]) : timeoutSignal;
     await client.send(
       new DeleteObjectCommand({
         Bucket: bucket,
         Key: key,
       }),
-      { abortSignal: AbortSignal.timeout(S3_DELETE_TIMEOUT_MS) },
+      { abortSignal },
     );
   } catch (error) {
+    if (options?.abortSignal?.aborted && isAbortError(error)) throw error;
     throw mapStorageError("deleteObject", error);
+  }
+}
+
+async function listObjectsPage(
+  prefix: string,
+  continuationToken: string | undefined,
+  abortSignal: AbortSignal | undefined,
+): Promise<ListedObjectsPage> {
+  if (processGlobal.__fynrafinanceTestFileStorage) {
+    return processGlobal.__fynrafinanceTestFileStorage.listObjects(prefix, {
+      ...(continuationToken !== undefined ? { continuationToken } : {}),
+      ...(abortSignal ? { abortSignal } : {}),
+    });
+  }
+  const { client, bucket } = getS3ClientAndBucket();
+  const response = await client.send(
+    new ListObjectsV2Command({
+      Bucket: bucket,
+      Prefix: prefix,
+      ...(continuationToken !== undefined ? { ContinuationToken: continuationToken } : {}),
+    }),
+    abortSignal ? { abortSignal } : undefined,
+  );
+  const keys = (response.Contents ?? []).flatMap((item) => (typeof item.Key === "string" ? [item.Key] : []));
+  const nextContinuationToken = response.IsTruncated ? response.NextContinuationToken : undefined;
+  if (response.IsTruncated && !nextContinuationToken) {
+    throw new ApiFailure(503, "INTERNAL_ERROR", STORAGE_UNAVAILABLE_MESSAGE);
+  }
+  return {
+    keys,
+    ...(nextContinuationToken !== undefined ? { nextContinuationToken } : {}),
+  };
+}
+
+/**
+ * Usuwa wszystkie obiekty spod podanego prefiksu (np. `expenses/<organizationId>/`).
+ * Lista idzie stronami z `ListObjectsV2`, a każda strona jest usuwana najwyżej po 10 obiektów naraz. Usuwanie po
+ * prefiksie sprząta także osierocone pliki bez wiersza w bazie. `404` to błąd: S3 zgłasza sukces także dla
+ * nieistniejącego pliku, więc `404` oznacza brak kubełka.
+ */
+export async function deleteObjectsByPrefix(prefix: string, signal?: AbortSignal): Promise<void> {
+  if (!prefix || prefix === "/" || !prefix.endsWith("/")) {
+    throw new Error("Prefiks obiektów do usunięcia musi być niepusty i kończyć się ukośnikiem");
+  }
+  try {
+    let continuationToken: string | undefined;
+    do {
+      signal?.throwIfAborted();
+      const page = await listObjectsPage(prefix, continuationToken, signal);
+      const keys = page.keys.filter((key) => key.startsWith(prefix));
+      if (keys.length > 0) {
+        let nextIndex = 0;
+        let failed = false;
+        const worker = async (): Promise<void> => {
+          while (!failed) {
+            signal?.throwIfAborted();
+            const index = nextIndex++;
+            if (index >= keys.length) return;
+            const key = keys[index]!;
+            try {
+              await deleteObject(key, signal ? { abortSignal: signal } : undefined);
+            } catch (error) {
+              failed = true;
+              throw error;
+            }
+          }
+        };
+        const workerCount = Math.min(S3_DELETE_CONCURRENCY, keys.length);
+        await Promise.all(Array.from({ length: workerCount }, () => worker()));
+      }
+      continuationToken = page.nextContinuationToken;
+    } while (continuationToken !== undefined);
+  } catch (error) {
+    if (signal?.aborted) throw error;
+    throw mapStorageError("deleteObjectsByPrefix", error);
   }
 }

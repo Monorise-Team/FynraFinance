@@ -91,6 +91,7 @@ describe("deleteRemovedFiles", () => {
       deleteObject: async (key) => {
         deletedKeys.push(key);
       },
+      listObjects: async () => ({ keys: [] }),
     });
     const reportSpy = vi.spyOn(storageLimit, "reportStorageChange").mockImplementation(() => {});
 
@@ -123,6 +124,7 @@ describe("deleteRemovedFiles", () => {
           throw new Error(`S3 failure for ${failingKey}`);
         }
       },
+      listObjects: async () => ({ keys: [] }),
     });
     const warnSpy = vi.spyOn(console, "warn").mockImplementation(() => {});
     const reportSpy = vi.spyOn(storageLimit, "reportStorageChange").mockImplementation(() => {});
@@ -232,11 +234,14 @@ describe("event-feed: organization.employee.anonymized", () => {
   });
 
   it("ignoruje zdarzenie z nieoczekiwanym source lub resourceType", async () => {
-    const executeRaw = vi.fn();
+    const sqlText = (call: unknown[] | undefined) =>
+      Array.isArray(call?.[0]) ? call[0].join("") : String(call?.[0] ?? "");
+    const executeRaw = vi.fn().mockResolvedValue(0);
+    const queryRaw = vi.fn().mockResolvedValue([]);
     const consumer = createCoreEventConsumer(
       createMockDb({
         $executeRaw: executeRaw as EventFeedTx["$executeRaw"],
-        $queryRaw: vi.fn() as EventFeedTx["$queryRaw"],
+        $queryRaw: queryRaw as EventFeedTx["$queryRaw"],
       }),
     );
     const wrongSource = organizationEmployeeAnonymized.create({
@@ -248,12 +253,17 @@ describe("event-feed: organization.employee.anonymized", () => {
       data: { requestId: uuidv7(), accountId: null },
     });
     await expect(consumer.handle(wrongSource)).resolves.toBe("processed");
-    expect(executeRaw).not.toHaveBeenCalled();
+    expect(executeRaw).toHaveBeenCalledTimes(1);
+    expect(sqlText(executeRaw.mock.calls[0])).toContain("pg_advisory_xact_lock_shared");
+    expect(queryRaw).toHaveBeenCalledTimes(1);
+    expect(sqlText(queryRaw.mock.calls[0])).toContain("company_removals");
   });
 
   it("obsługuje powtórzone zlecenie bez dalszych zmian (INSERT ... ON CONFLICT zwraca 0)", async () => {
+    const sqlText = (call: unknown[] | undefined) =>
+      Array.isArray(call?.[0]) ? call[0].join("") : String(call?.[0] ?? "");
     const executeRaw = vi.fn().mockResolvedValue(0);
-    const queryRaw = vi.fn();
+    const queryRaw = vi.fn().mockResolvedValue([]);
     const consumer = createCoreEventConsumer(
       createMockDb({
         $executeRaw: executeRaw as EventFeedTx["$executeRaw"],
@@ -269,7 +279,10 @@ describe("event-feed: organization.employee.anonymized", () => {
       data: { requestId: uuidv7(), accountId: uuidv7() },
     });
     await expect(consumer.handle(event)).resolves.toBe("processed");
-    expect(executeRaw).toHaveBeenCalledTimes(1);
-    expect(queryRaw).not.toHaveBeenCalled();
+    expect(executeRaw).toHaveBeenCalledTimes(2);
+    expect(sqlText(executeRaw.mock.calls[0])).toContain("pg_advisory_xact_lock_shared");
+    expect(sqlText(executeRaw.mock.calls[1])).toContain("person_removals");
+    expect(queryRaw).toHaveBeenCalledTimes(1);
+    expect(sqlText(queryRaw.mock.calls[0])).toContain("company_removals");
   });
 });

@@ -20,7 +20,7 @@ Finanse firmy Monorise w przeglądarce: wydatki z dokumentami i akceptacją, prz
 | `packages/db`        | Prisma 7 z RLS, lokalnie PostgreSQL w Dockerze na porcie 5438                                            |
 | `packages/client`    | typowany klient API dla przeglądarki                                                                     |
 
-Szczegóły dla agentów: [architektura](docs/agents/architecture.md), [API](docs/agents/api.md), [baza](docs/agents/database.md), [usuwanie danych osoby](docs/agents/person-removals.md), [eksport danych firmy](docs/agents/data-exports.md).
+Szczegóły dla agentów: [architektura](docs/agents/architecture.md), [API](docs/agents/api.md), [baza](docs/agents/database.md), [usuwanie danych osoby](docs/agents/person-removals.md), [eksport danych firmy](docs/agents/data-exports.md), [usuwanie danych firmy](docs/agents/data-deletions.md).
 
 ## Uruchomienie lokalnie
 
@@ -41,5 +41,7 @@ Firma potrzebuje dostępu do produktu (`pnpm entitlement:grant -- --organization
 Trasa `GET /api/v1/me` przekazuje pole `apps` z MonoriseCore (`products` i `portal`). Gdy osoba ma dostęp do co najmniej dwóch aplikacji w firmie, na górze paska bocznego pojawia się przełącznik aplikacji (ADR-0118). Każdy link prowadzi przez `/api/auth/sign-in` docelowej aplikacji z parametrem `login_hint`, dzięki czemu przy kilku kontach w przeglądarce osoba zostaje na tym samym koncie. W środowiskach podglądu przełącznik pozostaje ukryty, ponieważ nie mają jeszcze stałych adresów (ADR-0097).
 
 Gdy firma usunie w Core dane osoby (K-26, ADR-0120), FynraFinance od razu usuwa jej szkice, odrzucone wydatki z plikami (przez kolejkę `person_removal_files`), wpisy skrzynki i sesje, a złożone, zaakceptowane i rozliczone wydatki trzyma tak długo jak inne dokumenty księgowe, czyli do 31 grudnia szóstego roku po roku dokumentu (potem usuwa dokumenty i opisy, zostawiając kwoty do raportów). Szczegóły: [`docs/agents/person-removals.md`](docs/agents/person-removals.md).
+
+Na zlecenie Core FynraFinance pakuje dane firmy do [eksportu](docs/agents/data-exports.md), a 30 dni po końcu umowy [usuwa wszystkie jej dane](docs/agents/data-deletions.md) i to potwierdza.
 
 `pnpm check` uruchamia formatowanie, zgodność wersji, OpenAPI, lint, typy, testy (z lokalną bazą) i budowę.

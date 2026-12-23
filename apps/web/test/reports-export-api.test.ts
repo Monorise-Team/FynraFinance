@@ -211,6 +211,9 @@ beforeEach(async () => {
     async deleteObject(key) {
       memoryObjects.delete(key);
     },
+    async listObjects(prefix) {
+      return { keys: [...memoryObjects.keys()].filter((key) => key.startsWith(prefix)).sort() };
+    },
   });
 });
 

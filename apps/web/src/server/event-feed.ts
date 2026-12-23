@@ -13,6 +13,7 @@ import type { Tx } from "@fynrafinance/db";
 import { config } from "./config";
 import { getMachineCoreClient } from "./core";
 import { invalidateDirectoryCache } from "./core-directory";
+import { wakeDataExports } from "./data-exports";
 import { getDb } from "./db";
 import { invalidatePermissionCache } from "./permissions";
 import { removePersonInTx } from "./person-removals";
@@ -56,7 +57,8 @@ export interface CreateCoreEventPollerOptions {
  * Tworzy idempotentnego odbiorcę zdarzeń z MonoriseCore (`@monorise-team/events`).
  * Zapisuje przetworzone identyfikatory w `processed_events`:
  * - `organization.permissions.changed`: natychmiast unieważnia pamięć podręczną migawek uprawnień dla firmy i konta,
- * - `organization.employee.anonymized` (K-26, ADR-0120): usuwa dane osoby i zapisuje zlecenie do potwierdzenia w Core.
+ * - `organization.employee.anonymized` (K-26, ADR-0120): usuwa dane osoby i zapisuje zlecenie do potwierdzenia w Core,
+ * - `organization.data_export.requested` (K-26, ADR-0120): tylko budzi pętlę eksportu, która odbiera zlecenie z Core.
  */
 export function createCoreEventConsumer(db: EventFeedDb): EventConsumer {
   return createEventConsumer<EventFeedTx, typeof coreEvents.definitions>({
@@ -83,6 +85,7 @@ export function createCoreEventConsumer(db: EventFeedDb): EventConsumer {
           accountId: event.resourceId,
         });
       },
+      "organization.data_export.requested": async () => wakeDataExports(),
       "organization.employee.anonymized": async (event, { tx }) => {
         if (!event.organizationId || event.source !== "core" || event.resourceType !== "employee") return;
         if (!tx.$executeRaw || !tx.$queryRaw) {

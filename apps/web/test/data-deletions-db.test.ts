@@ -312,7 +312,7 @@ async function countRows(
 const removedCompanyRows = (organizationId: string) =>
   countRows(organizationId, (fn) => withCompanyRemoval(getDb(), organizationId, fn));
 
-/** Wiersze firmy Beta widziane przez Olę. */
+/** Wiersze firmy Beta widziane przez Olę, bez kolejki plików: opróżniają ją pętle z innych testów, wspólne dla firm. */
 async function betaRows() {
   const db = getDb();
   const rls = await withUser(db, ola, async (tx) => ({
@@ -334,7 +334,6 @@ async function betaRows() {
     documentOrganizations: await db.documentOrganization.count({ where: { organizationId: beta.id } }),
     sessions: await db.session.count({ where: { organizationId: beta.id } }),
     personRemovals: await db.personRemoval.count({ where: { organizationId: beta.id } }),
-    personRemovalFiles: await db.personRemovalFile.count({ where: { organizationId: beta.id } }),
   };
 }
 

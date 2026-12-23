@@ -593,7 +593,7 @@ describe("collectCompanyData na atrapach", () => {
         personEmployeeId: removedEmployeeId,
         currency: "EUR",
         grossAmount: 19.99,
-        exchangeRate: "4.2954",
+        exchangeRate: 4.2954,
         exchangeRateSource: "Kurs NBP",
         grossAmountPln: 85.87,
       },

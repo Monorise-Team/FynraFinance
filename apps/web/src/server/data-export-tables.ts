@@ -366,7 +366,7 @@ export async function writeCompanyTables(writer: ExportWriter, context: TableExp
       { key: "netAmount", label: "Netto", value: (row) => minorToMajor(summarizeLineTotals(row.lines).netAmount) },
       { key: "vatAmount", label: "VAT", value: (row) => minorToMajor(summarizeLineTotals(row.lines).vatAmount) },
       { key: "grossAmount", label: "Brutto", value: (row) => minorToMajor(summarizeLineTotals(row.lines).grossAmount) },
-      { key: "exchangeRate", label: "Kurs", value: (row) => row.exchangeRate?.toNumber() ?? null },
+      { key: "exchangeRate", label: "Kurs", value: (row) => row.exchangeRate && Number(row.exchangeRate) },
       { key: "exchangeRateDate", label: "Data kursu", value: (row) => formatDateOnly(row.exchangeRateDate) },
       { key: "exchangeRateTable", label: "Tabela NBP", value: (row) => row.exchangeRateTable },
       {
@@ -559,7 +559,7 @@ export async function writeCompanyTables(writer: ExportWriter, context: TableExp
       { key: "netAmount", label: "Netto", value: (row) => minorToMajor(summarizeLineTotals(row.lines).netAmount) },
       { key: "vatAmount", label: "VAT", value: (row) => minorToMajor(summarizeLineTotals(row.lines).vatAmount) },
       { key: "grossAmount", label: "Brutto", value: (row) => minorToMajor(summarizeLineTotals(row.lines).grossAmount) },
-      { key: "exchangeRate", label: "Kurs", value: (row) => row.exchangeRate?.toNumber() ?? null },
+      { key: "exchangeRate", label: "Kurs", value: (row) => row.exchangeRate && Number(row.exchangeRate) },
       { key: "exchangeRateDate", label: "Data kursu", value: (row) => formatDateOnly(row.exchangeRateDate) },
       { key: "exchangeRateTable", label: "Tabela NBP", value: (row) => row.exchangeRateTable },
       {

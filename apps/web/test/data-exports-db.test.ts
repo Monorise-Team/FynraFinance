@@ -260,7 +260,8 @@ describe("eksport danych firmy", () => {
     const db = getDb();
     await db.session.deleteMany({ where: { organizationId: { in: [acme.id, beta.id] } } });
     await db.personRemovalFile.deleteMany({ where: { organizationId: { in: [acme.id, beta.id] } } });
-    await db.personRemoval.deleteMany({ where: { organizationId: { in: [acme.id, beta.id] } } });
+    // Aplikacja nie może usuwać zleceń, a niepotwierdzone podjęłaby pętla w kolejnym teście
+    await db.personRemoval.updateMany({ where: { organizationId: acme.id }, data: { confirmedAt: new Date() } });
     setFileStorageForTests(null);
     invalidateDirectoryCache();
     resetMachineCoreTokenCache();
@@ -325,7 +326,7 @@ describe("eksport danych firmy", () => {
       documentDate: "2026-11-27",
       netAmount: 5000n,
       vatAmount: 0n,
-      decider: ola,
+      decider: addPerson(beta, "Piotr", "Obcy"),
     });
 
     const incomeId = uuidv7();
@@ -460,6 +461,7 @@ describe("eksport danych firmy", () => {
           person: "Usunięta osoba #1",
           personEmployeeId: jan.employeeId,
           grossAmount: 19.99,
+          exchangeRate: 4.2954,
           exchangeRateSource: "Kurs NBP",
         }),
       ]),

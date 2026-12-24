@@ -47,3 +47,11 @@ Na zlecenie Core FynraFinance pakuje dane firmy do [eksportu](docs/agents/data-e
 Gdy Owner zgodzi się na dostęp serwisowy (K-24, ADR-0119), operator Monorise ogląda wydatki, przychody, budżety i raporty firmy w [trybie wsparcia](docs/agents/support-mode.md). Niczego nie zmienia, nie widzi szkiców i nie otwiera plików ani eksportów, a każdy obejrzany widok trafia do dziennika firmy.
 
 `pnpm check` uruchamia formatowanie, zgodność wersji, OpenAPI, lint, typy, testy (z lokalną bazą) i budowę.
+
+## Kontener dla serwerów
+
+Aplikacja działa na serwerach jako obraz kontenera (ADR-0125). Workflow `Containers` buduje go wspólnym przepisem z [Monorise-Team/.github](https://github.com/Monorise-Team/.github/tree/main/containers) i uruchamia z pustą bazą oraz atrapą Core. Ustawienia próby są w `apps/web/container.json`.
+
+- Obraz nie zawiera adresów ani sekretów: serwer bierze je ze zmiennych środowiskowych. Nazwę, pod którą działa aplikacja, poznaje z `FYNRAFINANCE_APP_URL`.
+- Wymagane ustawienia wymienia `apps/web/src/server/required-settings.ts`. Gdy na serwerze któregoś brakuje, `/api/v1/health` zwraca błąd, a jego nazwa jest w logach. Nowe wymagane ustawienie dopisz tam i do `container.json`.
+- Obraz `tools` służy do migracji (`pnpm --filter "./packages/db" run migrate:deploy`) i rejestracji uprawnień (`pnpm --filter "./apps/web" run permissions:register`).

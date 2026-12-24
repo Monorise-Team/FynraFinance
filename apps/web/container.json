@@ -1,0 +1,18 @@
+{
+  "env": {
+    "FYNRAFINANCE_APP_URL": "https://app.smoke.test",
+    "FYNRAFINANCE_API_URL": "https://api.smoke.test",
+    "FYNRAFINANCE_OAUTH_CLIENT_ID": "fynrafinance-web",
+    "FYNRAFINANCE_OAUTH_CLIENT_SECRET": "{clientSecret}",
+    "FYNRAFINANCE_SESSION_SECRET": "{random}",
+    "FYNRAFINANCE_S3_BUCKET": "smoke"
+  },
+  "page": "/",
+  "health": "/api/v1/health",
+  "product": {
+    "key": "fynrafinance",
+    "clientId": "fynrafinance-web",
+    "database": "fynra_finance",
+    "read": "/api/v1/expenses"
+  }
+}

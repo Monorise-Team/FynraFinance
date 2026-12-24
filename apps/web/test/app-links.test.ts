@@ -1,24 +1,6 @@
 import { MONORISE_APP_URLS } from "@monorise-team/config/apps";
 import { describe, expect, it } from "vitest";
-import { appEnvironment, appSwitchHref } from "@/app/app/app-links";
-
-describe("rozpoznawanie środowiska aplikacji", () => {
-  it("rozpoznaje lokalne adresy", () => {
-    expect(appEnvironment("http://fynrafinance.localhost:3700")).toBe("local");
-    expect(appEnvironment("http://localhost:3700")).toBe("local");
-    expect(appEnvironment("http://127.0.0.1:3700")).toBe("local");
-  });
-
-  it("rozpoznaje adres produkcyjny z konfiguracji Monorise", () => {
-    expect(appEnvironment(MONORISE_APP_URLS.production.fynrafinance)).toBe("production");
-  });
-
-  it("zwraca null dla adresu podglądu i nieprawidłowego originu", () => {
-    expect(appEnvironment("https://fynrafinance-preview.vercel.app")).toBeNull();
-    expect(appEnvironment("")).toBeNull();
-    expect(appEnvironment("nie-adres")).toBeNull();
-  });
-});
+import { appSwitchHref } from "@/app/app/app-links";
 
 describe("adresy przełącznika aplikacji", () => {
   it("buduje lokalny link logowania z returnTo=/ i login_hint", () => {
@@ -39,6 +21,11 @@ describe("adresy przełącznika aplikacji", () => {
     expect(url.pathname).toBe("/api/auth/sign-in");
     expect(url.searchParams.get("returnTo")).toBe("/");
     expect(url.searchParams.get("login_hint")).toBe("anna@acme.test");
+  });
+
+  it("na serwerze testowym prowadzi do aplikacji testowych", () => {
+    const href = appSwitchHref("portal", "anna@acme.test", MONORISE_APP_URLS.staging.fynrafinance);
+    expect(new URL(href!).origin).toBe(MONORISE_APP_URLS.staging.portal);
   });
 
   it("nie zwraca linku na podglądzie ani przy nieprawidłowym originie", () => {

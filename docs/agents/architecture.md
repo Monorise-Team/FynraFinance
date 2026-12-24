@@ -47,7 +47,7 @@ Core jest źródłem tożsamości, pracowników, jednostek i przełożonych; jed
   - `capabilitiesFromSnapshot` wylicza `Capabilities` dla `GET /api/v1/me`.
   - **Ustawienia tylko w zakresie całej firmy (ADR-0111):** `canOrganizationWide` i `assertOrganizationWidePermission` uznają `fynrafinance.settings.manage` wyłącznie przy zakresie `ORGANIZATION`; przypisanie ograniczone do jednostek nie daje dostępu (Core nie ma takiego ograniczenia, pilnuje go FynraFinance). Lista takich uprawnień: `FYNRAFINANCE_ORGANIZATION_ONLY_PERMISSIONS`.
 - **Kanał zdarzeń Core (`src/server/event-feed.ts` i `src/instrumentation.ts`, ADR-0100):**
-  - W środowisku Node.js `register()` uruchamia `startCoreEventPolling()`, gdy `FYNRAFINANCE_EVENT_FEED_INTERVAL_MS > 0` (domyślnie `5000` w `development`, `0` poza nim).
+  - W środowisku Node.js `register()` uruchamia `startCoreEventPolling()`, gdy `FYNRAFINANCE_EVENT_FEED_INTERVAL_MS > 0` (domyślnie `5000`, `0` wyłącza).
   - Po odebraniu `organization.permissions.changed` natychmiast wywołuje `invalidatePermissionCache({ organizationId, accountId })`.
   - Po odebraniu `organization.data_export.requested` budzi pętlę eksportu (`startDataExports()` / `wakeDataExports()` z `src/server/data-exports.ts`, `FYNRAFINANCE_DATA_EXPORTS_INTERVAL_MS`, domyślnie 5 min; szczegóły w [data-exports.md](data-exports.md)).
   - Po odebraniu `organization.data_deletion.requested` budzi pętlę usuwania danych firmy (`startDataDeletions()` / `wakeDataDeletions()` z `src/server/data-deletions.ts`, `FYNRAFINANCE_DATA_DELETIONS_INTERVAL_MS`, domyślnie 5 min; szczegóły w [data-deletions.md](data-deletions.md)). Odbiorca pomija spóźnione zdarzenia firm z `company_removals` (`skipRemovedCompanies`).

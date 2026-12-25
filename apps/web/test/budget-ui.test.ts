@@ -5,6 +5,7 @@ import {
   budgetPeriodStarts,
   defaultBudgetPeriodStart,
   expensesCountLabel,
+  percentOf,
 } from "@/app/app/budget-ui";
 
 describe("pomocnicze funkcje ekranu budżetów", () => {
@@ -26,6 +27,10 @@ describe("pomocnicze funkcje ekranu budżetów", () => {
     expect(defaultBudgetPeriodStart("MONTH", 2026, "2026-12-10")).toBe("2026-12-01");
     expect(defaultBudgetPeriodStart("MONTH", 2027, "2026-12-10")).toBe("2027-01-01");
     expect(defaultBudgetPeriodStart("YEAR", 2026, "2026-12-10")).toBe("2026-01-01");
+  });
+
+  it("liczy procent budżetu, a przy przewadze korekt pokazuje 0", () => {
+    expect([percentOf(85, 100), percentOf(0, 100), percentOf(-24_600, 100_000)]).toEqual([85, 0, 0]);
   });
 
   it("zmienia kolor przy 80% i 100% oraz odmienia liczbę wydatków", () => {

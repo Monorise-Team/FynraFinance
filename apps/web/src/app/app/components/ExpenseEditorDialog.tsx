@@ -12,6 +12,7 @@ interface FormState {
   merchantTaxId: string;
   documentNumber: string;
   documentDate: string;
+  ksefNumber: string;
   unitId: string;
   categoryId: string;
   amounts: AmountState;
@@ -24,6 +25,7 @@ function initialState(expense: Expense | null, defaultUnitId: string): FormState
     merchantTaxId: expense?.merchantTaxId ?? "",
     documentNumber: expense?.documentNumber ?? "",
     documentDate: expense ? (expense.documentDate ?? "") : todayInPoland(),
+    ksefNumber: expense?.ksefNumber ?? "",
     unitId: expense ? (expense.unitId ?? "") : defaultUnitId,
     categoryId: expense?.categoryId ?? "",
     amounts: amountStateFrom(expense?.currency, expense?.lines[0]),
@@ -90,6 +92,7 @@ export function ExpenseEditorDialog({
       merchantTaxId: orNull(form.merchantTaxId),
       documentNumber: orNull(form.documentNumber),
       documentDate: form.documentDate || null,
+      ksefNumber: orNull(form.ksefNumber),
       description: orNull(form.description),
       currency: form.amounts.currency,
       lines: line ? [line] : [],
@@ -204,6 +207,18 @@ export function ExpenseEditorDialog({
             value={form.documentDate}
             onChange={(event) => update("documentDate", event.target.value)}
           />
+          <div className="sm:col-span-2">
+            <TextField
+              label="Numer KSeF"
+              hint="Opcjonalnie, z faktury. Dzięki niemu ta sama faktura nie trafi do wydatków dwa razy."
+              placeholder="Np. 1234567890-20261225-0A1B2C3D4E5F-7A"
+              value={form.ksefNumber}
+              maxLength={60}
+              autoComplete="off"
+              spellCheck={false}
+              onChange={(event) => update("ksefNumber", event.target.value)}
+            />
+          </div>
           <Select label="Jednostka" value={form.unitId} onChange={(event) => update("unitId", event.target.value)}>
             <option value="">Wybierz jednostkę</option>
             {orderedUnits.map(({ unit, depth }) => (

@@ -101,7 +101,8 @@ export type Health = z.infer<typeof Health>;
 
 /**
  * Możliwości zalogowanej osoby w FynraFinance wyliczone z migawki uprawnień Core.
- * `manageSettings` jest prawdziwe tylko przy zakresie całej firmy (ADR-0111).
+ * `manageSettings` jest prawdziwe tylko przy zakresie całej firmy (ADR-0111), a `completeInvoices` przy
+ * `entries.manage` w całej firmie: taka osoba uzupełnia faktury za Monorise (ADR-0127).
  * Własne wydatki osoba z dostępem do FynraFinance widzi zawsze, niezależnie od tych pól.
  */
 export const Capabilities = z.object({
@@ -110,6 +111,7 @@ export const Capabilities = z.object({
   readExpenses: z.boolean(),
   approveExpenses: z.boolean(),
   manageEntries: z.boolean(),
+  completeInvoices: z.boolean(),
   readBudgets: z.boolean(),
   manageBudgets: z.boolean(),
   readReports: z.boolean(),
@@ -150,3 +152,4 @@ export * from "./expenses.js";
 export * from "./incomes.js";
 export * from "./permissions.js";
 export * from "./reports.js";
+export * from "./settings.js";

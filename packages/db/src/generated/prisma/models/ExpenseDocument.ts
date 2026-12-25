@@ -220,7 +220,7 @@ export type ExpenseDocumentGroupByOutputType = {
   sizeBytes: number
   sha256: string
   storageKey: string
-  uploadedByAccountId: string
+  uploadedByAccountId: string | null
   createdAt: Date
   _count: ExpenseDocumentCountAggregateOutputType | null
   _avg: ExpenseDocumentAvgAggregateOutputType | null
@@ -256,7 +256,7 @@ export type ExpenseDocumentWhereInput = {
   sizeBytes?: Prisma.IntFilter<"ExpenseDocument"> | number
   sha256?: Prisma.StringFilter<"ExpenseDocument"> | string
   storageKey?: Prisma.StringFilter<"ExpenseDocument"> | string
-  uploadedByAccountId?: Prisma.UuidFilter<"ExpenseDocument"> | string
+  uploadedByAccountId?: Prisma.UuidNullableFilter<"ExpenseDocument"> | string | null
   createdAt?: Prisma.DateTimeFilter<"ExpenseDocument"> | Date | string
   expense?: Prisma.XOR<Prisma.ExpenseScalarRelationFilter, Prisma.ExpenseWhereInput>
 }
@@ -270,7 +270,7 @@ export type ExpenseDocumentOrderByWithRelationInput = {
   sizeBytes?: Prisma.SortOrder
   sha256?: Prisma.SortOrder
   storageKey?: Prisma.SortOrder
-  uploadedByAccountId?: Prisma.SortOrder
+  uploadedByAccountId?: Prisma.SortOrderInput | Prisma.SortOrder
   createdAt?: Prisma.SortOrder
   expense?: Prisma.ExpenseOrderByWithRelationInput
 }
@@ -288,7 +288,7 @@ export type ExpenseDocumentWhereUniqueInput = Prisma.AtLeast<{
   contentType?: Prisma.StringFilter<"ExpenseDocument"> | string
   sizeBytes?: Prisma.IntFilter<"ExpenseDocument"> | number
   sha256?: Prisma.StringFilter<"ExpenseDocument"> | string
-  uploadedByAccountId?: Prisma.UuidFilter<"ExpenseDocument"> | string
+  uploadedByAccountId?: Prisma.UuidNullableFilter<"ExpenseDocument"> | string | null
   createdAt?: Prisma.DateTimeFilter<"ExpenseDocument"> | Date | string
   expense?: Prisma.XOR<Prisma.ExpenseScalarRelationFilter, Prisma.ExpenseWhereInput>
 }, "id" | "storageKey" | "organizationId_id">
@@ -302,7 +302,7 @@ export type ExpenseDocumentOrderByWithAggregationInput = {
   sizeBytes?: Prisma.SortOrder
   sha256?: Prisma.SortOrder
   storageKey?: Prisma.SortOrder
-  uploadedByAccountId?: Prisma.SortOrder
+  uploadedByAccountId?: Prisma.SortOrderInput | Prisma.SortOrder
   createdAt?: Prisma.SortOrder
   _count?: Prisma.ExpenseDocumentCountOrderByAggregateInput
   _avg?: Prisma.ExpenseDocumentAvgOrderByAggregateInput
@@ -323,7 +323,7 @@ export type ExpenseDocumentScalarWhereWithAggregatesInput = {
   sizeBytes?: Prisma.IntWithAggregatesFilter<"ExpenseDocument"> | number
   sha256?: Prisma.StringWithAggregatesFilter<"ExpenseDocument"> | string
   storageKey?: Prisma.StringWithAggregatesFilter<"ExpenseDocument"> | string
-  uploadedByAccountId?: Prisma.UuidWithAggregatesFilter<"ExpenseDocument"> | string
+  uploadedByAccountId?: Prisma.UuidNullableWithAggregatesFilter<"ExpenseDocument"> | string | null
   createdAt?: Prisma.DateTimeWithAggregatesFilter<"ExpenseDocument"> | Date | string
 }
 
@@ -334,7 +334,7 @@ export type ExpenseDocumentCreateInput = {
   sizeBytes: number
   sha256: string
   storageKey: string
-  uploadedByAccountId: string
+  uploadedByAccountId?: string | null
   createdAt?: Date | string
   expense: Prisma.ExpenseCreateNestedOneWithoutDocumentsInput
 }
@@ -348,7 +348,7 @@ export type ExpenseDocumentUncheckedCreateInput = {
   sizeBytes: number
   sha256: string
   storageKey: string
-  uploadedByAccountId: string
+  uploadedByAccountId?: string | null
   createdAt?: Date | string
 }
 
@@ -359,7 +359,7 @@ export type ExpenseDocumentUpdateInput = {
   sizeBytes?: Prisma.IntFieldUpdateOperationsInput | number
   sha256?: Prisma.StringFieldUpdateOperationsInput | string
   storageKey?: Prisma.StringFieldUpdateOperationsInput | string
-  uploadedByAccountId?: Prisma.StringFieldUpdateOperationsInput | string
+  uploadedByAccountId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   expense?: Prisma.ExpenseUpdateOneRequiredWithoutDocumentsNestedInput
 }
@@ -373,7 +373,7 @@ export type ExpenseDocumentUncheckedUpdateInput = {
   sizeBytes?: Prisma.IntFieldUpdateOperationsInput | number
   sha256?: Prisma.StringFieldUpdateOperationsInput | string
   storageKey?: Prisma.StringFieldUpdateOperationsInput | string
-  uploadedByAccountId?: Prisma.StringFieldUpdateOperationsInput | string
+  uploadedByAccountId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
 }
 
@@ -386,7 +386,7 @@ export type ExpenseDocumentCreateManyInput = {
   sizeBytes: number
   sha256: string
   storageKey: string
-  uploadedByAccountId: string
+  uploadedByAccountId?: string | null
   createdAt?: Date | string
 }
 
@@ -397,7 +397,7 @@ export type ExpenseDocumentUpdateManyMutationInput = {
   sizeBytes?: Prisma.IntFieldUpdateOperationsInput | number
   sha256?: Prisma.StringFieldUpdateOperationsInput | string
   storageKey?: Prisma.StringFieldUpdateOperationsInput | string
-  uploadedByAccountId?: Prisma.StringFieldUpdateOperationsInput | string
+  uploadedByAccountId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
 }
 
@@ -410,7 +410,7 @@ export type ExpenseDocumentUncheckedUpdateManyInput = {
   sizeBytes?: Prisma.IntFieldUpdateOperationsInput | number
   sha256?: Prisma.StringFieldUpdateOperationsInput | string
   storageKey?: Prisma.StringFieldUpdateOperationsInput | string
-  uploadedByAccountId?: Prisma.StringFieldUpdateOperationsInput | string
+  uploadedByAccountId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
 }
 
@@ -525,7 +525,7 @@ export type ExpenseDocumentCreateWithoutExpenseInput = {
   sizeBytes: number
   sha256: string
   storageKey: string
-  uploadedByAccountId: string
+  uploadedByAccountId?: string | null
   createdAt?: Date | string
 }
 
@@ -536,7 +536,7 @@ export type ExpenseDocumentUncheckedCreateWithoutExpenseInput = {
   sizeBytes: number
   sha256: string
   storageKey: string
-  uploadedByAccountId: string
+  uploadedByAccountId?: string | null
   createdAt?: Date | string
 }
 
@@ -578,7 +578,7 @@ export type ExpenseDocumentScalarWhereInput = {
   sizeBytes?: Prisma.IntFilter<"ExpenseDocument"> | number
   sha256?: Prisma.StringFilter<"ExpenseDocument"> | string
   storageKey?: Prisma.StringFilter<"ExpenseDocument"> | string
-  uploadedByAccountId?: Prisma.UuidFilter<"ExpenseDocument"> | string
+  uploadedByAccountId?: Prisma.UuidNullableFilter<"ExpenseDocument"> | string | null
   createdAt?: Prisma.DateTimeFilter<"ExpenseDocument"> | Date | string
 }
 
@@ -589,7 +589,7 @@ export type ExpenseDocumentCreateManyExpenseInput = {
   sizeBytes: number
   sha256: string
   storageKey: string
-  uploadedByAccountId: string
+  uploadedByAccountId?: string | null
   createdAt?: Date | string
 }
 
@@ -600,7 +600,7 @@ export type ExpenseDocumentUpdateWithoutExpenseInput = {
   sizeBytes?: Prisma.IntFieldUpdateOperationsInput | number
   sha256?: Prisma.StringFieldUpdateOperationsInput | string
   storageKey?: Prisma.StringFieldUpdateOperationsInput | string
-  uploadedByAccountId?: Prisma.StringFieldUpdateOperationsInput | string
+  uploadedByAccountId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
 }
 
@@ -611,7 +611,7 @@ export type ExpenseDocumentUncheckedUpdateWithoutExpenseInput = {
   sizeBytes?: Prisma.IntFieldUpdateOperationsInput | number
   sha256?: Prisma.StringFieldUpdateOperationsInput | string
   storageKey?: Prisma.StringFieldUpdateOperationsInput | string
-  uploadedByAccountId?: Prisma.StringFieldUpdateOperationsInput | string
+  uploadedByAccountId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
 }
 
@@ -622,7 +622,7 @@ export type ExpenseDocumentUncheckedUpdateManyWithoutExpenseInput = {
   sizeBytes?: Prisma.IntFieldUpdateOperationsInput | number
   sha256?: Prisma.StringFieldUpdateOperationsInput | string
   storageKey?: Prisma.StringFieldUpdateOperationsInput | string
-  uploadedByAccountId?: Prisma.StringFieldUpdateOperationsInput | string
+  uploadedByAccountId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
 }
 
@@ -711,7 +711,10 @@ export type $ExpenseDocumentPayload<ExtArgs extends runtime.Types.Extensions.Int
      */
     sha256: string
     storageKey: string
-    uploadedByAccountId: string
+    /**
+     * Puste tylko dla PDF faktury za Monorise, który dodał serwer.
+     */
+    uploadedByAccountId: string | null
     createdAt: Date
   }, ExtArgs["result"]["expenseDocument"]>
   composites: {}

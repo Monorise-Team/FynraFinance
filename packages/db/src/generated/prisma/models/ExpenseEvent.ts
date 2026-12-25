@@ -14,7 +14,8 @@ import type * as Prisma from "../internal/prismaNamespace.js"
 
 /**
  * Model ExpenseEvent
- * Historia wydatku: kto, kiedy i co zrobił. Tylko dopisywanie, zawsze w imieniu zalogowanej osoby.
+ * Historia wydatku: kto, kiedy i co zrobił. Tylko dopisywanie, zawsze w imieniu zalogowanej osoby; bez osoby są
+ * tylko wpisy serwera o fakturze za Monorise.
  */
 export type ExpenseEventModel = runtime.Types.Result.DefaultSelection<Prisma.$ExpenseEventPayload>
 
@@ -163,7 +164,7 @@ export type ExpenseEventGroupByOutputType = {
   id: string
   organizationId: string
   expenseId: string
-  actorAccountId: string
+  actorAccountId: string | null
   type: $Enums.ExpenseEventType
   note: string | null
   createdAt: Date
@@ -194,7 +195,7 @@ export type ExpenseEventWhereInput = {
   id?: Prisma.UuidFilter<"ExpenseEvent"> | string
   organizationId?: Prisma.UuidFilter<"ExpenseEvent"> | string
   expenseId?: Prisma.UuidFilter<"ExpenseEvent"> | string
-  actorAccountId?: Prisma.UuidFilter<"ExpenseEvent"> | string
+  actorAccountId?: Prisma.UuidNullableFilter<"ExpenseEvent"> | string | null
   type?: Prisma.EnumExpenseEventTypeFilter<"ExpenseEvent"> | $Enums.ExpenseEventType
   note?: Prisma.StringNullableFilter<"ExpenseEvent"> | string | null
   createdAt?: Prisma.DateTimeFilter<"ExpenseEvent"> | Date | string
@@ -205,7 +206,7 @@ export type ExpenseEventOrderByWithRelationInput = {
   id?: Prisma.SortOrder
   organizationId?: Prisma.SortOrder
   expenseId?: Prisma.SortOrder
-  actorAccountId?: Prisma.SortOrder
+  actorAccountId?: Prisma.SortOrderInput | Prisma.SortOrder
   type?: Prisma.SortOrder
   note?: Prisma.SortOrderInput | Prisma.SortOrder
   createdAt?: Prisma.SortOrder
@@ -220,7 +221,7 @@ export type ExpenseEventWhereUniqueInput = Prisma.AtLeast<{
   NOT?: Prisma.ExpenseEventWhereInput | Prisma.ExpenseEventWhereInput[]
   organizationId?: Prisma.UuidFilter<"ExpenseEvent"> | string
   expenseId?: Prisma.UuidFilter<"ExpenseEvent"> | string
-  actorAccountId?: Prisma.UuidFilter<"ExpenseEvent"> | string
+  actorAccountId?: Prisma.UuidNullableFilter<"ExpenseEvent"> | string | null
   type?: Prisma.EnumExpenseEventTypeFilter<"ExpenseEvent"> | $Enums.ExpenseEventType
   note?: Prisma.StringNullableFilter<"ExpenseEvent"> | string | null
   createdAt?: Prisma.DateTimeFilter<"ExpenseEvent"> | Date | string
@@ -231,7 +232,7 @@ export type ExpenseEventOrderByWithAggregationInput = {
   id?: Prisma.SortOrder
   organizationId?: Prisma.SortOrder
   expenseId?: Prisma.SortOrder
-  actorAccountId?: Prisma.SortOrder
+  actorAccountId?: Prisma.SortOrderInput | Prisma.SortOrder
   type?: Prisma.SortOrder
   note?: Prisma.SortOrderInput | Prisma.SortOrder
   createdAt?: Prisma.SortOrder
@@ -247,7 +248,7 @@ export type ExpenseEventScalarWhereWithAggregatesInput = {
   id?: Prisma.UuidWithAggregatesFilter<"ExpenseEvent"> | string
   organizationId?: Prisma.UuidWithAggregatesFilter<"ExpenseEvent"> | string
   expenseId?: Prisma.UuidWithAggregatesFilter<"ExpenseEvent"> | string
-  actorAccountId?: Prisma.UuidWithAggregatesFilter<"ExpenseEvent"> | string
+  actorAccountId?: Prisma.UuidNullableWithAggregatesFilter<"ExpenseEvent"> | string | null
   type?: Prisma.EnumExpenseEventTypeWithAggregatesFilter<"ExpenseEvent"> | $Enums.ExpenseEventType
   note?: Prisma.StringNullableWithAggregatesFilter<"ExpenseEvent"> | string | null
   createdAt?: Prisma.DateTimeWithAggregatesFilter<"ExpenseEvent"> | Date | string
@@ -255,7 +256,7 @@ export type ExpenseEventScalarWhereWithAggregatesInput = {
 
 export type ExpenseEventCreateInput = {
   id: string
-  actorAccountId: string
+  actorAccountId?: string | null
   type: $Enums.ExpenseEventType
   note?: string | null
   createdAt?: Date | string
@@ -266,7 +267,7 @@ export type ExpenseEventUncheckedCreateInput = {
   id: string
   organizationId: string
   expenseId: string
-  actorAccountId: string
+  actorAccountId?: string | null
   type: $Enums.ExpenseEventType
   note?: string | null
   createdAt?: Date | string
@@ -274,7 +275,7 @@ export type ExpenseEventUncheckedCreateInput = {
 
 export type ExpenseEventUpdateInput = {
   id?: Prisma.StringFieldUpdateOperationsInput | string
-  actorAccountId?: Prisma.StringFieldUpdateOperationsInput | string
+  actorAccountId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   type?: Prisma.EnumExpenseEventTypeFieldUpdateOperationsInput | $Enums.ExpenseEventType
   note?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
@@ -285,7 +286,7 @@ export type ExpenseEventUncheckedUpdateInput = {
   id?: Prisma.StringFieldUpdateOperationsInput | string
   organizationId?: Prisma.StringFieldUpdateOperationsInput | string
   expenseId?: Prisma.StringFieldUpdateOperationsInput | string
-  actorAccountId?: Prisma.StringFieldUpdateOperationsInput | string
+  actorAccountId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   type?: Prisma.EnumExpenseEventTypeFieldUpdateOperationsInput | $Enums.ExpenseEventType
   note?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
@@ -295,7 +296,7 @@ export type ExpenseEventCreateManyInput = {
   id: string
   organizationId: string
   expenseId: string
-  actorAccountId: string
+  actorAccountId?: string | null
   type: $Enums.ExpenseEventType
   note?: string | null
   createdAt?: Date | string
@@ -303,7 +304,7 @@ export type ExpenseEventCreateManyInput = {
 
 export type ExpenseEventUpdateManyMutationInput = {
   id?: Prisma.StringFieldUpdateOperationsInput | string
-  actorAccountId?: Prisma.StringFieldUpdateOperationsInput | string
+  actorAccountId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   type?: Prisma.EnumExpenseEventTypeFieldUpdateOperationsInput | $Enums.ExpenseEventType
   note?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
@@ -313,7 +314,7 @@ export type ExpenseEventUncheckedUpdateManyInput = {
   id?: Prisma.StringFieldUpdateOperationsInput | string
   organizationId?: Prisma.StringFieldUpdateOperationsInput | string
   expenseId?: Prisma.StringFieldUpdateOperationsInput | string
-  actorAccountId?: Prisma.StringFieldUpdateOperationsInput | string
+  actorAccountId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   type?: Prisma.EnumExpenseEventTypeFieldUpdateOperationsInput | $Enums.ExpenseEventType
   note?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
@@ -412,7 +413,7 @@ export type EnumExpenseEventTypeFieldUpdateOperationsInput = {
 
 export type ExpenseEventCreateWithoutExpenseInput = {
   id: string
-  actorAccountId: string
+  actorAccountId?: string | null
   type: $Enums.ExpenseEventType
   note?: string | null
   createdAt?: Date | string
@@ -420,7 +421,7 @@ export type ExpenseEventCreateWithoutExpenseInput = {
 
 export type ExpenseEventUncheckedCreateWithoutExpenseInput = {
   id: string
-  actorAccountId: string
+  actorAccountId?: string | null
   type: $Enums.ExpenseEventType
   note?: string | null
   createdAt?: Date | string
@@ -459,7 +460,7 @@ export type ExpenseEventScalarWhereInput = {
   id?: Prisma.UuidFilter<"ExpenseEvent"> | string
   organizationId?: Prisma.UuidFilter<"ExpenseEvent"> | string
   expenseId?: Prisma.UuidFilter<"ExpenseEvent"> | string
-  actorAccountId?: Prisma.UuidFilter<"ExpenseEvent"> | string
+  actorAccountId?: Prisma.UuidNullableFilter<"ExpenseEvent"> | string | null
   type?: Prisma.EnumExpenseEventTypeFilter<"ExpenseEvent"> | $Enums.ExpenseEventType
   note?: Prisma.StringNullableFilter<"ExpenseEvent"> | string | null
   createdAt?: Prisma.DateTimeFilter<"ExpenseEvent"> | Date | string
@@ -467,7 +468,7 @@ export type ExpenseEventScalarWhereInput = {
 
 export type ExpenseEventCreateManyExpenseInput = {
   id: string
-  actorAccountId: string
+  actorAccountId?: string | null
   type: $Enums.ExpenseEventType
   note?: string | null
   createdAt?: Date | string
@@ -475,7 +476,7 @@ export type ExpenseEventCreateManyExpenseInput = {
 
 export type ExpenseEventUpdateWithoutExpenseInput = {
   id?: Prisma.StringFieldUpdateOperationsInput | string
-  actorAccountId?: Prisma.StringFieldUpdateOperationsInput | string
+  actorAccountId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   type?: Prisma.EnumExpenseEventTypeFieldUpdateOperationsInput | $Enums.ExpenseEventType
   note?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
@@ -483,7 +484,7 @@ export type ExpenseEventUpdateWithoutExpenseInput = {
 
 export type ExpenseEventUncheckedUpdateWithoutExpenseInput = {
   id?: Prisma.StringFieldUpdateOperationsInput | string
-  actorAccountId?: Prisma.StringFieldUpdateOperationsInput | string
+  actorAccountId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   type?: Prisma.EnumExpenseEventTypeFieldUpdateOperationsInput | $Enums.ExpenseEventType
   note?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
@@ -491,7 +492,7 @@ export type ExpenseEventUncheckedUpdateWithoutExpenseInput = {
 
 export type ExpenseEventUncheckedUpdateManyWithoutExpenseInput = {
   id?: Prisma.StringFieldUpdateOperationsInput | string
-  actorAccountId?: Prisma.StringFieldUpdateOperationsInput | string
+  actorAccountId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   type?: Prisma.EnumExpenseEventTypeFieldUpdateOperationsInput | $Enums.ExpenseEventType
   note?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
@@ -562,7 +563,7 @@ export type $ExpenseEventPayload<ExtArgs extends runtime.Types.Extensions.Intern
     id: string
     organizationId: string
     expenseId: string
-    actorAccountId: string
+    actorAccountId: string | null
     type: $Enums.ExpenseEventType
     /**
      * Np. powód odrzucenia albo poprzedni i nowy kurs.

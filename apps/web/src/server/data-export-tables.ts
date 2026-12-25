@@ -1,6 +1,7 @@
 import "server-only";
 import { BUDGET_PERIOD_LABELS } from "@/app/app/budget-ui";
 import { EXPENSE_EVENT_LABELS, EXPENSE_STATUS_LABELS, VAT_RATE_LABELS } from "@/app/app/expense-ui";
+import { MONORISE_AUTHOR_NAME } from "@fynrafinance/contracts";
 import type { ExportColumn, ExportWriter } from "@monorise-team/sdk/exports";
 import type {
   BudgetAlertModel,
@@ -15,6 +16,7 @@ import type {
   IncomeDocumentModel,
   IncomeLineModel,
   IncomeModel,
+  OrganizationSettingsModel,
   PrismaClient,
   Tx,
   VatRate,
@@ -312,16 +314,18 @@ async function collectDocumentsAndFiles<T extends { id: string; fileName: string
   });
 }
 
-/** Zapisuje wszystkie 11 tabel i pliki dokumentów firmy do archiwum eksportu. */
+/** Zapisuje wszystkie 12 tabel i pliki dokumentów firmy do archiwum eksportu. */
 export async function writeCompanyTables(writer: ExportWriter, context: TableExportContext): Promise<void> {
   const { organizationId, people } = context;
   const accountName = (accountId: string | null) =>
     accountId ? (people.byAccount.get(accountId.toLowerCase()) ?? undefined) : undefined;
+  // Faktura za Monorise i wpisy serwera w jej historii nie mają konta (ADR-0127)
   const expensePersonName = (row: Pick<ExpenseModel, "employeeId" | "accountId">) =>
-    (row.employeeId ? people.byEmployee.get(row.employeeId) : undefined) ??
-    people.byAccount.get(row.accountId.toLowerCase());
+    row.accountId === null
+      ? MONORISE_AUTHOR_NAME
+      : ((row.employeeId ? people.byEmployee.get(row.employeeId) : undefined) ?? accountName(row.accountId));
   const expensePersonEmployeeId = (row: Pick<ExpenseModel, "employeeId" | "accountId">) =>
-    row.employeeId ?? people.employeeIdByAccount.get(row.accountId.toLowerCase()) ?? null;
+    row.employeeId ?? (row.accountId ? people.employeeIdByAccount.get(row.accountId.toLowerCase()) : undefined) ?? null;
 
   await writer.addTable<ExpenseCategoryModel>({
     name: "kategorie-wydatkow",
@@ -352,6 +356,8 @@ export async function writeCompanyTables(writer: ExportWriter, context: TableExp
       { key: "id", label: "Identyfikator", value: (row) => row.id },
       { key: "documentNumber", label: "Numer dokumentu", value: (row) => row.documentNumber },
       { key: "documentDate", label: "Data dokumentu", value: (row) => formatDateOnly(row.documentDate) },
+      { key: "ksefNumber", label: "Numer KSeF", value: (row) => row.ksefNumber },
+      { key: "correction", label: "Korekta faktury", value: (row) => row.correction },
       { key: "status", label: "Stan", value: (row) => EXPENSE_STATUS_LABELS[row.status] },
       { key: "person", label: "Osoba", value: (row) => expensePersonName(row) },
       { key: "personEmployeeId", label: "Identyfikator osoby", value: (row) => expensePersonEmployeeId(row) },
@@ -472,7 +478,11 @@ export async function writeCompanyTables(writer: ExportWriter, context: TableExp
       { key: "expenseId", label: "Identyfikator wydatku", value: (row) => row.expenseId },
       { key: "expenseDocumentNumber", label: "Numer dokumentu", value: (row) => row.expense.documentNumber },
       { key: "type", label: "Zdarzenie", value: (row) => EXPENSE_EVENT_LABELS[row.type] },
-      { key: "actor", label: "Osoba", value: (row) => accountName(row.actorAccountId) },
+      {
+        key: "actor",
+        label: "Osoba",
+        value: (row) => (row.actorAccountId === null ? MONORISE_AUTHOR_NAME : accountName(row.actorAccountId)),
+      },
       { key: "actorAccountId", label: "Identyfikator konta osoby", value: (row) => row.actorAccountId },
       { key: "note", label: "Notatka", value: (row) => row.note },
       { key: "createdAt", label: "Data zdarzenia", value: (row) => row.createdAt },
@@ -512,7 +522,12 @@ export async function writeCompanyTables(writer: ExportWriter, context: TableExp
       { key: "contentType", label: "Typ pliku", value: (row) => row.contentType },
       { key: "sizeBytes", label: "Rozmiar (bajty)", value: (row) => row.sizeBytes },
       { key: "sha256", label: "SHA-256", value: (row) => row.sha256 },
-      { key: "uploadedBy", label: "Kto dodał", value: (row) => accountName(row.uploadedByAccountId) },
+      {
+        key: "uploadedBy",
+        label: "Kto dodał",
+        value: (row) =>
+          row.uploadedByAccountId === null ? MONORISE_AUTHOR_NAME : accountName(row.uploadedByAccountId),
+      },
       { key: "uploadedByAccountId", label: "Identyfikator konta osoby", value: (row) => row.uploadedByAccountId },
       { key: "archivePath", label: "Ścieżka w archiwum", value: (row) => row.archivePath },
       { key: "fileIncluded", label: "Plik w archiwum", value: (row) => row.fileIncluded },
@@ -761,6 +776,23 @@ export async function writeCompanyTables(writer: ExportWriter, context: TableExp
           take,
         }),
       context,
+    ),
+  });
+
+  await writer.addTable<OrganizationSettingsModel>({
+    name: "ustawienia-firmy",
+    description: "Ustawienia FynraFinance dla całej firmy; pusta tabela oznacza ustawienia domyślne",
+    columns: [
+      {
+        key: "monoriseInvoicesEnabled",
+        label: "Faktury za Monorise jako wydatki",
+        value: (row) => row.monoriseInvoicesEnabled,
+      },
+      { key: "createdAt", label: "Data utworzenia", value: (row) => row.createdAt },
+      { key: "updatedAt", label: "Ostatnia zmiana", value: (row) => row.updatedAt },
+    ],
+    rows: await withCompanyExport(context.db, organizationId, (tx) =>
+      tx.organizationSettings.findMany({ where: { organizationId } }),
     ),
   });
 }

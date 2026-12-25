@@ -172,14 +172,26 @@ export async function tryGetOrganizationDirectory(organizationId: string): Promi
   }
 }
 
+/** Aktywne jednostki z katalogu produktu, bez zalogowanej osoby z firmy. */
+function fetchDirectoryUnits(organizationId: string) {
+  return paginate(getMachineCoreClient().listProductDirectoryUnits, {
+    path: { productKey: FYNRAFINANCE_PERMISSIONS.product },
+    query: { organizationId, status: "ACTIVE", limit: 100 },
+  });
+}
+
+/** Aktywne jednostki firmy dla zadań w tle, np. przy fakturze za Monorise (ADR-0127). Błąd Core rzuca wyjątek. */
+export async function listActiveUnits(
+  organizationId: string,
+): Promise<{ readonly id: string; readonly parentId: string | null }[]> {
+  const units: { id: string; parentId: string | null }[] = [];
+  for await (const { id, parentId } of fetchDirectoryUnits(organizationId)) units.push({ id, parentId });
+  return units;
+}
+
 /** Aktywne jednostki z Core. Core API nie przyjmuje tokenu operatora (ADR-0119), więc jemu podaje je katalog produktu. */
 function fetchActiveUnits(caller: Caller, session: Session) {
-  if (caller.support) {
-    return paginate(getMachineCoreClient().listProductDirectoryUnits, {
-      path: { productKey: FYNRAFINANCE_PERMISSIONS.product },
-      query: { organizationId: caller.organizationId, status: "ACTIVE", limit: 100 },
-    });
-  }
+  if (caller.support) return fetchDirectoryUnits(caller.organizationId);
   return paginate(createUserCoreClient(session).listUnits, { query: { status: "ACTIVE", limit: 100 } });
 }
 

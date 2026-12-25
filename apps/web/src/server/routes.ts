@@ -12,6 +12,7 @@ import {
   BudgetList,
   BudgetPeriod,
   BudgetYear,
+  CompanySettings,
   CreateBudgetInput,
   CreateExpenseCategoryInput,
   CreateExpenseInput,
@@ -46,6 +47,7 @@ import {
   SetExchangeRateInput,
   UnitsDirectory,
   UpdateBudgetInput,
+  UpdateCompanySettingsInput,
   UpdateExpenseCategoryInput,
   UpdateExpenseInput,
   UpdateInboxItemInput,
@@ -71,7 +73,8 @@ export type RouteTag =
   | "Budgets"
   | "Inbox"
   | "Reports"
-  | "Exports";
+  | "Exports"
+  | "Settings";
 
 /**
  * Wymagane uwierzytelnienie trasy:
@@ -106,6 +109,7 @@ export const TAGS: readonly TagDefinition[] = [
     description: "Przychody, koszty i wynik jednostek według kategorii i miesięcy, netto w złotych.",
   },
   { name: "Exports", description: "Eksport miesiąca dla biura rachunkowego: pliki CSV i dokumenty w ZIP-ie." },
+  { name: "Settings", description: "Ustawienia FynraFinance dla całej firmy." },
 ];
 
 export type SuccessStatus = 200 | 201 | 204;
@@ -442,7 +446,8 @@ export const ROUTES = {
     summary: "Lista wydatków z filtrowaniem i stronicowaniem kursorowym",
     description:
       "`scope=mine` zwraca wyłącznie własne wydatki (zawsze z szkicami). `scope=all` obejmuje także wydatki " +
-      "innych osób (poza szkicami) z jednostek objętych zakresem `expenses.read`, `expenses.approve` lub `entries.manage`.",
+      "innych osób (poza szkicami) z jednostek objętych zakresem `expenses.read`, `expenses.approve` lub `entries.manage`. " +
+      "Osoba z `entries.manage` w zakresie całej firmy widzi w nim także faktury za Monorise do uzupełnienia (ADR-0127).",
     auth: "user",
     successStatus: 200,
     envelope: true,
@@ -482,6 +487,13 @@ export const ROUTES = {
         required: false,
         description: "Filtr po autorze wydatku (identyfikator konta Core).",
         schema: UuidSchema,
+      },
+      {
+        name: "toComplete",
+        in: "query",
+        required: false,
+        description: "`true`: tylko faktury za Monorise do uzupełnienia, czyli szkice i odrzucone.",
+        schema: BooleanStringParamSchema,
       },
       {
         name: "month",
@@ -1628,6 +1640,55 @@ export const ROUTES = {
     binaryResponse: { contentTypes: ["application/zip"] },
     responseDescription: "Plik ZIP z plikami CSV i dokumentami.",
     errors: REPORT_ERRORS,
+  },
+  getCompanySettings: {
+    method: "GET",
+    path: `${API_PREFIX}/settings`,
+    operationId: "getCompanySettings",
+    tag: "Settings",
+    summary: "Ustawienia firmy",
+    description:
+      "Wymaga `fynrafinance.settings.manage` w zakresie całej firmy (`ORGANIZATION`). Firma, która niczego nie " +
+      "zmieniała, dostaje ustawienia domyślne.",
+    auth: "user",
+    successStatus: 200,
+    envelope: true,
+    dataSchemaName: "CompanySettings",
+    dataSchema: CompanySettings,
+    responseSchemaName: "CompanySettingsResponse",
+    responseDescription: "Ustawienia firmy.",
+    errors: {
+      401: ["UNAUTHENTICATED"],
+      403: ["PRODUCT_ACCESS_REQUIRED", "PERMISSION_DENIED"],
+      500: ["INTERNAL_ERROR"],
+      503: ["INTERNAL_ERROR"],
+    },
+  },
+  updateCompanySettings: {
+    method: "PATCH",
+    path: `${API_PREFIX}/settings`,
+    operationId: "updateCompanySettings",
+    tag: "Settings",
+    summary: "Zmiana ustawień firmy",
+    description:
+      "Wymaga `fynrafinance.settings.manage` w zakresie całej firmy (`ORGANIZATION`). `monoriseInvoices` mówi, czy " +
+      "faktury za Monorise mają same stawać się wydatkami (ADR-0127). Dotyczy następnych faktur.",
+    auth: "user",
+    successStatus: 200,
+    envelope: true,
+    requestBodySchemaName: "UpdateCompanySettingsInput",
+    requestBodySchema: UpdateCompanySettingsInput,
+    dataSchemaName: "CompanySettings",
+    dataSchema: CompanySettings,
+    responseSchemaName: "CompanySettingsResponse",
+    responseDescription: "Ustawienia firmy po zmianie.",
+    errors: {
+      401: ["UNAUTHENTICATED"],
+      403: ["PRODUCT_ACCESS_REQUIRED", "PERMISSION_DENIED"],
+      422: ["VALIDATION_FAILED"],
+      500: ["INTERNAL_ERROR"],
+      503: ["INTERNAL_ERROR"],
+    },
   },
 } as const satisfies Record<string, RouteDefinition>;
 

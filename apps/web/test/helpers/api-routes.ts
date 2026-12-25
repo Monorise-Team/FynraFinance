@@ -31,6 +31,7 @@ import * as incomes from "@/app/api/v1/incomes/route";
 import * as me from "@/app/api/v1/me/route";
 import * as reportSummaryCsv from "@/app/api/v1/reports/summary.csv/route";
 import * as reportSummary from "@/app/api/v1/reports/summary/route";
+import * as settings from "@/app/api/v1/settings/route";
 import * as units from "@/app/api/v1/units/route";
 
 export type NextRouteHandler = (
@@ -108,6 +109,8 @@ export const ROUTE_HANDLERS: Readonly<Record<string, NextRouteHandler>> = {
   "GET /api/v1/reports/summary": adapt(reportSummary.GET),
   "GET /api/v1/reports/summary.csv": adapt(reportSummaryCsv.GET),
   "GET /api/v1/exports/accounting": adapt(exportsAccounting.GET),
+  "GET /api/v1/settings": adapt(settings.GET),
+  "PATCH /api/v1/settings": adapt(settings.PATCH),
 };
 
 const COMPILED_ROUTES: RoutePatternEntry[] = Object.entries(ROUTE_HANDLERS)

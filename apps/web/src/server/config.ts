@@ -53,6 +53,9 @@ export const DEFAULT_DATA_EXPORTS_INTERVAL_MS = 5 * 60_000;
 /** Co ile domyślnie pytać Core o zlecone usunięcia danych firm (5 minut, K-26, ADR-0120); zwykle budzi je zdarzenie. */
 export const DEFAULT_DATA_DELETIONS_INTERVAL_MS = 5 * 60_000;
 
+/** Co ile domyślnie sprawdzać kolejkę faktur za Monorise (15 sekund, K-20, ADR-0127). */
+export const DEFAULT_MONORISE_INVOICES_INTERVAL_MS = 15_000;
+
 let documentMaxBytesClampWarned = false;
 
 /** Resetuje jednorazowe ostrzeżenie o obcięciu `FYNRAFINANCE_DOCUMENT_MAX_BYTES` (do testów). */
@@ -119,6 +122,13 @@ export const config = {
   /** Co ile pytać Core o zlecone usunięcia danych firm w ms (K-26, ADR-0120); `0` wyłącza. */
   get dataDeletionsIntervalMs() {
     return parseIntervalMs(process.env.FYNRAFINANCE_DATA_DELETIONS_INTERVAL_MS, DEFAULT_DATA_DELETIONS_INTERVAL_MS);
+  },
+  /** Co ile sprawdzać kolejkę faktur za Monorise w ms (K-20, ADR-0127); `0` wyłącza. */
+  get monoriseInvoicesIntervalMs() {
+    return parseIntervalMs(
+      process.env.FYNRAFINANCE_MONORISE_INVOICES_INTERVAL_MS,
+      DEFAULT_MONORISE_INVOICES_INTERVAL_MS,
+    );
   },
 
   // ── Kursy walut NBP (etap 1c, ADR-0111) ───────────────────────────────────────────────────────────

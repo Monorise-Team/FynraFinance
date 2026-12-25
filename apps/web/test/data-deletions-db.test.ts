@@ -257,11 +257,16 @@ async function addRecords(person: Person, decider: Person, unitId: string): Prom
         budgetAlertId: alertId,
       },
     });
+    await tx.organizationSettings.create({ data: { organizationId, monoriseInvoicesEnabled: false } });
   });
 
   await db.documentOrganization.createMany({ data: [{ organizationId }], skipDuplicates: true });
   await db.session.create({
     data: { id: uuidv7(), accountId, organizationId, expiresAt: at("2027-01-01T00:00:00"), data: "zaszyfrowane" },
+  });
+  await db.monoriseInvoiceImport.create({
+    // Odległy termin, żeby faktury nie wzięło pobieranie z testów `monorise-invoices.test.ts`
+    data: { invoiceId: uuidv7(), organizationId, nextAttemptAt: new Date("2032-12-31T00:00:00.000Z") },
   });
   const removalRequestId = uuidv7();
   await db.personRemoval.create({
@@ -328,12 +333,14 @@ async function betaRows() {
     budgets: await tx.budget.count(),
     budgetAlerts: await tx.budgetAlert.count(),
     inboxItems: await tx.inboxItem.count(),
+    organizationSettings: await tx.organizationSettings.count(),
   }));
   return {
     ...rls,
     documentOrganizations: await db.documentOrganization.count({ where: { organizationId: beta.id } }),
     sessions: await db.session.count({ where: { organizationId: beta.id } }),
     personRemovals: await db.personRemoval.count({ where: { organizationId: beta.id } }),
+    monoriseInvoiceImports: await db.monoriseInvoiceImport.count({ where: { organizationId: beta.id } }),
   };
 }
 
@@ -460,6 +467,7 @@ describe("usunięcie danych firmy", () => {
     // Bez wpisu w company_removals tryb usuwania niczego nie widzi w tabelach z RLS
     const {
       document_organizations: _docOrgs,
+      monorise_invoice_imports: _invoiceImports,
       person_removal_files: _removalFiles,
       person_removals: _removals,
       sessions: _sessions,
@@ -488,13 +496,14 @@ describe("usunięcie danych firmy", () => {
     ).rejects.toThrow();
     expect(await betaRows()).toEqual(before);
 
-    // Zwykły użytkownik nadal nie usuwa rozliczonego wydatku, zdarzeń, ostrzeżeń, skrzynki ani zleceń
+    // Zwykły użytkownik nadal nie usuwa rozliczonego wydatku, zdarzeń, ostrzeżeń, skrzynki, ustawień ani zleceń
     expect(await withUser(getDb(), anna, (tx) => tx.expense.deleteMany({ where: { id: acmeSeed.expenseId } }))).toEqual(
       { count: 0 },
     );
     expect(await withUser(getDb(), anna, (tx) => tx.expenseEvent.deleteMany())).toEqual({ count: 0 });
     expect(await withUser(getDb(), anna, (tx) => tx.budgetAlert.deleteMany())).toEqual({ count: 0 });
     expect(await withUser(getDb(), anna, (tx) => tx.inboxItem.deleteMany())).toEqual({ count: 0 });
+    expect(await withUser(getDb(), anna, (tx) => tx.organizationSettings.deleteMany())).toEqual({ count: 0 });
     await expect(getDb().personRemoval.deleteMany({ where: { organizationId: acme.id } })).rejects.toThrow(
       /znika tylko razem z firmą/,
     );

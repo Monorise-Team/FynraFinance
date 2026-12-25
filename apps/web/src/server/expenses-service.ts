@@ -5,6 +5,7 @@ import {
   ExpenseCategoriesQuery,
   ExpenseListQuery,
   FYNRAFINANCE_PERMISSIONS,
+  MONORISE_AUTHOR_NAME,
   RejectExpenseInput,
   SetExchangeRateInput,
   UpdateExpenseCategoryInput,
@@ -14,6 +15,7 @@ import {
   type ExpenseDocument,
   type ExpenseListItem,
   type PaginatedResult,
+  type RelatedExpense,
   type UnitsDirectory,
   type VatRate,
   documentRetentionUntil,
@@ -51,6 +53,7 @@ import {
   computeExpenseActions,
   decodeExpenseCursor,
   EXPENSE_NOT_FOUND_MESSAGE,
+  isExpenseKeeper,
   readableExpenseScope,
   scopeCoversUnit,
 } from "./expenses-access";
@@ -59,16 +62,18 @@ import type {
   ExpenseDocumentRecord,
   ExpenseListRecord,
   ExpensesStore,
+  RelatedExpenseRecord,
   StoreLineInput,
 } from "./expenses-store";
+import { prepareSubmission } from "./expense-submission";
 import { notifyExpenseDecided, notifyExpenseSubmitted, type ExpenseNotificationExpense } from "./expense-notifications";
 import { prismaExpensesStore } from "./expenses-store-prisma";
 import { deleteObject, putObject } from "./file-storage";
-import { fetchNbpRateForDocument } from "./nbp-rates";
 import {
   assertOrganizationWidePermission,
   assertPermission,
   assertProductAccess,
+  canOrganizationWide,
   getPermissionSnapshot,
 } from "./permissions";
 import { checkStorage, reportStorageChange } from "./storage-limit";
@@ -81,16 +86,17 @@ function queryParamsToRecord(searchParams: URLSearchParams): Record<string, stri
   return record;
 }
 
+/** Błąd obliczeń zamienia na 422 ze wskazaniem pola; każdy inny oddaje bez zmian. */
+function toValidationFailure(error: unknown): unknown {
+  if (!(error instanceof ExpenseMathError)) return error;
+  return new ApiFailure(422, "VALIDATION_FAILED", "Niepoprawne dane", [{ field: error.field, message: error.message }]);
+}
+
 function runMath<T>(fn: () => T): T {
   try {
     return fn();
   } catch (error) {
-    if (error instanceof ExpenseMathError) {
-      throw new ApiFailure(422, "VALIDATION_FAILED", "Niepoprawne dane", [
-        { field: error.field, message: error.message },
-      ]);
-    }
-    throw error;
+    throw toValidationFailure(error);
   }
 }
 
@@ -102,11 +108,13 @@ function assertUnitInOrganization(snapshot: PermissionSnapshot, unitId: string):
   }
 }
 
+/** Imię i nazwisko z katalogu firmy; bez konta działał serwer, więc „Monorise” (ADR-0127). */
 function resolveAccountDisplayName(
-  accountId: string,
+  accountId: string | null,
   caller: Caller,
   directory: OrganizationDirectory | null,
 ): string | null {
+  if (accountId === null) return MONORISE_AUTHOR_NAME;
   const fromDir = directory?.peopleByAccount.get(accountId.toLowerCase())?.fullName;
   if (fromDir) return fromDir;
   if (accountId === caller.accountId) {
@@ -176,6 +184,7 @@ function toExpenseListItem(
   const actions = computeExpenseActions(caller, snapshot, record);
   return {
     id: record.id,
+    source: record.source,
     accountId: record.accountId,
     employeeId: record.employeeId,
     authorName: resolveAccountDisplayName(record.accountId, caller, directory),
@@ -187,6 +196,9 @@ function toExpenseListItem(
     merchantTaxId: record.merchantTaxId,
     documentNumber: record.documentNumber,
     documentDate: record.documentDate,
+    ksefNumber: record.ksefNumber,
+    correction: record.correction,
+    possibleDuplicate: record.possibleDuplicate,
     description: record.description,
     currency: record.currency,
     exchangeRate: record.exchangeRate,
@@ -228,6 +240,27 @@ function toExpenseDocumentDto(doc: ExpenseDocumentRecord): ExpenseDocument {
   };
 }
 
+/** Powiązane wydatki, które osoba może otworzyć; o pozostałych nie dowiaduje się niczego. */
+function toRelatedExpenses(
+  records: readonly RelatedExpenseRecord[],
+  caller: Caller,
+  snapshot: PermissionSnapshot,
+  directory: OrganizationDirectory | null,
+): RelatedExpense[] {
+  return records
+    .filter((record) => canSeeExpense(caller, snapshot, record))
+    .map((record) => ({
+      id: record.id,
+      source: record.source,
+      authorName: resolveAccountDisplayName(record.accountId, caller, directory),
+      documentNumber: record.documentNumber,
+      documentDate: record.documentDate,
+      currency: record.currency,
+      grossAmount: record.grossAmount,
+      status: record.status,
+    }));
+}
+
 function toExpenseDto(
   record: ExpenseDetailRecord,
   caller: Caller,
@@ -239,6 +272,9 @@ function toExpenseDto(
   return {
     ...item,
     retainUntil: documentRetentionUntil(item.documentDate),
+    corrects: toRelatedExpenses(record.corrects, caller, snapshot, directory),
+    corrections: toRelatedExpenses(record.corrections, caller, snapshot, directory),
+    duplicates: toRelatedExpenses(record.duplicates, caller, snapshot, directory),
     lines: record.lines.map((line) => ({ ...line })),
     documents: record.documents.map(toExpenseDocumentDto),
     events: record.events.map((event) => ({
@@ -281,6 +317,7 @@ async function resolveVisibleExpense(
 function notificationExpense(record: ExpenseDetailRecord): ExpenseNotificationExpense {
   return {
     id: record.id,
+    source: record.source,
     accountId: record.accountId,
     unitId: record.unitId,
     merchantName: record.merchantName,
@@ -409,6 +446,8 @@ export async function listExpenses(
   const page = await store.listExpenses(caller, {
     scope: query.scope,
     readableScope: readableExpenseScope(snapshot),
+    completesInvoices: canOrganizationWide(snapshot, FYNRAFINANCE_PERMISSIONS.keys["entries.manage"]),
+    toComplete: query.toComplete === "true",
     status: query.status,
     unitIds,
     categoryId: query.categoryId,
@@ -451,6 +490,7 @@ export async function createExpense(
     merchantTaxId: taxId,
     documentNumber: normalizeOptionalText(input.documentNumber),
     documentDate: input.documentDate ? parseDateOnly(input.documentDate) : null,
+    ksefNumber: input.ksefNumber ?? null,
     description: normalizeOptionalText(input.description),
     currency: input.currency,
     line,
@@ -468,6 +508,35 @@ export async function getExpense(
   return hydrateExpense(expense, caller, snapshot);
 }
 
+const INVOICE_KEEPER_ONLY_MESSAGE = "Fakturę za Monorise uzupełnia osoba z księgowości całej firmy";
+
+/** Edytuje, składa i wycofuje autor, a przy fakturze za Monorise osoba z `entries.manage` w całej firmie. */
+function assertExpenseKeeper(
+  caller: Caller,
+  snapshot: PermissionSnapshot,
+  expense: ExpenseDetailRecord,
+  authorMessage: string,
+): void {
+  if (isExpenseKeeper(caller, snapshot, expense)) return;
+  const message = expense.source === "MONORISE" ? INVOICE_KEEPER_ONLY_MESSAGE : authorMessage;
+  throw new ApiFailure(403, "PERMISSION_DENIED", message);
+}
+
+/** Dane z faktury za Monorise są takie jak w KSeF, więc osoba wybiera tylko jednostkę i kategorię (ADR-0127). */
+function assertInvoiceDataUntouched(input: object): void {
+  const details = Object.entries(input)
+    .filter(([field, value]) => value !== undefined && field !== "unitId" && field !== "categoryId")
+    .map(([field]) => ({ field, message: "Danych z faktury za Monorise nie można zmienić" }));
+  if (details.length > 0) {
+    throw new ApiFailure(
+      422,
+      "VALIDATION_FAILED",
+      "Przy fakturze za Monorise można zmienić tylko jednostkę i kategorię",
+      details,
+    );
+  }
+}
+
 export async function updateExpense(
   caller: Caller,
   expenseId: string,
@@ -475,14 +544,13 @@ export async function updateExpense(
   store: ExpensesStore = prismaExpensesStore,
 ): Promise<Expense> {
   const { snapshot, expense } = await resolveVisibleExpense(store, caller, expenseId);
-  if (expense.accountId !== caller.accountId) {
-    throw new ApiFailure(403, "PERMISSION_DENIED", "Tylko autor może edytować swój wydatek");
-  }
+  assertExpenseKeeper(caller, snapshot, expense, "Tylko autor może edytować swój wydatek");
   if (expense.status !== "DRAFT" && expense.status !== "REJECTED") {
     throw new ApiFailure(409, "CONFLICT", "Edytować można wyłącznie szkic lub odrzucony wydatek");
   }
 
   const input = UpdateExpenseInput.parse(raw);
+  if (expense.source === "MONORISE") assertInvoiceDataUntouched(input);
   if (input.unitId) {
     assertUnitInOrganization(snapshot, input.unitId);
   }
@@ -514,6 +582,7 @@ export async function updateExpense(
     ...(input.documentDate !== undefined
       ? { documentDate: input.documentDate ? parseDateOnly(input.documentDate) : null }
       : {}),
+    ...(input.ksefNumber !== undefined ? { ksefNumber: input.ksefNumber } : {}),
     ...(input.description !== undefined ? { description: normalizeOptionalText(input.description) } : {}),
     ...(input.currency !== undefined ? { currency: input.currency } : {}),
     clearExchangeRate,
@@ -533,6 +602,9 @@ export async function deleteExpense(
   store: ExpensesStore = prismaExpensesStore,
 ): Promise<void> {
   const { expense } = await resolveVisibleExpense(store, caller, expenseId);
+  if (expense.source === "MONORISE") {
+    throw new ApiFailure(403, "PERMISSION_DENIED", "Faktury za Monorise nie można usunąć, można ją odrzucić");
+  }
   if (expense.accountId !== caller.accountId) {
     throw new ApiFailure(403, "PERMISSION_DENIED", "Tylko autor może usunąć swój szkic wydatku");
   }
@@ -559,10 +631,8 @@ export async function submitExpense(
   store: ExpensesStore = prismaExpensesStore,
 ): Promise<Expense> {
   const { snapshot, expense } = await resolveVisibleExpense(store, caller, expenseId);
-  if (expense.accountId !== caller.accountId) {
-    throw new ApiFailure(403, "PERMISSION_DENIED", "Tylko autor może złożyć swój wydatek");
-  }
-  if (!can(snapshot, FYNRAFINANCE_PERMISSIONS.keys["expenses.submit"])) {
+  assertExpenseKeeper(caller, snapshot, expense, "Tylko autor może złożyć swój wydatek");
+  if (expense.source === "PERSON" && !can(snapshot, FYNRAFINANCE_PERMISSIONS.keys["expenses.submit"])) {
     throw new ApiFailure(403, "PERMISSION_DENIED", "Brak uprawnienia do składania wydatków");
   }
   if (expense.status !== "DRAFT") {
@@ -576,66 +646,16 @@ export async function submitExpense(
   }
   if (!expense.merchantName) details.push({ field: "merchantName", message: "Podaj kontrahenta" });
   if (!expense.documentDate) details.push({ field: "documentDate", message: "Podaj datę dokumentu" });
+  // Kwoty faktury za Monorise pochodzą z KSeF: korekta bywa ujemna, a korekta samej nazwy ma zero
   const totalGross = expense.lines.reduce((sum, line) => sum + line.grossAmount, 0);
-  if (expense.lines.length === 0 || totalGross <= 0) {
+  if (expense.lines.length === 0 || (expense.source === "PERSON" && totalGross <= 0)) {
     details.push({ field: "lines", message: "Dodaj pozycję z kwotą brutto większą od zera" });
   }
   if (details.length > 0) {
     throw new ApiFailure(422, "VALIDATION_FAILED", "Uzupełnij wymagane pola przed złożeniem wydatku", details);
   }
 
-  let exchangeRate = null;
-  let exchangeRateDate: Date | null = null;
-  let exchangeRateTable: string | null = null;
-  let exchangeRateSource: "NBP" | null = null;
-  let linePlnUpdates: {
-    readonly lineId: string;
-    readonly netAmountPln: number | null;
-    readonly vatAmountPln: number | null;
-    readonly grossAmountPln: number | null;
-  }[];
-
-  if (expense.currency === "PLN") {
-    linePlnUpdates = expense.lines.map((line) => ({
-      lineId: line.id,
-      netAmountPln: line.netAmount,
-      vatAmountPln: line.vatAmount,
-      grossAmountPln: line.grossAmount,
-    }));
-  } else {
-    const nbpRate = await fetchNbpRateForDocument(getDb(), expense.currency, expense.documentDate!);
-    if (nbpRate) {
-      exchangeRate = nbpRate.rate;
-      exchangeRateDate = parseDateOnly(nbpRate.date);
-      exchangeRateTable = nbpRate.tableNumber;
-      exchangeRateSource = "NBP";
-      linePlnUpdates = expense.lines.map((line) => {
-        const pln = runMath(() => computePlnAmounts(line, nbpRate.rate));
-        return {
-          lineId: line.id,
-          netAmountPln: pln.netAmountPln,
-          vatAmountPln: pln.vatAmountPln,
-          grossAmountPln: pln.grossAmountPln,
-        };
-      });
-    } else {
-      linePlnUpdates = expense.lines.map((line) => ({
-        lineId: line.id,
-        netAmountPln: null,
-        vatAmountPln: null,
-        grossAmountPln: null,
-      }));
-    }
-  }
-
-  const submitted = await store.submitExpense(caller, expense.id, {
-    exchangeRate,
-    exchangeRateDate,
-    exchangeRateTable,
-    exchangeRateSource,
-    linePlnUpdates,
-  });
-
+  const submitted = await submitPrepared(caller, expense, store);
   if (!submitted) {
     throw new ApiFailure(409, "CONFLICT", "Stan wydatku zmienił się w trakcie składania");
   }
@@ -645,7 +665,64 @@ export async function submitExpense(
     units: snapshot.units,
     directory: await tryGetOrganizationDirectory(caller.organizationId),
   });
+  if (submitted.source === "MONORISE") await submitWaitingInvoices(caller, snapshot, submitted, store);
   return hydrateExpense(submitted, caller, snapshot);
+}
+
+/** Ustala kurs i kwoty w złotych, a potem składa wydatek; `null`, gdy w międzyczasie zmienił się jego stan. */
+async function submitPrepared(
+  caller: Caller,
+  expense: ExpenseDetailRecord,
+  store: ExpensesStore,
+): Promise<ExpenseDetailRecord | null> {
+  let submission;
+  try {
+    submission = await prepareSubmission(getDb(), {
+      currency: expense.currency,
+      documentDate: expense.documentDate!,
+      lines: expense.lines,
+    });
+  } catch (error) {
+    throw toValidationFailure(error);
+  }
+  return store.submitExpense(caller, expense.id, submission);
+}
+
+/**
+ * Jednostkę i kategorię faktur za Monorise wybiera się raz (ADR-0127). Gdy osoba złoży pierwszą fakturę, pozostałe
+ * czekające dostają ten sam wybór i też trafiają do akceptacji. Błąd jednej nie cofa niczego: taka faktura po prostu
+ * dalej czeka na uzupełnienie.
+ */
+async function submitWaitingInvoices(
+  caller: Caller,
+  snapshot: PermissionSnapshot,
+  chosen: ExpenseDetailRecord,
+  store: ExpensesStore,
+): Promise<void> {
+  if (chosen.correction) return;
+  try {
+    const directory = await tryGetOrganizationDirectory(caller.organizationId);
+    for (const waiting of await store.listIncompleteInvoices(caller)) {
+      const completed = await store.updateExpense(caller, waiting.id, {
+        expectedStatus: "DRAFT",
+        unitId: chosen.unitId,
+        categoryId: chosen.categoryId,
+        clearExchangeRate: false,
+      });
+      const submitted = completed && (await submitPrepared(caller, completed, store));
+      if (!submitted) continue;
+      await notifyExpenseSubmitted({
+        organizationId: caller.organizationId,
+        expense: notificationExpense(submitted),
+        units: snapshot.units,
+        directory,
+      });
+    }
+  } catch (error) {
+    console.warn(
+      `[fynrafinance.expenses] Nie udało się uzupełnić pozostałych faktur za Monorise (${error instanceof Error ? error.name : "UnknownError"}).`,
+    );
+  }
 }
 
 export async function withdrawExpense(
@@ -654,9 +731,7 @@ export async function withdrawExpense(
   store: ExpensesStore = prismaExpensesStore,
 ): Promise<Expense> {
   const { snapshot, expense } = await resolveVisibleExpense(store, caller, expenseId);
-  if (expense.accountId !== caller.accountId) {
-    throw new ApiFailure(403, "PERMISSION_DENIED", "Tylko autor może wycofać swój wydatek");
-  }
+  assertExpenseKeeper(caller, snapshot, expense, "Tylko autor może wycofać swój wydatek");
   if (expense.status !== "SUBMITTED") {
     throw new ApiFailure(409, "CONFLICT", "Wycofać do szkicu można wyłącznie wydatek złożony");
   }
@@ -816,7 +891,11 @@ export async function uploadExpenseDocument(
 ): Promise<ExpenseDocument> {
   const { expense } = await resolveVisibleExpense(store, caller, expenseId);
   if (expense.accountId !== caller.accountId) {
-    throw new ApiFailure(403, "PERMISSION_DENIED", "Tylko autor może dodać dokument do wydatku");
+    const message =
+      expense.source === "MONORISE"
+        ? "Do faktury za Monorise nie można dodawać plików"
+        : "Tylko autor może dodać dokument do wydatku";
+    throw new ApiFailure(403, "PERMISSION_DENIED", message);
   }
   if (expense.status !== "DRAFT" && expense.status !== "REJECTED") {
     throw new ApiFailure(409, "CONFLICT", "Dokumenty można dodawać wyłącznie do szkicu lub odrzuconego wydatku");
@@ -878,7 +957,11 @@ export async function deleteExpenseDocument(
 ): Promise<void> {
   const { expense } = await resolveVisibleExpense(store, caller, expenseId);
   if (expense.accountId !== caller.accountId) {
-    throw new ApiFailure(403, "PERMISSION_DENIED", "Tylko autor może usunąć dokument z wydatku");
+    const message =
+      expense.source === "MONORISE"
+        ? "Pliku faktury za Monorise nie można usunąć"
+        : "Tylko autor może usunąć dokument z wydatku";
+    throw new ApiFailure(403, "PERMISSION_DENIED", message);
   }
   if (expense.status !== "DRAFT" && expense.status !== "REJECTED") {
     throw new ApiFailure(409, "CONFLICT", "Dokumenty można usuwać wyłącznie ze szkicu lub odrzuconego wydatku");

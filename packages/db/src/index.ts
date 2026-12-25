@@ -6,6 +6,7 @@ export {
   BudgetPeriod,
   ExchangeRateSource,
   ExpenseEventType,
+  ExpenseSource,
   ExpenseStatus,
   InboxItemKind,
   VatRate,

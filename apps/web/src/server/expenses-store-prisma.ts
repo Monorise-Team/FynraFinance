@@ -5,14 +5,15 @@ import type {
   ExchangeRateSource,
   ExpenseCategory,
   ExpenseEventType,
-  ExpenseStatus,
   PaginatedResult,
 } from "@fynrafinance/contracts";
 import { ensureDefaultExpenseCategories, Prisma, uuidv7, withUser, type Tx } from "@fynrafinance/db";
 import { ApiFailure } from "./api";
 import { getDb } from "./db";
 import { DB_TO_VAT_RATE, formatDateOnly, VAT_RATE_TO_DB } from "./expense-math";
+import { findPossibleDuplicates, loadRelatedExpenses } from "./expense-relations";
 import { encodeExpenseCursor } from "./expenses-access";
+import type { Caller } from "./auth";
 import type {
   CreateExpenseDocumentStoreInput,
   CreateExpenseStoreInput,
@@ -87,7 +88,7 @@ function toDocumentRecord(row: {
   sizeBytes: number;
   sha256: string;
   storageKey: string;
-  uploadedByAccountId: string;
+  uploadedByAccountId: string | null;
   createdAt: Date;
 }): ExpenseDocumentRecord {
   return {
@@ -105,7 +106,7 @@ function toDocumentRecord(row: {
 
 function toEventRecord(row: {
   id: string;
-  actorAccountId: string;
+  actorAccountId: string | null;
   type: ExpenseEventType;
   note: string | null;
   createdAt: Date;
@@ -127,10 +128,16 @@ const EXPENSE_DETAIL_INCLUDE = {
 } satisfies Prisma.ExpenseInclude;
 
 type ExpenseDetailRow = Prisma.ExpenseGetPayload<{ include: typeof EXPENSE_DETAIL_INCLUDE }>;
+type ExpenseListRow = Omit<ExpenseDetailRow, "documents" | "events">;
 
-function toExpenseDetailRecord(row: ExpenseDetailRow): ExpenseDetailRecord {
+function toExpenseListRecord(
+  row: ExpenseListRow,
+  documentsCount: number,
+  possibleDuplicate: boolean,
+): ExpenseListRecord {
   return {
     id: row.id,
+    source: row.source,
     accountId: row.accountId,
     employeeId: row.employeeId,
     unitId: row.unitId,
@@ -141,13 +148,16 @@ function toExpenseDetailRecord(row: ExpenseDetailRow): ExpenseDetailRecord {
     merchantTaxId: row.merchantTaxId,
     documentNumber: row.documentNumber,
     documentDate: formatDateOnly(row.documentDate),
+    ksefNumber: row.ksefNumber,
+    correction: row.correction,
+    possibleDuplicate,
     description: row.description,
     currency: row.currency as Currency,
     exchangeRate: row.exchangeRate ? row.exchangeRate.toString() : null,
     exchangeRateDate: formatDateOnly(row.exchangeRateDate),
     exchangeRateTable: row.exchangeRateTable,
     exchangeRateSource: row.exchangeRateSource as ExchangeRateSource | null,
-    status: row.status as ExpenseStatus,
+    status: row.status,
     submittedAt: row.submittedAt ? row.submittedAt.toISOString() : null,
     decidedByAccountId: row.decidedByAccountId,
     decidedAt: row.decidedAt ? row.decidedAt.toISOString() : null,
@@ -157,7 +167,15 @@ function toExpenseDetailRecord(row: ExpenseDetailRow): ExpenseDetailRecord {
     createdAt: row.createdAt.toISOString(),
     updatedAt: row.updatedAt.toISOString(),
     lines: row.lines.map(toLineRecord),
-    documentsCount: row.documents.length,
+    documentsCount,
+  };
+}
+
+async function toExpenseDetailRecord(tx: Tx, row: ExpenseDetailRow): Promise<ExpenseDetailRecord> {
+  const related = await loadRelatedExpenses(tx, row);
+  return {
+    ...toExpenseListRecord(row, row.documents.length, related.duplicates.length > 0),
+    ...related,
     documents: row.documents.map(toDocumentRecord),
     events: row.events.map(toEventRecord),
   };
@@ -168,7 +186,38 @@ async function fetchExpenseDetailOrThrow(tx: Tx, expenseId: string): Promise<Exp
     where: { id: expenseId },
     include: EXPENSE_DETAIL_INCLUDE,
   });
-  return toExpenseDetailRecord(row);
+  return toExpenseDetailRecord(tx, row);
+}
+
+/**
+ * Wydatki, które osoba prowadzi: własne i faktury za Monorise. Czy może prowadzić faktury za Monorise, sprawdza
+ * serwis (`isExpenseKeeper`), a danych z faktury i tak nie pozwala zmienić baza.
+ */
+function keptBy(caller: Caller): Prisma.ExpenseWhereInput {
+  return { OR: [{ accountId: caller.accountId }, { source: "MONORISE" }] };
+}
+
+/** Nie własny wydatek osoby: cudzy albo faktura za Monorise, która nie ma autora. */
+function notOwnedBy(caller: Caller): Prisma.ExpenseWhereInput {
+  return { OR: [{ accountId: null }, { accountId: { not: caller.accountId } }] };
+}
+
+function ksefNumberTaken(): ApiFailure {
+  const message = "W firmie jest już wydatek z tym numerem KSeF";
+  return new ApiFailure(409, "CONFLICT", message, [{ field: "ksefNumber", message }]);
+}
+
+/** Szkic z zajętym numerem i tak nie dałoby się złożyć (indeks w bazie), więc mówimy o tym od razu przy zapisie. */
+async function assertKsefNumberFree(tx: Tx, ksefNumber: string, expenseId?: string): Promise<void> {
+  const taken = await tx.expense.findFirst({
+    where: {
+      ksefNumber,
+      ...(expenseId ? { id: { not: expenseId } } : {}),
+      OR: [{ source: "MONORISE" }, { status: { notIn: ["DRAFT", "REJECTED"] } }],
+    },
+    select: { id: true },
+  });
+  if (taken) throw ksefNumberTaken();
 }
 
 async function assertActiveCategory(tx: Tx, categoryId: string): Promise<void> {
@@ -271,19 +320,19 @@ export const prismaExpensesStore: ExpensesStore = {
 
       if (params.scope === "mine") {
         andClauses.push({ accountId: caller.accountId });
-      } else if (params.readableScope.type === "ORGANIZATION") {
-        andClauses.push({
-          OR: [{ accountId: caller.accountId }, { status: { not: "DRAFT" } }],
-        });
-      } else if (params.readableScope.type === "LIMITED") {
-        andClauses.push({
-          OR: [
-            { accountId: caller.accountId },
-            { status: { not: "DRAFT" }, unitId: { in: [...params.readableScope.unitIds] } },
-          ],
-        });
       } else {
-        andClauses.push({ accountId: caller.accountId });
+        const visible: Prisma.ExpenseWhereInput[] = [{ accountId: caller.accountId }];
+        if (params.completesInvoices) visible.push({ source: "MONORISE" });
+        if (params.readableScope.type === "ORGANIZATION") {
+          visible.push({ status: { not: "DRAFT" } });
+        } else if (params.readableScope.type === "LIMITED") {
+          visible.push({ status: { not: "DRAFT" }, unitId: { in: [...params.readableScope.unitIds] } });
+        }
+        andClauses.push({ OR: visible });
+      }
+
+      if (params.toComplete) {
+        andClauses.push({ source: "MONORISE", status: { in: ["DRAFT", "REJECTED"] } });
       }
 
       if (params.status) {
@@ -330,37 +379,13 @@ export const prismaExpensesStore: ExpensesStore = {
       const nextCursor =
         hasMore && last ? encodeExpenseCursor({ createdAt: last.createdAt.toISOString(), id: last.id }) : null;
 
+      const duplicates = await findPossibleDuplicates(
+        tx,
+        caller.organizationId,
+        pageRows.map((row) => row.id),
+      );
       return {
-        items: pageRows.map((row) => ({
-          id: row.id,
-          accountId: row.accountId,
-          employeeId: row.employeeId,
-          unitId: row.unitId,
-          categoryId: row.categoryId,
-          categoryName: row.category?.name ?? null,
-          categoryActive: row.category?.active ?? null,
-          merchantName: row.merchantName,
-          merchantTaxId: row.merchantTaxId,
-          documentNumber: row.documentNumber,
-          documentDate: formatDateOnly(row.documentDate),
-          description: row.description,
-          currency: row.currency as Currency,
-          exchangeRate: row.exchangeRate ? row.exchangeRate.toString() : null,
-          exchangeRateDate: formatDateOnly(row.exchangeRateDate),
-          exchangeRateTable: row.exchangeRateTable,
-          exchangeRateSource: row.exchangeRateSource as ExchangeRateSource | null,
-          status: row.status as ExpenseStatus,
-          submittedAt: row.submittedAt ? row.submittedAt.toISOString() : null,
-          decidedByAccountId: row.decidedByAccountId,
-          decidedAt: row.decidedAt ? row.decidedAt.toISOString() : null,
-          rejectionReason: row.rejectionReason,
-          settledByAccountId: row.settledByAccountId,
-          settledAt: row.settledAt ? row.settledAt.toISOString() : null,
-          createdAt: row.createdAt.toISOString(),
-          updatedAt: row.updatedAt.toISOString(),
-          lines: row.lines.map(toLineRecord),
-          documentsCount: row._count.documents,
-        })),
+        items: pageRows.map((row) => toExpenseListRecord(row, row._count.documents, duplicates.has(row.id))),
         nextCursor,
       };
     });
@@ -372,7 +397,20 @@ export const prismaExpensesStore: ExpensesStore = {
         where: { id: expenseId },
         include: EXPENSE_DETAIL_INCLUDE,
       });
-      return row ? toExpenseDetailRecord(row) : null;
+      return row ? toExpenseDetailRecord(tx, row) : null;
+    });
+  },
+
+  async listIncompleteInvoices(caller) {
+    return withUser(getDb(), caller, async (tx) => {
+      const rows = await tx.expense.findMany({
+        where: { source: "MONORISE", status: "DRAFT", OR: [{ unitId: null }, { categoryId: null }] },
+        include: EXPENSE_DETAIL_INCLUDE,
+        orderBy: [{ createdAt: "asc" }, { id: "asc" }],
+      });
+      const records: ExpenseDetailRecord[] = [];
+      for (const row of rows) records.push(await toExpenseDetailRecord(tx, row));
+      return records;
     });
   },
 
@@ -381,6 +419,7 @@ export const prismaExpensesStore: ExpensesStore = {
       if (input.categoryId) {
         await assertActiveCategory(tx, input.categoryId);
       }
+      if (input.ksefNumber) await assertKsefNumberFree(tx, input.ksefNumber);
       const expenseId = uuidv7();
       const created = await tx.expense.create({
         data: {
@@ -394,6 +433,7 @@ export const prismaExpensesStore: ExpensesStore = {
           merchantTaxId: input.merchantTaxId,
           documentNumber: input.documentNumber,
           documentDate: input.documentDate,
+          ksefNumber: input.ksefNumber,
           description: input.description,
           currency: input.currency,
           status: "DRAFT",
@@ -425,7 +465,7 @@ export const prismaExpensesStore: ExpensesStore = {
         },
         include: EXPENSE_DETAIL_INCLUDE,
       });
-      return toExpenseDetailRecord(created);
+      return toExpenseDetailRecord(tx, created);
     });
   },
 
@@ -434,6 +474,7 @@ export const prismaExpensesStore: ExpensesStore = {
       if (input.categoryId) {
         await assertActiveCategory(tx, input.categoryId);
       }
+      if (input.ksefNumber) await assertKsefNumberFree(tx, input.ksefNumber, expenseId);
 
       const data: Prisma.ExpenseUpdateManyMutationInput = {
         ...(input.unitId !== undefined ? { unitId: input.unitId } : {}),
@@ -442,6 +483,7 @@ export const prismaExpensesStore: ExpensesStore = {
         ...(input.merchantTaxId !== undefined ? { merchantTaxId: input.merchantTaxId } : {}),
         ...(input.documentNumber !== undefined ? { documentNumber: input.documentNumber } : {}),
         ...(input.documentDate !== undefined ? { documentDate: input.documentDate } : {}),
+        ...(input.ksefNumber !== undefined ? { ksefNumber: input.ksefNumber } : {}),
         ...(input.description !== undefined ? { description: input.description } : {}),
         ...(input.currency !== undefined ? { currency: input.currency } : {}),
         ...(input.clearExchangeRate
@@ -467,7 +509,7 @@ export const prismaExpensesStore: ExpensesStore = {
         where: {
           id: expenseId,
           status: input.expectedStatus,
-          accountId: caller.accountId,
+          ...keptBy(caller),
         },
         data,
       });
@@ -527,21 +569,26 @@ export const prismaExpensesStore: ExpensesStore = {
 
   async submitExpense(caller, expenseId, input: SubmitExpenseStoreInput) {
     return withUser(getDb(), caller, async (tx) => {
-      const updated = await tx.expense.updateMany({
-        where: {
-          id: expenseId,
-          status: "DRAFT",
-          accountId: caller.accountId,
-        },
-        data: {
-          status: "SUBMITTED",
-          submittedAt: new Date(),
-          exchangeRate: input.exchangeRate,
-          exchangeRateDate: input.exchangeRateDate,
-          exchangeRateTable: input.exchangeRateTable,
-          exchangeRateSource: input.exchangeRateSource,
-        },
-      });
+      const updated = await tx.expense
+        .updateMany({
+          where: {
+            id: expenseId,
+            status: "DRAFT",
+            ...keptBy(caller),
+          },
+          data: {
+            status: "SUBMITTED",
+            submittedAt: new Date(),
+            exchangeRate: input.exchangeRate,
+            exchangeRateDate: input.exchangeRateDate,
+            exchangeRateTable: input.exchangeRateTable,
+            exchangeRateSource: input.exchangeRateSource,
+          },
+        })
+        .catch((error: unknown) => {
+          // Numer KSeF złożonego wydatku jest w firmie tylko raz (indeks w bazie)
+          throw isPrismaErrorCode(error, "P2002") ? ksefNumberTaken() : error;
+        });
       if (updated.count === 0) return null;
 
       for (const lineUpdate of input.linePlnUpdates) {
@@ -575,7 +622,7 @@ export const prismaExpensesStore: ExpensesStore = {
         where: {
           id: expenseId,
           status: "SUBMITTED",
-          accountId: caller.accountId,
+          ...keptBy(caller),
         },
         data: {
           status: "DRAFT",
@@ -604,7 +651,7 @@ export const prismaExpensesStore: ExpensesStore = {
         where: {
           id: expenseId,
           status: "SUBMITTED",
-          accountId: { not: caller.accountId },
+          ...notOwnedBy(caller),
         },
         data: {
           status: "APPROVED",
@@ -635,7 +682,7 @@ export const prismaExpensesStore: ExpensesStore = {
         where: {
           id: expenseId,
           status: "SUBMITTED",
-          accountId: { not: caller.accountId },
+          ...notOwnedBy(caller),
         },
         data: {
           status: "REJECTED",

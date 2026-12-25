@@ -19,6 +19,7 @@ import { invalidateDirectoryCache } from "./core-directory";
 import { shouldSkipCompany, wakeDataDeletions } from "./data-deletions";
 import { wakeDataExports } from "./data-exports";
 import { getDb } from "./db";
+import { enqueueMonoriseInvoice } from "./monorise-invoices";
 import { invalidatePermissionCache } from "./permissions";
 import { removePersonInTx } from "./person-removals";
 
@@ -72,13 +73,22 @@ function skipRemovedCompanies(handlers: FynraFinanceEventHandlers): FynraFinance
   return Object.fromEntries(guarded) as FynraFinanceEventHandlers;
 }
 
+/** Migawka uprawnień zawiera drzewo jednostek firmy, dlatego po jego zmianie nie może czekać na swój termin. */
+function forgetUnits(organizationId: string | null): void {
+  if (!organizationId) return;
+  invalidatePermissionCache({ organizationId });
+  invalidateDirectoryCache(organizationId);
+}
+
 /**
  * Tworzy idempotentnego odbiorcę zdarzeń z MonoriseCore (`@monorise-team/events`).
  * Zapisuje przetworzone identyfikatory w `processed_events`:
  * - `organization.permissions.changed`: natychmiast unieważnia pamięć podręczną migawek uprawnień dla firmy i konta,
  * - `organization.employee.anonymized` (K-26, ADR-0120): usuwa dane osoby i zapisuje zlecenie do potwierdzenia w Core,
  * - `organization.data_export.requested` i `organization.data_deletion.requested` (K-26, ADR-0120): tylko budzą pętlę,
- *   która odbiera zlecenie z Core.
+ *   która odbiera zlecenie z Core,
+ * - `organization.unit.*`: zapomina jednostki i uprawnienia firmy, żeby nową jednostkę dało się od razu wybrać,
+ * - `billing.invoice.created` (K-20, ADR-0127): dopisuje fakturę za Monorise do kolejki, z której robi się wydatek.
  *
  * Zdarzenia firmy, której dane usunięto po końcu umowy, są pomijane (`skipRemovedCompanies`).
  */
@@ -101,6 +111,9 @@ export function createCoreEventConsumer(db: EventFeedDb): EventConsumer {
       },
     },
     handlers: skipRemovedCompanies({
+      "organization.unit.created": async (event) => forgetUnits(event.organizationId),
+      "organization.unit.updated": async (event) => forgetUnits(event.organizationId),
+      "organization.unit.archived": async (event) => forgetUnits(event.organizationId),
       "organization.permissions.changed": async (event) => {
         invalidatePermissionCache({
           organizationId: event.organizationId ?? undefined,
@@ -109,6 +122,14 @@ export function createCoreEventConsumer(db: EventFeedDb): EventConsumer {
       },
       "organization.data_export.requested": async () => wakeDataExports(),
       "organization.data_deletion.requested": async () => wakeDataDeletions(),
+      "billing.invoice.created": async (event, { tx }) => {
+        if (!event.organizationId || event.source !== "core" || event.resourceType !== "invoice") return;
+        if (!tx.$executeRaw) throw new Error("Klient transakcji kanału zdarzeń nie pozwala dopisać faktury do kolejki");
+        await enqueueMonoriseInvoice(
+          { $executeRaw: tx.$executeRaw.bind(tx) },
+          { invoiceId: event.resourceId, organizationId: event.organizationId },
+        );
+      },
       "organization.employee.anonymized": async (event, { tx }) => {
         if (!event.organizationId || event.source !== "core" || event.resourceType !== "employee") return;
         if (!tx.$executeRaw || !tx.$queryRaw) {

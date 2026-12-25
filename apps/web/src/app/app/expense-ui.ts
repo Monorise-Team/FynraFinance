@@ -1,4 +1,11 @@
-import { ApiError, type Currency, type ExpenseEventType, type ExpenseStatus, type VatRate } from "@fynrafinance/client";
+import {
+  ApiError,
+  type Currency,
+  type ExpenseEventType,
+  type ExpenseListItem,
+  type ExpenseStatus,
+  type VatRate,
+} from "@fynrafinance/client";
 import type { BadgeTone } from "@monorise-team/ui";
 
 /**
@@ -32,6 +39,15 @@ export const EXPENSE_STATUS_TONES: Record<ExpenseStatus, BadgeTone> = {
   REJECTED: "danger",
   SETTLED: "success",
 };
+
+/** Stan wydatku do plakietki; szkic faktury za Monorise to „Do uzupełnienia” (ADR-0127). */
+export function expenseStatusBadge(expense: Pick<ExpenseListItem, "source" | "status">): {
+  label: string;
+  tone: BadgeTone;
+} {
+  if (expense.source === "MONORISE" && expense.status === "DRAFT") return { label: "Do uzupełnienia", tone: "warning" };
+  return { label: EXPENSE_STATUS_LABELS[expense.status], tone: EXPENSE_STATUS_TONES[expense.status] };
+}
 
 export const EXPENSE_EVENT_LABELS: Record<ExpenseEventType, string> = {
   CREATED: "Utworzenie",

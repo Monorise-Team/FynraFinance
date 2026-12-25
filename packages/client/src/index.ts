@@ -10,6 +10,7 @@ import {
   type BudgetDetail,
   type BudgetList,
   type BudgetListQuery,
+  type CompanySettings,
   type CreateBudgetInput,
   type CreateExpenseCategoryInput,
   type CreateExpenseInput,
@@ -43,6 +44,7 @@ import {
   type SetExchangeRateInput,
   type UnitsDirectory,
   type UpdateBudgetInput,
+  type UpdateCompanySettingsInput,
   type UpdateExpenseCategoryInput,
   type UpdateExpenseInput,
   type UpdateInboxItemInput,
@@ -128,6 +130,7 @@ function buildExpenseListQuery(query?: ExpenseListQuery): string {
   if (query.unitId !== undefined) params.set("unitId", query.unitId);
   if (query.categoryId !== undefined) params.set("categoryId", query.categoryId);
   if (query.accountId !== undefined) params.set("accountId", query.accountId);
+  if (query.toComplete !== undefined) params.set("toComplete", query.toComplete);
   if (query.month !== undefined) params.set("month", query.month);
   if (query.limit !== undefined) params.set("limit", String(query.limit));
   if (query.cursor !== undefined) params.set("cursor", query.cursor);
@@ -214,6 +217,10 @@ export function createClient({ baseUrl = "", getToken, fetch: fetchImpl = fetch 
     },
     units: {
       list: () => request<UnitsDirectory>("GET", "/units"),
+    },
+    settings: {
+      get: () => request<CompanySettings>("GET", "/settings"),
+      update: (input: UpdateCompanySettingsInput) => request<CompanySettings>("PATCH", "/settings", input),
     },
     categories: {
       list: (query?: ExpenseCategoriesQuery) =>
@@ -344,6 +351,7 @@ export {
   type BudgetListQuery,
   type BudgetPeriod,
   type Capabilities,
+  type CompanySettings,
   type CreateBudgetInput,
   type CreateExpenseCategoryInput,
   type CreateExpenseInput,
@@ -368,6 +376,7 @@ export {
   type ExpenseListItem,
   type ExpenseListQuery,
   type ExpenseScope,
+  type ExpenseSource,
   type ExpenseStatus,
   type InboxBudgetAlert,
   type InboxItem,
@@ -387,6 +396,7 @@ export {
   type PaginatedResult,
   type AccountingExportQuery,
   type RejectExpenseInput,
+  type RelatedExpense,
   type ReportCategoryRow,
   type ReportMonthRow,
   type ReportSummary,
@@ -397,6 +407,7 @@ export {
   type Unit,
   type UnitsDirectory,
   type UpdateBudgetInput,
+  type UpdateCompanySettingsInput,
   type UpdateExpenseCategoryInput,
   type UpdateExpenseInput,
   type UpdateInboxItemInput,

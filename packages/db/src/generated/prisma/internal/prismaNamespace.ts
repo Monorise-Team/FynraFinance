@@ -416,7 +416,9 @@ export const ModelName = {
   DocumentOrganization: 'DocumentOrganization',
   PersonRemoval: 'PersonRemoval',
   PersonRemovalFile: 'PersonRemovalFile',
-  CompanyRemoval: 'CompanyRemoval'
+  CompanyRemoval: 'CompanyRemoval',
+  OrganizationSettings: 'OrganizationSettings',
+  MonoriseInvoiceImport: 'MonoriseInvoiceImport'
 } as const
 
 export type ModelName = (typeof ModelName)[keyof typeof ModelName]
@@ -432,7 +434,7 @@ export type TypeMap<ExtArgs extends runtime.Types.Extensions.InternalArgs = runt
     omit: GlobalOmitOptions
   }
   meta: {
-    modelProps: "session" | "eventFeedCursor" | "processedEvent" | "expenseCategory" | "expense" | "expenseLine" | "expenseDocument" | "expenseEvent" | "exchangeRate" | "incomeCategory" | "income" | "incomeLine" | "incomeDocument" | "budget" | "budgetAlert" | "inboxItem" | "documentOrganization" | "personRemoval" | "personRemovalFile" | "companyRemoval"
+    modelProps: "session" | "eventFeedCursor" | "processedEvent" | "expenseCategory" | "expense" | "expenseLine" | "expenseDocument" | "expenseEvent" | "exchangeRate" | "incomeCategory" | "income" | "incomeLine" | "incomeDocument" | "budget" | "budgetAlert" | "inboxItem" | "documentOrganization" | "personRemoval" | "personRemovalFile" | "companyRemoval" | "organizationSettings" | "monoriseInvoiceImport"
     txIsolationLevel: TransactionIsolationLevel
   }
   model: {
@@ -1916,6 +1918,154 @@ export type TypeMap<ExtArgs extends runtime.Types.Extensions.InternalArgs = runt
         }
       }
     }
+    OrganizationSettings: {
+      payload: Prisma.$OrganizationSettingsPayload<ExtArgs>
+      fields: Prisma.OrganizationSettingsFieldRefs
+      operations: {
+        findUnique: {
+          args: Prisma.OrganizationSettingsFindUniqueArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$OrganizationSettingsPayload> | null
+        }
+        findUniqueOrThrow: {
+          args: Prisma.OrganizationSettingsFindUniqueOrThrowArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$OrganizationSettingsPayload>
+        }
+        findFirst: {
+          args: Prisma.OrganizationSettingsFindFirstArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$OrganizationSettingsPayload> | null
+        }
+        findFirstOrThrow: {
+          args: Prisma.OrganizationSettingsFindFirstOrThrowArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$OrganizationSettingsPayload>
+        }
+        findMany: {
+          args: Prisma.OrganizationSettingsFindManyArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$OrganizationSettingsPayload>[]
+        }
+        create: {
+          args: Prisma.OrganizationSettingsCreateArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$OrganizationSettingsPayload>
+        }
+        createMany: {
+          args: Prisma.OrganizationSettingsCreateManyArgs<ExtArgs>
+          result: BatchPayload
+        }
+        createManyAndReturn: {
+          args: Prisma.OrganizationSettingsCreateManyAndReturnArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$OrganizationSettingsPayload>[]
+        }
+        delete: {
+          args: Prisma.OrganizationSettingsDeleteArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$OrganizationSettingsPayload>
+        }
+        update: {
+          args: Prisma.OrganizationSettingsUpdateArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$OrganizationSettingsPayload>
+        }
+        deleteMany: {
+          args: Prisma.OrganizationSettingsDeleteManyArgs<ExtArgs>
+          result: BatchPayload
+        }
+        updateMany: {
+          args: Prisma.OrganizationSettingsUpdateManyArgs<ExtArgs>
+          result: BatchPayload
+        }
+        updateManyAndReturn: {
+          args: Prisma.OrganizationSettingsUpdateManyAndReturnArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$OrganizationSettingsPayload>[]
+        }
+        upsert: {
+          args: Prisma.OrganizationSettingsUpsertArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$OrganizationSettingsPayload>
+        }
+        aggregate: {
+          args: Prisma.OrganizationSettingsAggregateArgs<ExtArgs>
+          result: runtime.Types.Utils.Optional<Prisma.AggregateOrganizationSettings>
+        }
+        groupBy: {
+          args: Prisma.OrganizationSettingsGroupByArgs<ExtArgs>
+          result: runtime.Types.Utils.Optional<Prisma.OrganizationSettingsGroupByOutputType>[]
+        }
+        count: {
+          args: Prisma.OrganizationSettingsCountArgs<ExtArgs>
+          result: runtime.Types.Utils.Optional<Prisma.OrganizationSettingsCountAggregateOutputType> | number
+        }
+      }
+    }
+    MonoriseInvoiceImport: {
+      payload: Prisma.$MonoriseInvoiceImportPayload<ExtArgs>
+      fields: Prisma.MonoriseInvoiceImportFieldRefs
+      operations: {
+        findUnique: {
+          args: Prisma.MonoriseInvoiceImportFindUniqueArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$MonoriseInvoiceImportPayload> | null
+        }
+        findUniqueOrThrow: {
+          args: Prisma.MonoriseInvoiceImportFindUniqueOrThrowArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$MonoriseInvoiceImportPayload>
+        }
+        findFirst: {
+          args: Prisma.MonoriseInvoiceImportFindFirstArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$MonoriseInvoiceImportPayload> | null
+        }
+        findFirstOrThrow: {
+          args: Prisma.MonoriseInvoiceImportFindFirstOrThrowArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$MonoriseInvoiceImportPayload>
+        }
+        findMany: {
+          args: Prisma.MonoriseInvoiceImportFindManyArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$MonoriseInvoiceImportPayload>[]
+        }
+        create: {
+          args: Prisma.MonoriseInvoiceImportCreateArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$MonoriseInvoiceImportPayload>
+        }
+        createMany: {
+          args: Prisma.MonoriseInvoiceImportCreateManyArgs<ExtArgs>
+          result: BatchPayload
+        }
+        createManyAndReturn: {
+          args: Prisma.MonoriseInvoiceImportCreateManyAndReturnArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$MonoriseInvoiceImportPayload>[]
+        }
+        delete: {
+          args: Prisma.MonoriseInvoiceImportDeleteArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$MonoriseInvoiceImportPayload>
+        }
+        update: {
+          args: Prisma.MonoriseInvoiceImportUpdateArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$MonoriseInvoiceImportPayload>
+        }
+        deleteMany: {
+          args: Prisma.MonoriseInvoiceImportDeleteManyArgs<ExtArgs>
+          result: BatchPayload
+        }
+        updateMany: {
+          args: Prisma.MonoriseInvoiceImportUpdateManyArgs<ExtArgs>
+          result: BatchPayload
+        }
+        updateManyAndReturn: {
+          args: Prisma.MonoriseInvoiceImportUpdateManyAndReturnArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$MonoriseInvoiceImportPayload>[]
+        }
+        upsert: {
+          args: Prisma.MonoriseInvoiceImportUpsertArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$MonoriseInvoiceImportPayload>
+        }
+        aggregate: {
+          args: Prisma.MonoriseInvoiceImportAggregateArgs<ExtArgs>
+          result: runtime.Types.Utils.Optional<Prisma.AggregateMonoriseInvoiceImport>
+        }
+        groupBy: {
+          args: Prisma.MonoriseInvoiceImportGroupByArgs<ExtArgs>
+          result: runtime.Types.Utils.Optional<Prisma.MonoriseInvoiceImportGroupByOutputType>[]
+        }
+        count: {
+          args: Prisma.MonoriseInvoiceImportCountArgs<ExtArgs>
+          result: runtime.Types.Utils.Optional<Prisma.MonoriseInvoiceImportCountAggregateOutputType> | number
+        }
+      }
+    }
   }
 } & {
   other: {
@@ -2002,6 +2152,7 @@ export type ExpenseCategoryScalarFieldEnum = (typeof ExpenseCategoryScalarFieldE
 export const ExpenseScalarFieldEnum = {
   id: 'id',
   organizationId: 'organizationId',
+  source: 'source',
   accountId: 'accountId',
   employeeId: 'employeeId',
   unitId: 'unitId',
@@ -2010,6 +2161,10 @@ export const ExpenseScalarFieldEnum = {
   merchantTaxId: 'merchantTaxId',
   documentNumber: 'documentNumber',
   documentDate: 'documentDate',
+  ksefNumber: 'ksefNumber',
+  monoriseInvoiceId: 'monoriseInvoiceId',
+  correction: 'correction',
+  correctedInvoiceIds: 'correctedInvoiceIds',
   description: 'description',
   currency: 'currency',
   exchangeRate: 'exchangeRate',
@@ -2249,6 +2404,27 @@ export const CompanyRemovalScalarFieldEnum = {
 export type CompanyRemovalScalarFieldEnum = (typeof CompanyRemovalScalarFieldEnum)[keyof typeof CompanyRemovalScalarFieldEnum]
 
 
+export const OrganizationSettingsScalarFieldEnum = {
+  organizationId: 'organizationId',
+  monoriseInvoicesEnabled: 'monoriseInvoicesEnabled',
+  createdAt: 'createdAt',
+  updatedAt: 'updatedAt'
+} as const
+
+export type OrganizationSettingsScalarFieldEnum = (typeof OrganizationSettingsScalarFieldEnum)[keyof typeof OrganizationSettingsScalarFieldEnum]
+
+
+export const MonoriseInvoiceImportScalarFieldEnum = {
+  invoiceId: 'invoiceId',
+  organizationId: 'organizationId',
+  attempts: 'attempts',
+  nextAttemptAt: 'nextAttemptAt',
+  createdAt: 'createdAt'
+} as const
+
+export type MonoriseInvoiceImportScalarFieldEnum = (typeof MonoriseInvoiceImportScalarFieldEnum)[keyof typeof MonoriseInvoiceImportScalarFieldEnum]
+
+
 export const SortOrder = {
   asc: 'asc',
   desc: 'desc'
@@ -2325,6 +2501,20 @@ export type IntFieldRefInput<$PrismaModel> = FieldRefInputType<$PrismaModel, 'In
  * Reference to a field of type 'Int[]'
  */
 export type ListIntFieldRefInput<$PrismaModel> = FieldRefInputType<$PrismaModel, 'Int[]'>
+    
+
+
+/**
+ * Reference to a field of type 'ExpenseSource'
+ */
+export type EnumExpenseSourceFieldRefInput<$PrismaModel> = FieldRefInputType<$PrismaModel, 'ExpenseSource'>
+    
+
+
+/**
+ * Reference to a field of type 'ExpenseSource[]'
+ */
+export type ListEnumExpenseSourceFieldRefInput<$PrismaModel> = FieldRefInputType<$PrismaModel, 'ExpenseSource[]'>
     
 
 
@@ -2624,6 +2814,8 @@ export type GlobalOmitConfig = {
   personRemoval?: Prisma.PersonRemovalOmit
   personRemovalFile?: Prisma.PersonRemovalFileOmit
   companyRemoval?: Prisma.CompanyRemovalOmit
+  organizationSettings?: Prisma.OrganizationSettingsOmit
+  monoriseInvoiceImport?: Prisma.MonoriseInvoiceImportOmit
 }
 
 /* Types for Logging */

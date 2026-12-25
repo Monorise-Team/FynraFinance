@@ -145,6 +145,7 @@ describe("deleteRemovedFiles", () => {
 describe("notifyExpenseDecided po usunięciu danych autora", () => {
   const baseExpense = {
     id: uuidv7(),
+    source: "PERSON" as const,
     accountId: uuidv7(),
     unitId: uuidv7(),
     merchantName: "Hotel Gdańsk",

@@ -101,7 +101,8 @@ export interface ComputedPlnAmounts {
 
 /**
  * Przelicza pozycję walutową na grosze w PLN przez `Prisma.Decimal` z zaokrągleniem `ROUND_HALF_UP`.
- * Brutto w PLN jest zawsze sumą `netto_pln + vat_pln`.
+ * Brutto w PLN jest zawsze sumą `netto_pln + vat_pln`. W korekcie faktury za Monorise kwoty mogą być ujemne (ADR-0127),
+ * a zaokrąglenie jest wtedy symetryczne, więc korekta całej faktury daje dokładnie jej kwotę z minusem.
  */
 export function computePlnAmounts(
   line: { readonly netAmount: number; readonly vatAmount: number },
@@ -118,7 +119,8 @@ export function computePlnAmounts(
     .toNumber();
   const grossAmountPln = netAmountPln + vatAmountPln;
 
-  if (!Number.isSafeInteger(grossAmountPln) || grossAmountPln <= 0 || grossAmountPln > MAX_EXPENSE_AMOUNT) {
+  const lostAmount = line.netAmount + line.vatAmount > 0 && grossAmountPln <= 0;
+  if (!Number.isSafeInteger(grossAmountPln) || lostAmount || Math.abs(grossAmountPln) > MAX_EXPENSE_AMOUNT) {
     throw new ExpenseMathError(
       "rate",
       "Przeliczona kwota brutto w PLN musi być większa od zera i mniejsza niż 10^14 groszy",

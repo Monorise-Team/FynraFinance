@@ -4,6 +4,7 @@ import {
   CreateBudgetInput,
   FYNRAFINANCE_PERMISSIONS,
   MAX_BUDGET_EXPENSES,
+  MONORISE_AUTHOR_NAME,
   UpdateBudgetInput,
   type Budget,
   type BudgetDetail,
@@ -101,7 +102,8 @@ async function loadViewContext(caller: Caller, snapshot: PermissionSnapshot): Pr
   return { caller, snapshot, directory, unitNames };
 }
 
-function accountName(accountId: string, context: ViewContext): string | null {
+function accountName(accountId: string | null, context: ViewContext): string | null {
+  if (accountId === null) return MONORISE_AUTHOR_NAME;
   const fromDirectory = context.directory?.peopleByAccount.get(accountId.toLowerCase())?.fullName;
   if (fromDirectory) return fromDirectory;
   if (accountId === context.caller.accountId) return context.caller.session?.profile.name?.trim() || null;

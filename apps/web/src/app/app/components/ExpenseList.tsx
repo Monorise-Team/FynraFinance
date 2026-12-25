@@ -4,7 +4,7 @@ import type { ExpenseListItem } from "@fynrafinance/client";
 import { Badge, Banner, Button, Skeleton, cn } from "@monorise-team/ui";
 import { Paperclip } from "lucide-react";
 import type { ReactNode } from "react";
-import { EXPENSE_STATUS_LABELS, EXPENSE_STATUS_TONES, formatDate, formatMoney } from "../expense-ui";
+import { expenseStatusBadge, formatDate, formatMoney } from "../expense-ui";
 
 /**
  * Lista wydatków: kontrahent, kategoria i jednostka, data dokumentu, kwota brutto i stan.
@@ -76,8 +76,12 @@ function ExpenseRow({
   onOpen: (expenseId: string) => void;
 }) {
   const title = expense.merchantName ?? "Bez kontrahenta";
+  const status = expenseStatusBadge(expense);
   const details = [
     showAuthor ? expense.authorName : null,
+    // Faktury za Monorise mają tego samego sprzedawcę, więc odróżnia je numer
+    expense.source === "MONORISE" ? expense.documentNumber : null,
+    expense.correction ? "Korekta" : null,
     expense.categoryName,
     expense.unitName,
     formatDate(expense.documentDate),
@@ -113,7 +117,10 @@ function ExpenseRow({
         {showPln ? (
           <span className="text-xs text-text-tertiary tabular-nums">{formatMoney(expense.grossAmountPln)}</span>
         ) : null}
-        <Badge tone={EXPENSE_STATUS_TONES[expense.status]}>{EXPENSE_STATUS_LABELS[expense.status]}</Badge>
+        <span className="flex flex-col items-end gap-1 sm:flex-row sm:justify-end">
+          {expense.possibleDuplicate ? <Badge tone="warning">Możliwy duplikat</Badge> : null}
+          <Badge tone={status.tone}>{status.label}</Badge>
+        </span>
       </span>
     </button>
   );

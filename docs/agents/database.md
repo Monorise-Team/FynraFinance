@@ -36,6 +36,10 @@ Zadania w tle bez osoby używają `withOrganizationSystem(db, organizationId, fn
 
 `public.document_organizations` (K-22, ADR-0121) ma tylko identyfikatory firm, które dodały dokument, bez danych firmowych i bez RLS. Wpis powstaje w transakcji dodania dokumentu. Przeliczenie zużycia miejsca raz na dobę bierze z niej firmy, a sumę plików każdej z nich liczy przez `withOrganizationSystem`, czyli pod jej RLS.
 
+## Faktury za Monorise (`20261225200000_monorise_invoices`)
+
+Wydatek ze źródłem `MONORISE` tworzy tylko serwer w transakcji bez osoby (`withOrganizationSystem`), a wyzwalacze `guard_expense_source` i `guard_expense_line` pilnują, żeby nikt nie zmienił danych z faktury. `organization_settings` ma RLS firmy. `monorise_invoice_imports` ma tylko identyfikatory i daty, więc jest bez RLS, jak `processed_events`. Testy: `packages/db/test/monorise-invoices.test.ts`, zasady: [monorise-invoices.md](monorise-invoices.md).
+
 ## Zasady dla nowych tabel (od etapu 1)
 
 1. Edytuj `packages/db/prisma/schema.prisma` i wygeneruj nową migrację (`pnpm --filter @fynrafinance/db exec prisma migrate diff --from-config-datasource --to-schema prisma/schema.prisma --script`) do nowego katalogu w `packages/db/prisma/migrations/`.

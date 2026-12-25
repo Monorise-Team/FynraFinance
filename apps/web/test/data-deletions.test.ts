@@ -224,6 +224,8 @@ describe("deleteCompanyData: kolejne przebiegi", () => {
       incomeLine: makeTable("incomeLine"),
       income: makeTable("income"),
       incomeCategory: makeTable("incomeCategory"),
+      organizationSettings: makeTable("organizationSettings"),
+      monoriseInvoiceImport: makeTable("monoriseInvoiceImport"),
       documentOrganization: makeTable("documentOrganization"),
       personRemovalFile: makeTable("personRemovalFile"),
       personRemoval: makeTable("personRemoval"),

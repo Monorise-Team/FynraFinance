@@ -91,9 +91,9 @@ export const BUDGET_LEVEL_FILL: Record<BudgetLevel, string> = {
   over: "bg-danger",
 };
 
-/** Procent z groszy jak na serwerze (zaokrąglony w dół); budżet zawsze jest dodatni. */
+/** Procent z groszy jak na serwerze (zaokrąglony w dół); budżet zawsze jest dodatni, a przy przewadze korekt to 0. */
 export function percentOf(part: number, whole: number): number {
-  if (whole <= 0) return 0;
+  if (whole <= 0 || part <= 0) return 0;
   return Math.floor((part * 100) / whole);
 }
 

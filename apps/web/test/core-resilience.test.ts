@@ -184,6 +184,7 @@ describe("odporność serwera FynraFinance na krótkie awarie MonoriseCore", () 
           readExpenses: boolean;
           approveExpenses: boolean;
           manageEntries: boolean;
+          completeInvoices: boolean;
           readBudgets: boolean;
           manageBudgets: boolean;
           readReports: boolean;
@@ -200,6 +201,7 @@ describe("odporność serwera FynraFinance na krótkie awarie MonoriseCore", () 
       readExpenses: true,
       approveExpenses: true,
       manageEntries: false,
+      completeInvoices: false,
       readBudgets: false,
       manageBudgets: false,
       readReports: false,

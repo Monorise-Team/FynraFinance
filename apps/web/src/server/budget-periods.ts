@@ -83,9 +83,9 @@ export function periodStartsContaining(date: string): Readonly<Record<BudgetPeri
   };
 }
 
-/** Wykorzystanie w procentach, zaokrąglone w dół (dokładnie, na liczbach całkowitych). */
+/** Wykorzystanie w procentach, zaokrąglone w dół (dokładnie, na liczbach całkowitych). Przy przewadze korekt 0. */
 export function usedPercent(spentAmount: number, amount: number): number {
-  if (amount <= 0) return 0;
+  if (amount <= 0 || spentAmount <= 0) return 0;
   return Number((BigInt(spentAmount) * 100n) / BigInt(amount));
 }
 

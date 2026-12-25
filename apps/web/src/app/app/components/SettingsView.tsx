@@ -2,13 +2,21 @@
 
 import type { Capabilities, FynraFinanceClient } from "@fynrafinance/client";
 import { AppearanceControls, SettingsLayout, type SettingsNavItem } from "@monorise-team/ui";
-import { Palette, Tags } from "lucide-react";
+import { Palette, ReceiptText, Tags } from "lucide-react";
+import type { ReactNode } from "react";
 import { isSettingsSection, visibleSettingsSections, type SettingsSection } from "../app-views";
 import { CategoriesSettings } from "./CategoriesSettings";
+import { InvoicesSettings } from "./InvoicesSettings";
+
+const SECTION_ICONS: Record<SettingsSection, ReactNode> = {
+  appearance: <Palette aria-hidden />,
+  categories: <Tags aria-hidden />,
+  invoices: <ReceiptText aria-hidden />,
+};
 
 /**
  * Wspólny ekran ustawień FynraFinance osadzony w karcie aplikacji (`surface="none"`):
- * sekcja „Wygląd” dla wszystkich i sekcja „Kategorie” dla osób z uprawnieniem `settings.manage`.
+ * sekcja „Wygląd” dla wszystkich oraz „Kategorie” i „Faktury za Monorise” dla osób z uprawnieniem `settings.manage`.
  */
 export function SettingsView({
   client,
@@ -28,7 +36,7 @@ export function SettingsView({
     label: item.label,
     description: item.description,
     href: item.href,
-    icon: item.id === "categories" ? <Tags aria-hidden /> : <Palette aria-hidden />,
+    icon: SECTION_ICONS[item.id],
   }));
 
   return (
@@ -42,6 +50,8 @@ export function SettingsView({
     >
       {section === "categories" && capabilities.manageSettings ? (
         <CategoriesSettings client={client} onChanged={onCategoriesChanged} />
+      ) : section === "invoices" && capabilities.manageSettings ? (
+        <InvoicesSettings client={client} />
       ) : (
         <AppearanceControls />
       )}

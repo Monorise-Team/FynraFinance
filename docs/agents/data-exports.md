@@ -10,19 +10,22 @@ Przykład: Anna, Owner Acme, zleca eksport w Portalu. FynraFinance odbiera swoj�
 
 ## Zawartość
 
-| Tabela                 | Co zawiera                                                           |
-| ---------------------- | -------------------------------------------------------------------- |
-| `kategorie-wydatkow`   | kategorie wydatków firmy, także wyłączone                            |
-| `wydatki`              | wydatki ze stanem, osobą, kontrahentem, sumami i rozliczeniem        |
-| `pozycje-wydatkow`     | pozycje wydatków w walucie dokumentu i w złotych                     |
-| `historia-wydatkow`    | zdarzenia na wydatkach: kto, kiedy i co zrobił                       |
-| `dokumenty-wydatkow`   | metadane dokumentów wydatków i ich ścieżki w archiwum                |
-| `kategorie-przychodow` | kategorie przychodów firmy, także wyłączone                          |
-| `przychody`            | przychody firmy z klientem, kategorią, kursem i sumami               |
-| `pozycje-przychodow`   | pozycje przychodów w walucie dokumentu i w złotych                   |
-| `dokumenty-przychodow` | metadane dokumentów przychodów i ich ścieżki w archiwum              |
-| `budzety`              | budżety jednostek firmy na miesiąc, kwartał albo rok w złotych netto |
-| `ostrzezenia-budzetow` | ostrzeżenia o przekroczeniu 80% albo 100% budżetu                    |
+| Tabela                 | Co zawiera                                                             |
+| ---------------------- | ---------------------------------------------------------------------- |
+| `kategorie-wydatkow`   | kategorie wydatków firmy, także wyłączone                              |
+| `wydatki`              | wydatki ze stanem, osobą, kontrahentem, sumami i rozliczeniem          |
+| `pozycje-wydatkow`     | pozycje wydatków w walucie dokumentu i w złotych                       |
+| `historia-wydatkow`    | zdarzenia na wydatkach: kto, kiedy i co zrobił                         |
+| `dokumenty-wydatkow`   | metadane dokumentów wydatków i ich ścieżki w archiwum                  |
+| `kategorie-przychodow` | kategorie przychodów firmy, także wyłączone                            |
+| `przychody`            | przychody firmy z klientem, kategorią, kursem i sumami                 |
+| `pozycje-przychodow`   | pozycje przychodów w walucie dokumentu i w złotych                     |
+| `dokumenty-przychodow` | metadane dokumentów przychodów i ich ścieżki w archiwum                |
+| `budzety`              | budżety jednostek firmy na miesiąc, kwartał albo rok w złotych netto   |
+| `ostrzezenia-budzetow` | ostrzeżenia o przekroczeniu 80% albo 100% budżetu                      |
+| `ustawienia-firmy`     | ustawienia FynraFinance dla całej firmy; pusta tabela oznacza domyślne |
+
+Faktura za Monorise ma w kolumnach osób „Monorise”, a wydatki kolumny „Numer KSeF” i „Korekta faktury”.
 
 Pliki dokumentów trafiają do folderów `dokumenty/wydatki/<numer albo id wydatku>/<nazwa pliku>` oraz `dokumenty/przychody/<numer albo id przychodu>/<nazwa pliku>`. Każda tabela jest w CSV i JSON. Kwoty są w jednostkach głównych (dwa miejsca po przecinku), przeliczane z groszy na liczbach całkowitych przez `minorToMajor` (`apps/web/src/server/csv.ts`), bez dzielenia zmiennoprzecinkowego.
 
@@ -37,6 +40,7 @@ Imiona i nazwiska pochodzą z katalogu Core (`listProductDirectoryEmployees`). D
 - `DocumentOrganization`: lista techniczna firm do przeliczania zużycia miejsca na pliki.
 - `PersonRemoval`: stan zleceń, które eksportuje Core.
 - `PersonRemovalFile`: kolejka techniczna usuwania plików po usunięciu danych osoby.
+- `MonoriseInvoiceImport`: kolejka techniczna; same faktury eksportuje Core.
 - `CompanyRemoval`: znacznik firmy, której dane już usunięto.
 
 W żadnej tabeli nie eksportujemy klucza obiektu w magazynie (`storageKey`).

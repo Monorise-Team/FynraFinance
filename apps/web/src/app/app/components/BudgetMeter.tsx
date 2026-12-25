@@ -23,7 +23,8 @@ export function BudgetMeter({
 }) {
   const used = percentOf(spent, amount);
   const level = budgetLevel(used);
-  const spentWidth = Math.min(100, (spent / amount) * 100);
+  // Korekty faktur za Monorise bywają ujemne (ADR-0127), a pasek nie ma ujemnej szerokości
+  const spentWidth = Math.min(100, Math.max(0, (spent / amount) * 100));
   const pendingWidth = Math.min(100 - spentWidth, (pending / amount) * 100);
   const after = percentOf(spent + pending, amount);
   const afterLevel = budgetLevel(after);

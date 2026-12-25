@@ -8,11 +8,12 @@ import {
   Card,
   ConfirmDialog,
   InputDialog,
+  Select,
   Skeleton,
   TextField,
   useToast,
 } from "@monorise-team/ui";
-import { Pencil, Plus, Power, Trash2 } from "lucide-react";
+import { Coins, Pencil, Plus, Power, Trash2 } from "lucide-react";
 import { useCallback, useMemo, useState, type FormEvent } from "react";
 import { formatApiError } from "../expense-ui";
 import { useLoad } from "./use-load";
@@ -46,6 +47,7 @@ export function CategoriesSettings({ client, onChanged }: { client: FynraFinance
         api={expenseApi}
         title="Kategorie wydatków"
         description="Np. Paliwo, Podróże i noclegi, Szkolenia. Osoba wybiera kategorię przy dodawaniu wydatku, a budżety liczą się według kategorii."
+        laborCostHint="Np. „Lista płac”. Wynik po kosztach pracy pominie jej wydatki w miesiącach, za które są sumy z HiraHR, żeby nie liczyć ich dwa razy."
         placeholder="Np. Paliwo"
         usedIn="wydatkach"
         onChanged={onChanged}
@@ -66,12 +68,14 @@ interface CategoryItem {
   id: string;
   name: string;
   active: boolean;
+  /** Tylko kategorie wydatków: pieniądze, które są też w kosztach pracy z HiraHR (ADR-0128). */
+  laborCost?: boolean;
 }
 
 interface CategoryApi {
   list: () => Promise<CategoryItem[]>;
   create: (name: string) => Promise<unknown>;
-  update: (id: string, input: { name?: string; active?: boolean }) => Promise<unknown>;
+  update: (id: string, input: { name?: string; active?: boolean; laborCost?: boolean }) => Promise<unknown>;
   delete: (id: string) => Promise<void>;
 }
 
@@ -83,6 +87,7 @@ function CategoriesSection({
   api,
   title,
   description,
+  laborCostHint,
   placeholder,
   usedIn,
   onChanged,
@@ -90,6 +95,8 @@ function CategoriesSection({
   api: CategoryApi;
   title: string;
   description: string;
+  /** Wyjaśnienie oznaczenia „Koszty pracy”; bez niego kategorii nie da się tak oznaczyć. */
+  laborCostHint?: string;
   placeholder: string;
   /** Miejscownik, np. „wydatkach”, w zdaniu o kategorii, której nie da się usunąć. */
   usedIn: string;
@@ -141,7 +148,15 @@ function CategoriesSection({
     if (added) setName("");
   };
 
+  const markLaborCost = (category: CategoryItem, laborCost: boolean) =>
+    run(
+      () => api.update(category.id, { laborCost }),
+      laborCost ? `„${category.name}” to teraz koszty pracy.` : `„${category.name}” to znów zwykła kategoria.`,
+      "Nie udało się zmienić kategorii.",
+    );
+
   const categories = loaded.value ?? [];
+  const unmarked = categories.filter((category) => category.active && !category.laborCost);
 
   return (
     <>
@@ -181,6 +196,7 @@ function CategoriesSection({
                   <span className={category.active ? "text-sm text-text-primary" : "text-sm text-text-tertiary"}>
                     {category.name}
                   </span>
+                  {category.laborCost ? <Badge tone="accent">Koszty pracy</Badge> : null}
                   {category.active ? null : <Badge tone="neutral">Wyłączona</Badge>}
                 </span>
                 <span className="flex flex-wrap gap-1">
@@ -194,6 +210,18 @@ function CategoriesSection({
                   >
                     Zmień nazwę
                   </Button>
+                  {category.laborCost ? (
+                    <Button
+                      variant="ghost"
+                      size="xs"
+                      icon={<Coins aria-hidden />}
+                      disabled={working}
+                      aria-label={`Kategoria ${category.name} to nie koszty pracy`}
+                      onClick={() => void markLaborCost(category, false)}
+                    >
+                      To nie koszty pracy
+                    </Button>
+                  ) : null}
                   <Button
                     variant="ghost"
                     size="xs"
@@ -224,6 +252,28 @@ function CategoriesSection({
               </li>
             ))}
           </ul>
+        ) : null}
+
+        {laborCostHint && unmarked.length > 0 ? (
+          <div className="border-t border-border-primary pt-4">
+            <Select
+              label="Oznacz kategorię jako koszty pracy"
+              hint={laborCostHint}
+              value=""
+              disabled={working}
+              onChange={(event) => {
+                const category = unmarked.find((item) => item.id === event.target.value);
+                if (category) void markLaborCost(category, true);
+              }}
+            >
+              <option value="">Wybierz kategorię</option>
+              {unmarked.map((category) => (
+                <option key={category.id} value={category.id}>
+                  {category.name}
+                </option>
+              ))}
+            </Select>
+          </div>
         ) : null}
       </Card>
 

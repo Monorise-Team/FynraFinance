@@ -158,6 +158,7 @@ export function IncomeDetailDialog({
               <Field label="Data dokumentu">{formatDate(income.documentDate)}</Field>
               <Field label="Jednostka">{income.unitName ?? "—"}</Field>
               <Field label="Kategoria">{income.categoryName}</Field>
+              {income.project ? <Field label="Projekt">{income.project.name}</Field> : null}
             </dl>
             {income.description ? (
               <p className="text-sm whitespace-pre-line text-text-primary">{income.description}</p>

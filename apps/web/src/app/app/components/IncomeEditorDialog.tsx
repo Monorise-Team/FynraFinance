@@ -6,6 +6,7 @@ import { useId, useMemo, useState, type FormEvent } from "react";
 import { formatApiError, orderUnitsAsTree, todayInPoland } from "../expense-ui";
 import { AmountFields, amountLineInput, amountStateFrom, type AmountState } from "./AmountFields";
 import { DocumentField } from "./DocumentField";
+import { ProjectSelect } from "./ProjectSelect";
 
 interface FormState {
   customerName: string;
@@ -14,6 +15,7 @@ interface FormState {
   documentDate: string;
   unitId: string;
   categoryId: string;
+  projectId: string;
   amounts: AmountState;
   description: string;
 }
@@ -26,6 +28,7 @@ function initialState(income: Income | null, defaultUnitId: string): FormState {
     documentDate: income?.documentDate ?? todayInPoland(),
     unitId: income?.unitId ?? defaultUnitId,
     categoryId: income?.categoryId ?? "",
+    projectId: income?.project?.id ?? "",
     amounts: amountStateFrom(income?.currency, income?.lines[0]),
     description: income?.description ?? "",
   };
@@ -90,6 +93,7 @@ export function IncomeEditorDialog({
     return {
       unitId: form.unitId,
       categoryId: form.categoryId,
+      projectId: form.projectId || null,
       customerName: form.customerName.trim(),
       customerTaxId: orNull(form.customerTaxId),
       documentNumber: orNull(form.documentNumber),
@@ -220,6 +224,13 @@ export function IncomeEditorDialog({
               </option>
             ))}
           </Select>
+          <ProjectSelect
+            client={client}
+            value={form.projectId}
+            saved={saved?.project ?? null}
+            hint="Opcjonalnie, do rentowności projektów"
+            onChange={(projectId) => update("projectId", projectId)}
+          />
         </div>
 
         <AmountFields

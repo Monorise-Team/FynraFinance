@@ -7,6 +7,7 @@ import type {
   ExpenseSource,
   ExpenseStatus,
   PaginatedResult,
+  ProjectRef,
   VatRate,
 } from "@fynrafinance/contracts";
 import type { Prisma } from "@fynrafinance/db";
@@ -96,6 +97,8 @@ export interface RelatedExpenseRecord {
 }
 
 export interface ExpenseDetailRecord extends ExpenseListRecord {
+  /** Projekt z KivoTasks; kto może go zobaczyć, sprawdza serwis (ADR-0128). */
+  readonly project: ProjectRef | null;
   readonly corrects: readonly RelatedExpenseRecord[];
   readonly corrections: readonly RelatedExpenseRecord[];
   readonly duplicates: readonly RelatedExpenseRecord[];
@@ -203,12 +206,17 @@ export interface ExpensesStore {
   listCategories(caller: Caller, options: { readonly includeInactive: boolean }): Promise<ExpenseCategory[]>;
   createCategory(
     caller: Caller,
-    input: { readonly name: string; readonly position?: number },
+    input: { readonly name: string; readonly position?: number; readonly laborCost?: boolean },
   ): Promise<ExpenseCategory>;
   updateCategory(
     caller: Caller,
     categoryId: string,
-    input: { readonly name?: string; readonly active?: boolean; readonly position?: number },
+    input: {
+      readonly name?: string;
+      readonly active?: boolean;
+      readonly position?: number;
+      readonly laborCost?: boolean;
+    },
   ): Promise<ExpenseCategory | null>;
   deleteCategory(caller: Caller, categoryId: string): Promise<boolean>;
 
@@ -227,6 +235,12 @@ export interface ExpensesStore {
     caller: Caller,
     expenseId: string,
     input: UpdateExchangeRateStoreInput,
+  ): Promise<ExpenseDetailRecord | null>;
+  /** Projekt złożonego wydatku; `null`, gdy w międzyczasie zmienił się jego stan albo jednostka. */
+  setExpenseProject(
+    caller: Caller,
+    expense: Pick<ExpenseDetailRecord, "id" | "unitId" | "status">,
+    projectId: string | null,
   ): Promise<ExpenseDetailRecord | null>;
   deleteDraftExpense(caller: Caller, expenseId: string): Promise<boolean>;
 

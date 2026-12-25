@@ -41,6 +41,7 @@ export type ExpenseCategoryMinAggregateOutputType = {
   name: string | null
   active: boolean | null
   position: number | null
+  laborCost: boolean | null
   createdAt: Date | null
   updatedAt: Date | null
 }
@@ -51,6 +52,7 @@ export type ExpenseCategoryMaxAggregateOutputType = {
   name: string | null
   active: boolean | null
   position: number | null
+  laborCost: boolean | null
   createdAt: Date | null
   updatedAt: Date | null
 }
@@ -61,6 +63,7 @@ export type ExpenseCategoryCountAggregateOutputType = {
   name: number
   active: number
   position: number
+  laborCost: number
   createdAt: number
   updatedAt: number
   _all: number
@@ -81,6 +84,7 @@ export type ExpenseCategoryMinAggregateInputType = {
   name?: true
   active?: true
   position?: true
+  laborCost?: true
   createdAt?: true
   updatedAt?: true
 }
@@ -91,6 +95,7 @@ export type ExpenseCategoryMaxAggregateInputType = {
   name?: true
   active?: true
   position?: true
+  laborCost?: true
   createdAt?: true
   updatedAt?: true
 }
@@ -101,6 +106,7 @@ export type ExpenseCategoryCountAggregateInputType = {
   name?: true
   active?: true
   position?: true
+  laborCost?: true
   createdAt?: true
   updatedAt?: true
   _all?: true
@@ -198,6 +204,7 @@ export type ExpenseCategoryGroupByOutputType = {
   name: string
   active: boolean
   position: number
+  laborCost: boolean
   createdAt: Date
   updatedAt: Date
   _count: ExpenseCategoryCountAggregateOutputType | null
@@ -231,6 +238,7 @@ export type ExpenseCategoryWhereInput = {
   name?: Prisma.StringFilter<"ExpenseCategory"> | string
   active?: Prisma.BoolFilter<"ExpenseCategory"> | boolean
   position?: Prisma.IntFilter<"ExpenseCategory"> | number
+  laborCost?: Prisma.BoolFilter<"ExpenseCategory"> | boolean
   createdAt?: Prisma.DateTimeFilter<"ExpenseCategory"> | Date | string
   updatedAt?: Prisma.DateTimeFilter<"ExpenseCategory"> | Date | string
   expenses?: Prisma.ExpenseListRelationFilter
@@ -243,6 +251,7 @@ export type ExpenseCategoryOrderByWithRelationInput = {
   name?: Prisma.SortOrder
   active?: Prisma.SortOrder
   position?: Prisma.SortOrder
+  laborCost?: Prisma.SortOrder
   createdAt?: Prisma.SortOrder
   updatedAt?: Prisma.SortOrder
   expenses?: Prisma.ExpenseOrderByRelationAggregateInput
@@ -259,6 +268,7 @@ export type ExpenseCategoryWhereUniqueInput = Prisma.AtLeast<{
   name?: Prisma.StringFilter<"ExpenseCategory"> | string
   active?: Prisma.BoolFilter<"ExpenseCategory"> | boolean
   position?: Prisma.IntFilter<"ExpenseCategory"> | number
+  laborCost?: Prisma.BoolFilter<"ExpenseCategory"> | boolean
   createdAt?: Prisma.DateTimeFilter<"ExpenseCategory"> | Date | string
   updatedAt?: Prisma.DateTimeFilter<"ExpenseCategory"> | Date | string
   expenses?: Prisma.ExpenseListRelationFilter
@@ -271,6 +281,7 @@ export type ExpenseCategoryOrderByWithAggregationInput = {
   name?: Prisma.SortOrder
   active?: Prisma.SortOrder
   position?: Prisma.SortOrder
+  laborCost?: Prisma.SortOrder
   createdAt?: Prisma.SortOrder
   updatedAt?: Prisma.SortOrder
   _count?: Prisma.ExpenseCategoryCountOrderByAggregateInput
@@ -289,6 +300,7 @@ export type ExpenseCategoryScalarWhereWithAggregatesInput = {
   name?: Prisma.StringWithAggregatesFilter<"ExpenseCategory"> | string
   active?: Prisma.BoolWithAggregatesFilter<"ExpenseCategory"> | boolean
   position?: Prisma.IntWithAggregatesFilter<"ExpenseCategory"> | number
+  laborCost?: Prisma.BoolWithAggregatesFilter<"ExpenseCategory"> | boolean
   createdAt?: Prisma.DateTimeWithAggregatesFilter<"ExpenseCategory"> | Date | string
   updatedAt?: Prisma.DateTimeWithAggregatesFilter<"ExpenseCategory"> | Date | string
 }
@@ -299,6 +311,7 @@ export type ExpenseCategoryCreateInput = {
   name: string
   active?: boolean
   position?: number
+  laborCost?: boolean
   createdAt?: Date | string
   updatedAt?: Date | string
   expenses?: Prisma.ExpenseCreateNestedManyWithoutCategoryInput
@@ -311,6 +324,7 @@ export type ExpenseCategoryUncheckedCreateInput = {
   name: string
   active?: boolean
   position?: number
+  laborCost?: boolean
   createdAt?: Date | string
   updatedAt?: Date | string
   expenses?: Prisma.ExpenseUncheckedCreateNestedManyWithoutCategoryInput
@@ -323,6 +337,7 @@ export type ExpenseCategoryUpdateInput = {
   name?: Prisma.StringFieldUpdateOperationsInput | string
   active?: Prisma.BoolFieldUpdateOperationsInput | boolean
   position?: Prisma.IntFieldUpdateOperationsInput | number
+  laborCost?: Prisma.BoolFieldUpdateOperationsInput | boolean
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   expenses?: Prisma.ExpenseUpdateManyWithoutCategoryNestedInput
@@ -335,6 +350,7 @@ export type ExpenseCategoryUncheckedUpdateInput = {
   name?: Prisma.StringFieldUpdateOperationsInput | string
   active?: Prisma.BoolFieldUpdateOperationsInput | boolean
   position?: Prisma.IntFieldUpdateOperationsInput | number
+  laborCost?: Prisma.BoolFieldUpdateOperationsInput | boolean
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   expenses?: Prisma.ExpenseUncheckedUpdateManyWithoutCategoryNestedInput
@@ -347,6 +363,7 @@ export type ExpenseCategoryCreateManyInput = {
   name: string
   active?: boolean
   position?: number
+  laborCost?: boolean
   createdAt?: Date | string
   updatedAt?: Date | string
 }
@@ -357,6 +374,7 @@ export type ExpenseCategoryUpdateManyMutationInput = {
   name?: Prisma.StringFieldUpdateOperationsInput | string
   active?: Prisma.BoolFieldUpdateOperationsInput | boolean
   position?: Prisma.IntFieldUpdateOperationsInput | number
+  laborCost?: Prisma.BoolFieldUpdateOperationsInput | boolean
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
 }
@@ -367,6 +385,7 @@ export type ExpenseCategoryUncheckedUpdateManyInput = {
   name?: Prisma.StringFieldUpdateOperationsInput | string
   active?: Prisma.BoolFieldUpdateOperationsInput | boolean
   position?: Prisma.IntFieldUpdateOperationsInput | number
+  laborCost?: Prisma.BoolFieldUpdateOperationsInput | boolean
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
 }
@@ -382,6 +401,7 @@ export type ExpenseCategoryCountOrderByAggregateInput = {
   name?: Prisma.SortOrder
   active?: Prisma.SortOrder
   position?: Prisma.SortOrder
+  laborCost?: Prisma.SortOrder
   createdAt?: Prisma.SortOrder
   updatedAt?: Prisma.SortOrder
 }
@@ -396,6 +416,7 @@ export type ExpenseCategoryMaxOrderByAggregateInput = {
   name?: Prisma.SortOrder
   active?: Prisma.SortOrder
   position?: Prisma.SortOrder
+  laborCost?: Prisma.SortOrder
   createdAt?: Prisma.SortOrder
   updatedAt?: Prisma.SortOrder
 }
@@ -406,6 +427,7 @@ export type ExpenseCategoryMinOrderByAggregateInput = {
   name?: Prisma.SortOrder
   active?: Prisma.SortOrder
   position?: Prisma.SortOrder
+  laborCost?: Prisma.SortOrder
   createdAt?: Prisma.SortOrder
   updatedAt?: Prisma.SortOrder
 }
@@ -469,6 +491,7 @@ export type ExpenseCategoryCreateWithoutExpensesInput = {
   name: string
   active?: boolean
   position?: number
+  laborCost?: boolean
   createdAt?: Date | string
   updatedAt?: Date | string
   budgets?: Prisma.BudgetCreateNestedManyWithoutCategoryInput
@@ -480,6 +503,7 @@ export type ExpenseCategoryUncheckedCreateWithoutExpensesInput = {
   name: string
   active?: boolean
   position?: number
+  laborCost?: boolean
   createdAt?: Date | string
   updatedAt?: Date | string
   budgets?: Prisma.BudgetUncheckedCreateNestedManyWithoutCategoryInput
@@ -507,6 +531,7 @@ export type ExpenseCategoryUpdateWithoutExpensesInput = {
   name?: Prisma.StringFieldUpdateOperationsInput | string
   active?: Prisma.BoolFieldUpdateOperationsInput | boolean
   position?: Prisma.IntFieldUpdateOperationsInput | number
+  laborCost?: Prisma.BoolFieldUpdateOperationsInput | boolean
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   budgets?: Prisma.BudgetUpdateManyWithoutCategoryNestedInput
@@ -518,6 +543,7 @@ export type ExpenseCategoryUncheckedUpdateWithoutExpensesInput = {
   name?: Prisma.StringFieldUpdateOperationsInput | string
   active?: Prisma.BoolFieldUpdateOperationsInput | boolean
   position?: Prisma.IntFieldUpdateOperationsInput | number
+  laborCost?: Prisma.BoolFieldUpdateOperationsInput | boolean
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   budgets?: Prisma.BudgetUncheckedUpdateManyWithoutCategoryNestedInput
@@ -529,6 +555,7 @@ export type ExpenseCategoryCreateWithoutBudgetsInput = {
   name: string
   active?: boolean
   position?: number
+  laborCost?: boolean
   createdAt?: Date | string
   updatedAt?: Date | string
   expenses?: Prisma.ExpenseCreateNestedManyWithoutCategoryInput
@@ -540,6 +567,7 @@ export type ExpenseCategoryUncheckedCreateWithoutBudgetsInput = {
   name: string
   active?: boolean
   position?: number
+  laborCost?: boolean
   createdAt?: Date | string
   updatedAt?: Date | string
   expenses?: Prisma.ExpenseUncheckedCreateNestedManyWithoutCategoryInput
@@ -567,6 +595,7 @@ export type ExpenseCategoryUpdateWithoutBudgetsInput = {
   name?: Prisma.StringFieldUpdateOperationsInput | string
   active?: Prisma.BoolFieldUpdateOperationsInput | boolean
   position?: Prisma.IntFieldUpdateOperationsInput | number
+  laborCost?: Prisma.BoolFieldUpdateOperationsInput | boolean
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   expenses?: Prisma.ExpenseUpdateManyWithoutCategoryNestedInput
@@ -578,6 +607,7 @@ export type ExpenseCategoryUncheckedUpdateWithoutBudgetsInput = {
   name?: Prisma.StringFieldUpdateOperationsInput | string
   active?: Prisma.BoolFieldUpdateOperationsInput | boolean
   position?: Prisma.IntFieldUpdateOperationsInput | number
+  laborCost?: Prisma.BoolFieldUpdateOperationsInput | boolean
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   expenses?: Prisma.ExpenseUncheckedUpdateManyWithoutCategoryNestedInput
@@ -629,6 +659,7 @@ export type ExpenseCategorySelect<ExtArgs extends runtime.Types.Extensions.Inter
   name?: boolean
   active?: boolean
   position?: boolean
+  laborCost?: boolean
   createdAt?: boolean
   updatedAt?: boolean
   expenses?: boolean | Prisma.ExpenseCategory$expensesArgs<ExtArgs>
@@ -642,6 +673,7 @@ export type ExpenseCategorySelectCreateManyAndReturn<ExtArgs extends runtime.Typ
   name?: boolean
   active?: boolean
   position?: boolean
+  laborCost?: boolean
   createdAt?: boolean
   updatedAt?: boolean
 }, ExtArgs["result"]["expenseCategory"]>
@@ -652,6 +684,7 @@ export type ExpenseCategorySelectUpdateManyAndReturn<ExtArgs extends runtime.Typ
   name?: boolean
   active?: boolean
   position?: boolean
+  laborCost?: boolean
   createdAt?: boolean
   updatedAt?: boolean
 }, ExtArgs["result"]["expenseCategory"]>
@@ -662,11 +695,12 @@ export type ExpenseCategorySelectScalar = {
   name?: boolean
   active?: boolean
   position?: boolean
+  laborCost?: boolean
   createdAt?: boolean
   updatedAt?: boolean
 }
 
-export type ExpenseCategoryOmit<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetOmit<"id" | "organizationId" | "name" | "active" | "position" | "createdAt" | "updatedAt", ExtArgs["result"]["expenseCategory"]>
+export type ExpenseCategoryOmit<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetOmit<"id" | "organizationId" | "name" | "active" | "position" | "laborCost" | "createdAt" | "updatedAt", ExtArgs["result"]["expenseCategory"]>
 export type ExpenseCategoryInclude<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
   expenses?: boolean | Prisma.ExpenseCategory$expensesArgs<ExtArgs>
   budgets?: boolean | Prisma.ExpenseCategory$budgetsArgs<ExtArgs>
@@ -690,6 +724,11 @@ export type $ExpenseCategoryPayload<ExtArgs extends runtime.Types.Extensions.Int
      * Kolejność na liście (rosnąco).
      */
     position: number
+    /**
+     * Koszty pracy wpisywane jako wydatki, np. lista płac. Wynik po kosztach pracy pomija je w miesiącach z sumami
+     * z HiraHR, żeby nie liczyć ich dwa razy (ADR-0128).
+     */
+    laborCost: boolean
     createdAt: Date
     updatedAt: Date
   }, ExtArgs["result"]["expenseCategory"]>
@@ -1122,6 +1161,7 @@ export interface ExpenseCategoryFieldRefs {
   readonly name: Prisma.FieldRef<"ExpenseCategory", 'String'>
   readonly active: Prisma.FieldRef<"ExpenseCategory", 'Boolean'>
   readonly position: Prisma.FieldRef<"ExpenseCategory", 'Int'>
+  readonly laborCost: Prisma.FieldRef<"ExpenseCategory", 'Boolean'>
   readonly createdAt: Prisma.FieldRef<"ExpenseCategory", 'DateTime'>
   readonly updatedAt: Prisma.FieldRef<"ExpenseCategory", 'DateTime'>
 }

@@ -10,6 +10,7 @@ import * as expenseBudgetImpact from "@/app/api/v1/expenses/[id]/budget-impact/r
 import * as expenseDocumentById from "@/app/api/v1/expenses/[id]/documents/[documentId]/route";
 import * as expenseDocuments from "@/app/api/v1/expenses/[id]/documents/route";
 import * as expenseExchangeRate from "@/app/api/v1/expenses/[id]/exchange-rate/route";
+import * as expenseProject from "@/app/api/v1/expenses/[id]/project/route";
 import * as expenseReject from "@/app/api/v1/expenses/[id]/reject/route";
 import * as expenseById from "@/app/api/v1/expenses/[id]/route";
 import * as expenseSettle from "@/app/api/v1/expenses/[id]/settle/route";
@@ -29,6 +30,8 @@ import * as incomeExchangeRate from "@/app/api/v1/incomes/[id]/exchange-rate/rou
 import * as incomeById from "@/app/api/v1/incomes/[id]/route";
 import * as incomes from "@/app/api/v1/incomes/route";
 import * as me from "@/app/api/v1/me/route";
+import * as projects from "@/app/api/v1/projects/route";
+import * as reportLaborCosts from "@/app/api/v1/reports/labor-costs/route";
 import * as reportSummaryCsv from "@/app/api/v1/reports/summary.csv/route";
 import * as reportSummary from "@/app/api/v1/reports/summary/route";
 import * as settings from "@/app/api/v1/settings/route";
@@ -65,6 +68,7 @@ export const ROUTE_HANDLERS: Readonly<Record<string, NextRouteHandler>> = {
   "GET /api/v1/health": adapt(health.GET),
   "GET /api/v1/me": adapt(me.GET),
   "GET /api/v1/units": adapt(units.GET),
+  "GET /api/v1/projects": adapt(projects.GET),
   "GET /api/v1/expense-categories": adapt(expenseCategories.GET),
   "POST /api/v1/expense-categories": adapt(expenseCategories.POST),
   "PATCH /api/v1/expense-categories/{id}": adapt(expenseCategoryById.PATCH),
@@ -80,6 +84,7 @@ export const ROUTE_HANDLERS: Readonly<Record<string, NextRouteHandler>> = {
   "POST /api/v1/expenses/{id}/reject": adapt(expenseReject.POST),
   "POST /api/v1/expenses/{id}/settle": adapt(expenseSettle.POST),
   "PUT /api/v1/expenses/{id}/exchange-rate": adapt(expenseExchangeRate.PUT),
+  "PUT /api/v1/expenses/{id}/project": adapt(expenseProject.PUT),
   "POST /api/v1/expenses/{id}/documents": adapt(expenseDocuments.POST),
   "GET /api/v1/expenses/{id}/documents/{documentId}": adapt(expenseDocumentById.GET),
   "DELETE /api/v1/expenses/{id}/documents/{documentId}": adapt(expenseDocumentById.DELETE),
@@ -108,6 +113,7 @@ export const ROUTE_HANDLERS: Readonly<Record<string, NextRouteHandler>> = {
   "POST /api/v1/inbox/read-all": adapt(inboxReadAll.POST),
   "GET /api/v1/reports/summary": adapt(reportSummary.GET),
   "GET /api/v1/reports/summary.csv": adapt(reportSummaryCsv.GET),
+  "GET /api/v1/reports/labor-costs": adapt(reportLaborCosts.GET),
   "GET /api/v1/exports/accounting": adapt(exportsAccounting.GET),
   "GET /api/v1/settings": adapt(settings.GET),
   "PATCH /api/v1/settings": adapt(settings.PATCH),

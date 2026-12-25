@@ -88,6 +88,7 @@ export function capabilitiesFromSnapshot(snapshot: PermissionSnapshot): Capabili
     readBudgets: can(snapshot, keys["budgets.read"]),
     manageBudgets: can(snapshot, keys["budgets.manage"]),
     readReports: can(snapshot, keys["reports.read"]),
+    readLaborCosts: canReadLaborCosts(snapshot),
     manageSettings: canOrganizationWide(snapshot, keys["settings.manage"]),
   };
 }
@@ -102,6 +103,15 @@ export function canOrganizationWide(snapshot: PermissionSnapshot, permission: Fy
     snapshot.products.includes(FYNRAFINANCE_PERMISSIONS.product) &&
     scopeOf(snapshot, permission).type === "ORGANIZATION"
   );
+}
+
+/**
+ * Koszty pracy i rentowność projektów (ADR-0128). HiraHR podaje sumy dla całej firmy, a raport zestawia je
+ * z przychodami i wydatkami, więc potrzebne są oba uprawnienia, każde w zakresie całej firmy.
+ */
+export function canReadLaborCosts(snapshot: PermissionSnapshot): boolean {
+  const keys = FYNRAFINANCE_PERMISSIONS.keys;
+  return canOrganizationWide(snapshot, keys["labor_costs.read"]) && canOrganizationWide(snapshot, keys["reports.read"]);
 }
 
 /**

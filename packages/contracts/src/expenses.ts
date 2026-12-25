@@ -4,6 +4,7 @@
  */
 import { z } from "zod";
 import { PageCursor, PageLimit } from "./pagination.js";
+import { ProjectRef } from "./projects.js";
 
 /** Maksymalna kwota w najmniejszej jednostce waluty (poniżej 10^14 groszy, bezpieczna dla `number`). */
 export const MAX_EXPENSE_AMOUNT = 99_999_999_999_999;
@@ -115,6 +116,11 @@ export const ExpenseCategory = z.object({
   name: z.string(),
   active: z.boolean(),
   position: z.number().int(),
+  /**
+   * Koszty pracy wpisywane jako wydatki, np. lista płac. Wynik po kosztach pracy pomija je w miesiącach z sumami
+   * z HiraHR, żeby nie liczyć ich dwa razy (ADR-0128).
+   */
+  laborCost: z.boolean(),
   createdAt: z.string(),
   updatedAt: z.string(),
 });
@@ -131,6 +137,7 @@ export type ExpenseCategoriesQuery = z.infer<typeof ExpenseCategoriesQuery>;
 export const CreateExpenseCategoryInput = z.object({
   name: z.string().trim().min(1, "Podaj nazwę kategorii").max(80, "Nazwa może mieć maksymalnie 80 znaków"),
   position: z.number().int().min(0).max(10_000).optional(),
+  laborCost: z.boolean().optional(),
 });
 export type CreateExpenseCategoryInput = z.infer<typeof CreateExpenseCategoryInput>;
 
@@ -139,9 +146,10 @@ export const UpdateExpenseCategoryInput = z
     name: z.string().trim().min(1, "Podaj nazwę kategorii").max(80, "Nazwa może mieć maksymalnie 80 znaków").optional(),
     active: z.boolean().optional(),
     position: z.number().int().min(0).max(10_000).optional(),
+    laborCost: z.boolean().optional(),
   })
   .refine(
-    (value) => value.name !== undefined || value.active !== undefined || value.position !== undefined,
+    (value) => Object.values(value).some((entry) => entry !== undefined),
     "Podaj co najmniej jedno pole do zmiany",
   );
 export type UpdateExpenseCategoryInput = z.infer<typeof UpdateExpenseCategoryInput>;
@@ -268,6 +276,10 @@ export const RelatedExpense = z.object({
 export type RelatedExpense = z.infer<typeof RelatedExpense>;
 
 export const Expense = ExpenseListItem.extend({
+  /** Projekt z KivoTasks; `null` także wtedy, gdy zalogowana osoba nie może zobaczyć projektu (ADR-0128). */
+  project: ProjectRef.nullable(),
+  /** Czy osoba może wybrać projekt: `entries.manage` w jednostce złożonego wydatku. */
+  canSetProject: z.boolean(),
   /** Wydatki z fakturami, które poprawia ta korekta. */
   corrects: z.array(RelatedExpense),
   /** Korekty tej faktury. */

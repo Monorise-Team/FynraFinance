@@ -43,6 +43,14 @@ API FynraFinance działa pod ścieżką `/api/v1/*` na hoście `fynra.monorise.s
 - Wydatek ma pola `source`, `ksefNumber`, `correction` i `possibleDuplicate`, a karta dodatkowo powiązane wydatki. Przy fakturze za Monorise `accountId` jest `null`.
 - Zasady opisuje [monorise-invoices.md](monorise-invoices.md).
 
+## Koszty pracy i projekty (K-19)
+
+- `GET /api/v1/reports/labor-costs?period=&periodStart=&unitId=`: koszty pracy z HiraHR, wynik po nich i rentowność projektów; `labor_costs.read` i `reports.read` w zakresie całej firmy.
+- `GET /api/v1/projects`: projekty z KivoTasks do wyboru, bez zarchiwizowanych; `entries.manage`.
+- `PUT /api/v1/expenses/{id}/project`: projekt złożonego wydatku (`entries.manage` obejmuje jednostkę); `projectId: null` usuwa przypisanie. Przychód ma `projectId` w `POST` i `PATCH`.
+- Kategoria wydatków ma pole `laborCost`, a `GET /reports/summary` pole `laborCostsExcluded`.
+- Zasady opisuje [labor-costs.md](labor-costs.md).
+
 ## Trasy etapu 2b i 2c
 
 Wszystkie przez sesję BFF albo token Bearer.
@@ -93,8 +101,8 @@ Trasy logowania BFF (poza `/api/v1`, bez koperty JSON): `GET /api/auth/sign-in`,
 
 ## Kontrakty i klient
 
-- `packages/contracts`: wspólne schematy Zod (`expenses.ts`, `incomes.ts`, `budgets.ts`, `reports.ts`, `settings.ts`, `pagination.ts`, `index.ts`), `ApiErrorResponse`, `apiSuccessSchema`, `apiListSuccessSchema`, `Health`, `Capabilities`, `Me` oraz `permissions.ts`.
-- `packages/client`: `createClient({ baseUrl, getToken, fetch })` z metodami `session`, `units`, `categories`, `expenses` (z `budgetImpact`), `incomeCategories`, `incomes`, `budgets`, `inbox`, `reports` (z `summaryCsvUrl`) i `exports` (`accountingUrl`), rzucający `ApiError` przy odpowiedziach błędów i błędach sieci.
+- `packages/contracts`: wspólne schematy Zod (`expenses.ts`, `incomes.ts`, `budgets.ts`, `reports.ts`, `labor-costs.ts`, `projects.ts`, `settings.ts`, `pagination.ts`, `index.ts`), `ApiErrorResponse`, `apiSuccessSchema`, `apiListSuccessSchema`, `Health`, `Capabilities`, `Me` oraz `permissions.ts`.
+- `packages/client`: `createClient({ baseUrl, getToken, fetch })` z metodami `session`, `units`, `categories`, `expenses` (z `budgetImpact`), `incomeCategories`, `incomes`, `budgets`, `inbox`, `projects`, `reports` (z `laborCosts` i `summaryCsvUrl`) i `exports` (`accountingUrl`), rzucający `ApiError` przy odpowiedziach błędów i błędach sieci.
 
 ## Zestawy testów
 

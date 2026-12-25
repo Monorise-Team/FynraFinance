@@ -126,6 +126,7 @@ await defineProductContractTests({
     // Trasa BFF `/me` zwraca profil i capabilities nawet przed włączeniem FynraFinance i nie wymaga osobnego uprawnienia
     { method: "GET", path: "/api/v1/me", skipPermissionCheck: true, skipProductAccessCheck: true },
     { method: "GET", path: "/api/v1/units" },
+    { method: "GET", path: "/api/v1/projects" },
     { method: "GET", path: "/api/v1/expense-categories", skipPermissionCheck: true },
     { method: "POST", path: "/api/v1/expense-categories", body: { name: "Kategoria" } },
     { method: "PATCH", path: `/api/v1/expense-categories/${DUMMY_UUID_1}`, body: { name: "Zmieniona" } },
@@ -154,6 +155,12 @@ await defineProductContractTests({
       method: "PUT",
       path: `/api/v1/expenses/${DUMMY_UUID_1}/exchange-rate`,
       body: { rate: "4.3000", date: "2026-12-04" },
+      skipPermissionCheck: true,
+    },
+    {
+      method: "PUT",
+      path: `/api/v1/expenses/${DUMMY_UUID_1}/project`,
+      body: { projectId: null },
       skipPermissionCheck: true,
     },
     { method: "POST", path: `/api/v1/expenses/${DUMMY_UUID_1}/documents`, skipPermissionCheck: true },
@@ -212,6 +219,7 @@ await defineProductContractTests({
     { method: "POST", path: "/api/v1/inbox/read-all", skipPermissionCheck: true },
     { method: "GET", path: "/api/v1/reports/summary?period=MONTH&periodStart=2027-01-01" },
     { method: "GET", path: "/api/v1/reports/summary.csv?period=MONTH&periodStart=2027-01-01" },
+    { method: "GET", path: "/api/v1/reports/labor-costs?period=MONTH&periodStart=2027-01-01" },
     { method: "GET", path: "/api/v1/exports/accounting?month=2027-01" },
   ],
   openApi: () => buildOpenApiDocument(),
@@ -222,7 +230,13 @@ await defineProductContractTests({
       "downloadReportSummaryCsv",
       "exportAccountingMonth",
     ],
-    nonPaginatedOperations: ["listExpenseCategories", "listIncomeCategories", "listBudgets", "getExpenseBudgetImpact"],
+    nonPaginatedOperations: [
+      "listProjects",
+      "listExpenseCategories",
+      "listIncomeCategories",
+      "listBudgets",
+      "getExpenseBudgetImpact",
+    ],
   },
 });
 

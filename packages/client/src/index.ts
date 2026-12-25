@@ -35,13 +35,16 @@ import {
   type IncomeDocument,
   type IncomeListItem,
   type IncomeListQuery,
+  type LaborCostReport,
   type Me,
   type PaginatedResult,
+  type ProjectList,
   type AccountingExportQuery,
   type RejectExpenseInput,
   type ReportSummary,
   type ReportSummaryQuery,
   type SetExchangeRateInput,
+  type SetExpenseProjectInput,
   type UnitsDirectory,
   type UpdateBudgetInput,
   type UpdateCompanySettingsInput,
@@ -218,6 +221,10 @@ export function createClient({ baseUrl = "", getToken, fetch: fetchImpl = fetch 
     units: {
       list: () => request<UnitsDirectory>("GET", "/units"),
     },
+    projects: {
+      /** Projekty z KivoTasks do wyboru przy wydatku i przychodzie. */
+      list: () => request<ProjectList>("GET", "/projects"),
+    },
     settings: {
       get: () => request<CompanySettings>("GET", "/settings"),
       update: (input: UpdateCompanySettingsInput) => request<CompanySettings>("PATCH", "/settings", input),
@@ -246,6 +253,8 @@ export function createClient({ baseUrl = "", getToken, fetch: fetchImpl = fetch 
       settle: (id: string) => request<Expense>("POST", `/expenses/${encodeSegment(id)}/settle`),
       setExchangeRate: (id: string, input: SetExchangeRateInput) =>
         request<Expense>("PUT", `/expenses/${encodeSegment(id)}/exchange-rate`, input),
+      setProject: (id: string, input: SetExpenseProjectInput) =>
+        request<Expense>("PUT", `/expenses/${encodeSegment(id)}/project`, input),
       uploadDocument: (id: string, file: Blob, fileName: string) => {
         const formData = new FormData();
         formData.append("file", file, fileName);
@@ -311,6 +320,11 @@ export function createClient({ baseUrl = "", getToken, fetch: fetchImpl = fetch 
         request<ReportSummary>(
           "GET",
           `/reports/summary${buildQuery({ period: query.period, periodStart: query.periodStart, unitId: query.unitId })}`,
+        ),
+      laborCosts: (query: ReportSummaryQuery) =>
+        request<LaborCostReport>(
+          "GET",
+          `/reports/labor-costs${buildQuery({ period: query.period, periodStart: query.periodStart, unitId: query.unitId })}`,
         ),
       summaryCsvUrl: (query: ReportSummaryQuery) => reportSummaryCsvUrl(query, baseUrl),
     },
@@ -392,8 +406,16 @@ export {
   type IncomeLineInput,
   type IncomeListItem,
   type IncomeListQuery,
+  type LaborCostMonthRow,
+  type LaborCostProjectKind,
+  type LaborCostProjectRow,
+  type LaborCostReport,
+  type LaborCostTotals,
+  type LaborCostUnitRow,
   type Me,
   type PaginatedResult,
+  type ProjectList,
+  type ProjectRef,
   type AccountingExportQuery,
   type RejectExpenseInput,
   type RelatedExpense,
@@ -404,6 +426,7 @@ export {
   type ReportTotals,
   type ReportUnitRow,
   type SetExchangeRateInput,
+  type SetExpenseProjectInput,
   type Unit,
   type UnitsDirectory,
   type UpdateBudgetInput,

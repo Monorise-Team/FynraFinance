@@ -172,6 +172,7 @@ describe("uprawnienia FynraFinance z migawki MonoriseCore i pamięć podręczna"
       readBudgets: false,
       manageBudgets: false,
       readReports: false,
+      readLaborCosts: false,
       manageSettings: false,
     });
   });
@@ -197,6 +198,7 @@ describe("uprawnienia FynraFinance z migawki MonoriseCore i pamięć podręczna"
       readBudgets: false,
       manageBudgets: false,
       readReports: false,
+      readLaborCosts: false,
       manageSettings: false,
     });
 
@@ -256,6 +258,7 @@ describe("uprawnienia FynraFinance z migawki MonoriseCore i pamięć podręczna"
       readBudgets: false,
       manageBudgets: false,
       readReports: false,
+      readLaborCosts: false,
       manageSettings: false,
     });
 

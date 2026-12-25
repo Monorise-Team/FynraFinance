@@ -72,7 +72,10 @@ export const ModelName = {
   PersonRemovalFile: 'PersonRemovalFile',
   CompanyRemoval: 'CompanyRemoval',
   OrganizationSettings: 'OrganizationSettings',
-  MonoriseInvoiceImport: 'MonoriseInvoiceImport'
+  MonoriseInvoiceImport: 'MonoriseInvoiceImport',
+  KivotasksProject: 'KivotasksProject',
+  LaborCostPart: 'LaborCostPart',
+  LaborCostMonth: 'LaborCostMonth'
 } as const
 
 export type ModelName = (typeof ModelName)[keyof typeof ModelName]
@@ -128,6 +131,7 @@ export const ExpenseCategoryScalarFieldEnum = {
   name: 'name',
   active: 'active',
   position: 'position',
+  laborCost: 'laborCost',
   createdAt: 'createdAt',
   updatedAt: 'updatedAt'
 } as const
@@ -151,6 +155,7 @@ export const ExpenseScalarFieldEnum = {
   monoriseInvoiceId: 'monoriseInvoiceId',
   correction: 'correction',
   correctedInvoiceIds: 'correctedInvoiceIds',
+  projectId: 'projectId',
   description: 'description',
   currency: 'currency',
   exchangeRate: 'exchangeRate',
@@ -262,7 +267,8 @@ export const IncomeScalarFieldEnum = {
   createdByAccountId: 'createdByAccountId',
   updatedByAccountId: 'updatedByAccountId',
   createdAt: 'createdAt',
-  updatedAt: 'updatedAt'
+  updatedAt: 'updatedAt',
+  projectId: 'projectId'
 } as const
 
 export type IncomeScalarFieldEnum = (typeof IncomeScalarFieldEnum)[keyof typeof IncomeScalarFieldEnum]
@@ -411,12 +417,61 @@ export const MonoriseInvoiceImportScalarFieldEnum = {
 export type MonoriseInvoiceImportScalarFieldEnum = (typeof MonoriseInvoiceImportScalarFieldEnum)[keyof typeof MonoriseInvoiceImportScalarFieldEnum]
 
 
+export const KivotasksProjectScalarFieldEnum = {
+  organizationId: 'organizationId',
+  projectId: 'projectId',
+  name: 'name',
+  status: 'status',
+  archived: 'archived',
+  resourceVersion: 'resourceVersion',
+  createdAt: 'createdAt',
+  updatedAt: 'updatedAt'
+} as const
+
+export type KivotasksProjectScalarFieldEnum = (typeof KivotasksProjectScalarFieldEnum)[keyof typeof KivotasksProjectScalarFieldEnum]
+
+
+export const LaborCostPartScalarFieldEnum = {
+  organizationId: 'organizationId',
+  month: 'month',
+  revision: 'revision',
+  part: 'part',
+  data: 'data',
+  receivedAt: 'receivedAt'
+} as const
+
+export type LaborCostPartScalarFieldEnum = (typeof LaborCostPartScalarFieldEnum)[keyof typeof LaborCostPartScalarFieldEnum]
+
+
+export const LaborCostMonthScalarFieldEnum = {
+  organizationId: 'organizationId',
+  month: 'month',
+  revision: 'revision',
+  currency: 'currency',
+  amount: 'amount',
+  employeeCount: 'employeeCount',
+  missingCount: 'missingCount',
+  units: 'units',
+  projects: 'projects',
+  receivedAt: 'receivedAt'
+} as const
+
+export type LaborCostMonthScalarFieldEnum = (typeof LaborCostMonthScalarFieldEnum)[keyof typeof LaborCostMonthScalarFieldEnum]
+
+
 export const SortOrder = {
   asc: 'asc',
   desc: 'desc'
 } as const
 
 export type SortOrder = (typeof SortOrder)[keyof typeof SortOrder]
+
+
+export const JsonNullValueInput = {
+  JsonNull: JsonNull
+} as const
+
+export type JsonNullValueInput = (typeof JsonNullValueInput)[keyof typeof JsonNullValueInput]
 
 
 export const QueryMode = {
@@ -433,4 +488,13 @@ export const NullsOrder = {
 } as const
 
 export type NullsOrder = (typeof NullsOrder)[keyof typeof NullsOrder]
+
+
+export const JsonNullValueFilter = {
+  DbNull: DbNull,
+  JsonNull: JsonNull,
+  AnyNull: AnyNull
+} as const
+
+export type JsonNullValueFilter = (typeof JsonNullValueFilter)[keyof typeof JsonNullValueFilter]
 

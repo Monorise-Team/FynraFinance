@@ -25,6 +25,8 @@ import {
 } from "../budget-ui";
 import { formatMoney, orderUnitsAsTree } from "../expense-ui";
 import { itemsCountLabel, monthLabel, shareWidth, shortMonthLabel } from "../report-ui";
+import { LaborCostsReport } from "./LaborCostsReport";
+import { AmountCell, AmountTable, NameCell, ResultTile, Tile, resultClass } from "./report-parts";
 import { useLoad } from "./use-load";
 
 /** Lata do wyboru: trzy wstecz i bieżący (plus wybrany, gdy jest dalej). */
@@ -37,7 +39,8 @@ function yearOptions(selected: number): number[] {
 
 /**
  * Widok „Raporty”: przychody, koszty i wynik okresu netto w złotych, według jednostek (z zespołami),
- * kategorii i miesięcy, z plikiem CSV. Księgowość otwiera stąd eksport miesiąca dla biura rachunkowego.
+ * kategorii i miesięcy, z plikiem CSV. Księgowość otwiera stąd eksport miesiąca dla biura rachunkowego i widzi
+ * niżej koszty pracy z HiraHR oraz rentowność projektów.
  */
 export function ReportsView({
   client,
@@ -193,13 +196,37 @@ export function ReportsView({
             <Skeleton className="h-32" />
           </div>
         ) : null}
-        {summary ? <ReportContent summary={summary} periodName={periodName} /> : null}
+        {summary ? (
+          <ReportContent
+            summary={summary}
+            periodName={periodName}
+            laborCostsNote={
+              !summary.laborCostsExcluded
+                ? null
+                : capabilities.readLaborCosts
+                  ? "Wynik bez kosztów pracy z HiraHR. Razem z nimi jest w części „Koszty pracy”."
+                  : "Wynik bez kosztów pracy z HiraHR."
+            }
+          />
+        ) : null}
       </Card>
+      {capabilities.readLaborCosts ? (
+        <LaborCostsReport client={client} query={query} periodName={periodName} version={version} />
+      ) : null}
     </div>
   );
 }
 
-function ReportContent({ summary, periodName }: { summary: ReportSummary; periodName: string }) {
+function ReportContent({
+  summary,
+  periodName,
+  laborCostsNote,
+}: {
+  summary: ReportSummary;
+  periodName: string;
+  /** Dopisek, że raport nie obejmuje kosztów pracy z HiraHR (ADR-0128). */
+  laborCostsNote: string | null;
+}) {
   const { totals } = summary;
   const empty = totals.incomeAmount === 0 && totals.costAmount === 0 && totals.pendingCostAmount === 0;
   if (empty && totals.missingRateCount === 0) {
@@ -213,7 +240,7 @@ function ReportContent({ summary, periodName }: { summary: ReportSummary; period
   }
   return (
     <div className="flex flex-col gap-6">
-      <Totals totals={totals} periodName={periodName} />
+      <Totals totals={totals} periodName={periodName} laborCostsNote={laborCostsNote} />
       <UnitsTable rows={summary.units} />
       <div className="grid gap-6 lg:grid-cols-2">
         <CategoryBars title="Koszty według kategorii" rows={summary.costCategories} emptyText="Brak kosztów." />
@@ -224,23 +251,27 @@ function ReportContent({ summary, periodName }: { summary: ReportSummary; period
   );
 }
 
-function Totals({ totals, periodName }: { totals: ReportTotals; periodName: string }) {
-  const positive = totals.resultAmount >= 0;
+function Totals({
+  totals,
+  periodName,
+  laborCostsNote,
+}: {
+  totals: ReportTotals;
+  periodName: string;
+  laborCostsNote: string | null;
+}) {
   const notes = [
     totals.pendingCostAmount > 0
       ? `W akceptacji: ${formatMoney(totals.pendingCostAmount)} (niewliczone do kosztów)`
       : null,
+    laborCostsNote,
   ].filter(Boolean);
   return (
     <section className="flex flex-col gap-2" aria-label={`Podsumowanie: ${periodName}`}>
       <div className="grid gap-3 sm:grid-cols-3">
         <Tile label="Przychody" value={formatMoney(totals.incomeAmount)} />
         <Tile label="Koszty" value={formatMoney(totals.costAmount)} />
-        <Tile
-          label="Wynik"
-          value={`${positive && totals.resultAmount > 0 ? "+" : ""}${formatMoney(totals.resultAmount)}`}
-          tone={totals.resultAmount === 0 ? undefined : positive ? "success" : "danger"}
-        />
+        <ResultTile label="Wynik" amount={totals.resultAmount} />
       </div>
       {notes.length > 0 ? <p className="text-xs text-text-tertiary">{notes.join(" · ")}</p> : null}
       {totals.missingRateCount > 0 ? (
@@ -252,28 +283,6 @@ function Totals({ totals, periodName }: { totals: ReportTotals; periodName: stri
       ) : null}
     </section>
   );
-}
-
-function Tile({ label, value, tone }: { label: string; value: string; tone?: "success" | "danger" }) {
-  return (
-    <div className="flex flex-col gap-1 rounded-control border border-border-primary px-4 py-3">
-      <span className="text-xs tracking-wide text-text-tertiary uppercase">{label}</span>
-      <span
-        className={cn(
-          "text-lg font-semibold tabular-nums",
-          tone === "success" ? "text-success" : tone === "danger" ? "text-danger" : "text-text-primary",
-        )}
-      >
-        {value}
-      </span>
-    </div>
-  );
-}
-
-function resultClass(amount: number): string {
-  if (amount > 0) return "text-success";
-  if (amount < 0) return "text-danger";
-  return "text-text-secondary";
 }
 
 function UnitsTable({ rows }: { rows: readonly ReportUnitRow[] }) {
@@ -289,59 +298,26 @@ function UnitsTable({ rows }: { rows: readonly ReportUnitRow[] }) {
     <section className="flex flex-col gap-2">
       <h2 className="text-sm font-semibold text-text-primary">Jednostki</h2>
       <p className="text-xs text-text-tertiary">Kwoty jednostki razem z jej zespołami.</p>
-      <div className="-mx-2 overflow-x-auto">
-        <table className="w-full min-w-[32rem] text-sm">
-          <thead>
-            <tr className="text-left text-xs tracking-wide text-text-tertiary uppercase">
-              <th scope="col" className="px-2 py-1.5 font-medium">
-                Jednostka
-              </th>
-              <th scope="col" className="px-2 py-1.5 text-right font-medium">
-                Przychody
-              </th>
-              <th scope="col" className="px-2 py-1.5 text-right font-medium">
-                Koszty
-              </th>
-              <th scope="col" className="px-2 py-1.5 text-right font-medium">
-                Wynik
-              </th>
-            </tr>
-          </thead>
-          <tbody>
-            {shown.map((row) => (
-              <tr key={row.unitId ?? "none"} className="border-t border-border-soft">
-                <th
-                  scope="row"
-                  className="px-2 py-2 text-left font-normal text-text-primary"
-                  style={{ paddingLeft: `${0.5 + row.depth * 1}rem` }}
-                >
-                  <span className="flex flex-col">
-                    <span className={row.depth === 0 ? "font-medium" : undefined}>
-                      {row.unitId === null ? "Bez jednostki" : (row.unitName ?? "Jednostka")}
-                    </span>
-                    {row.total.pendingCostAmount > 0 ? (
-                      <span className="text-xs text-text-tertiary">
-                        w akceptacji {formatMoney(row.total.pendingCostAmount)}
-                      </span>
-                    ) : null}
-                  </span>
-                </th>
-                <td className="px-2 py-2 text-right text-text-primary tabular-nums">
-                  {formatMoney(row.total.incomeAmount)}
-                </td>
-                <td className="px-2 py-2 text-right text-text-primary tabular-nums">
-                  {formatMoney(row.total.costAmount)}
-                </td>
-                <td
-                  className={cn("px-2 py-2 text-right font-medium tabular-nums", resultClass(row.total.resultAmount))}
-                >
-                  {formatMoney(row.total.resultAmount)}
-                </td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
+      <AmountTable
+        caption="Przychody, koszty i wynik jednostek"
+        firstColumn="Jednostka"
+        columns={["Przychody", "Koszty", "Wynik"]}
+      >
+        {shown.map((row) => (
+          <tr key={row.unitId ?? "none"} className="border-t border-border-primary">
+            <NameCell
+              name={row.unitId === null ? "Bez jednostki" : (row.unitName ?? "Jednostka")}
+              depth={row.depth}
+              notes={[
+                row.total.pendingCostAmount > 0 ? `w akceptacji ${formatMoney(row.total.pendingCostAmount)}` : null,
+              ]}
+            />
+            <AmountCell amount={row.total.incomeAmount} />
+            <AmountCell amount={row.total.costAmount} />
+            <AmountCell amount={row.total.resultAmount} result />
+          </tr>
+        ))}
+      </AmountTable>
     </section>
   );
 }

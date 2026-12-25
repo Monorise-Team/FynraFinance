@@ -12,7 +12,7 @@ import { getObject, type FileStorage } from "./file-storage";
 
 /**
  * Część FynraFinance w eksporcie danych firmy (K-26, ADR-0120): kategorie, wydatki, przychody, budżety,
- * ostrzeżenia budżetów i dokumenty wszystkich osób. Nową tabelę w bazie dopisz tutaj albo do
+ * ostrzeżenia budżetów, sumy kosztów pracy i dokumenty wszystkich osób. Nową tabelę w bazie dopisz tutaj albo do
  * `NOT_EXPORTED_MODELS`; pilnuje tego test.
  */
 
@@ -28,6 +28,8 @@ export const EXPORTED_MODELS = [
   "IncomeDocument",
   "Budget",
   "BudgetAlert",
+  "KivotasksProject",
+  "LaborCostMonth",
   "OrganizationSettings",
 ] as const;
 
@@ -43,6 +45,7 @@ export const NOT_EXPORTED_MODELS: Readonly<Record<string, string>> = {
   PersonRemovalFile: "kolejka techniczna usuwania plików po usunięciu danych osoby",
   CompanyRemoval: "znacznik firmy, której dane już usunięto",
   MonoriseInvoiceImport: "kolejka techniczna; same faktury eksportuje Core",
+  LaborCostPart: "części miesiąca kosztów pracy, które czekają na komplet; pełne miesiące są w eksporcie",
 };
 
 export interface CollectOptions {

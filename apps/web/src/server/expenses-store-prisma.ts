@@ -28,6 +28,7 @@ import type {
   UpdateExchangeRateStoreInput,
   UpdateExpenseStoreInput,
 } from "./expenses-store";
+import { assertSelectableProject, PROJECT_SELECT, toProjectRef } from "./projects-service";
 import { claimStorage } from "./storage-limit";
 
 const MAX_CATEGORY_POSITION = 10_000;
@@ -41,6 +42,7 @@ function toCategoryDto(row: {
   name: string;
   active: boolean;
   position: number;
+  laborCost: boolean;
   createdAt: Date;
   updatedAt: Date;
 }): ExpenseCategory {
@@ -49,6 +51,7 @@ function toCategoryDto(row: {
     name: row.name,
     active: row.active,
     position: row.position,
+    laborCost: row.laborCost,
     createdAt: row.createdAt.toISOString(),
     updatedAt: row.updatedAt.toISOString(),
   };
@@ -122,13 +125,14 @@ function toEventRecord(row: {
 
 const EXPENSE_DETAIL_INCLUDE = {
   category: { select: { name: true, active: true } },
+  project: { select: PROJECT_SELECT },
   lines: { orderBy: { position: "asc" } },
   documents: { orderBy: [{ createdAt: "asc" }, { id: "asc" }] },
   events: { orderBy: [{ createdAt: "asc" }, { id: "asc" }] },
 } satisfies Prisma.ExpenseInclude;
 
 type ExpenseDetailRow = Prisma.ExpenseGetPayload<{ include: typeof EXPENSE_DETAIL_INCLUDE }>;
-type ExpenseListRow = Omit<ExpenseDetailRow, "documents" | "events">;
+type ExpenseListRow = Omit<ExpenseDetailRow, "project" | "documents" | "events">;
 
 function toExpenseListRecord(
   row: ExpenseListRow,
@@ -176,6 +180,7 @@ async function toExpenseDetailRecord(tx: Tx, row: ExpenseDetailRow): Promise<Exp
   return {
     ...toExpenseListRecord(row, row.documents.length, related.duplicates.length > 0),
     ...related,
+    project: toProjectRef(row.project),
     documents: row.documents.map(toDocumentRecord),
     events: row.events.map(toEventRecord),
   };
@@ -259,6 +264,7 @@ export const prismaExpensesStore: ExpensesStore = {
             organizationId: caller.organizationId,
             name: input.name,
             position,
+            ...(input.laborCost !== undefined ? { laborCost: input.laborCost } : {}),
           },
         });
         return toCategoryDto(created);
@@ -282,6 +288,7 @@ export const prismaExpensesStore: ExpensesStore = {
             ...(input.name !== undefined ? { name: input.name } : {}),
             ...(input.active !== undefined ? { active: input.active } : {}),
             ...(input.position !== undefined ? { position: input.position } : {}),
+            ...(input.laborCost !== undefined ? { laborCost: input.laborCost } : {}),
           },
         });
         return toCategoryDto(updated);
@@ -777,6 +784,17 @@ export const prismaExpensesStore: ExpensesStore = {
       });
 
       return fetchExpenseDetailOrThrow(tx, expenseId);
+    });
+  },
+
+  async setExpenseProject(caller, expense, projectId) {
+    return withUser(getDb(), caller, async (tx) => {
+      if (projectId) await assertSelectableProject(tx, projectId);
+      const updated = await tx.expense.updateMany({
+        where: { id: expense.id, unitId: expense.unitId, status: expense.status },
+        data: { projectId },
+      });
+      return updated.count === 0 ? null : fetchExpenseDetailOrThrow(tx, expense.id);
     });
   },
 

@@ -14,7 +14,7 @@ Zasad logowania, odczytu i dziennika pilnuje opcja `support` w `createWebAuth` (
 
 - Trzy uprawnienia z `support: true` w `packages/contracts/src/permissions.ts`: `expenses.read`, `budgets.read` i `reports.read`, w zakresie całej firmy.
 - Tylko trasy z `SUPPORT_ROUTES` w `routes.ts`: wydatki z wpływem na budżet, przychody, budżety, raport, kategorie i jednostki.
-- Zamknięte są pliki dokumentów, plik CSV raportu, eksport dla biura rachunkowego, skrzynka i ustawienia firmy. Na karcie wydatku widać nazwę pliku, ale nie da się go otworzyć.
+- Zamknięte są pliki dokumentów, plik CSV raportu, eksport dla biura rachunkowego, skrzynka, ustawienia firmy, koszty pracy i projekty ([labor-costs.md](labor-costs.md)). Na karcie wydatku widać nazwę pliku, ale nie da się go otworzyć.
 - Szkice widzi tylko autor, a czekające faktury za Monorise tylko osoba, która je uzupełnia, więc operator ich nie zobaczy.
 
 ## Dziennik firmy

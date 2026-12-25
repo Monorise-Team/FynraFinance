@@ -8,6 +8,7 @@ import {
   MONORISE_AUTHOR_NAME,
   RejectExpenseInput,
   SetExchangeRateInput,
+  SetExpenseProjectInput,
   UpdateExpenseCategoryInput,
   UpdateExpenseInput,
   type Expense,
@@ -76,6 +77,7 @@ import {
   canOrganizationWide,
   getPermissionSnapshot,
 } from "./permissions";
+import { visibleProject } from "./projects-service";
 import { checkStorage, reportStorageChange } from "./storage-limit";
 
 function queryParamsToRecord(searchParams: URLSearchParams): Record<string, string> {
@@ -261,6 +263,18 @@ function toRelatedExpenses(
     }));
 }
 
+/**
+ * Projekt wybiera osoba z `entries.manage` w jednostce wydatku, od jego złożenia (ADR-0128). Szkic widzi tylko autor,
+ * a odrzucony wydatek autor dopiero poprawia.
+ */
+function canSetExpenseProject(snapshot: PermissionSnapshot, expense: ExpenseListRecord): boolean {
+  return (
+    expense.status !== "DRAFT" &&
+    expense.status !== "REJECTED" &&
+    scopeCoversUnit(scopeOf(snapshot, FYNRAFINANCE_PERMISSIONS.keys["entries.manage"]), expense.unitId)
+  );
+}
+
 function toExpenseDto(
   record: ExpenseDetailRecord,
   caller: Caller,
@@ -271,6 +285,8 @@ function toExpenseDto(
   const item = toExpenseListItem(record, caller, snapshot, directory, unitNames);
   return {
     ...item,
+    project: visibleProject(snapshot, record.unitId, record.project),
+    canSetProject: canSetExpenseProject(snapshot, record),
     retainUntil: documentRetentionUntil(item.documentDate),
     corrects: toRelatedExpenses(record.corrects, caller, snapshot, directory),
     corrections: toRelatedExpenses(record.corrections, caller, snapshot, directory),
@@ -593,6 +609,28 @@ export async function updateExpense(
   if (!updated) {
     throw new ApiFailure(409, "CONFLICT", "Stan wydatku zmienił się w trakcie edycji");
   }
+  return hydrateExpense(updated, caller, snapshot);
+}
+
+/** `PUT /expenses/{id}/project`: projekt z KivoTasks, na którego koszt idzie wydatek. */
+export async function setExpenseProject(
+  caller: Caller,
+  expenseId: string,
+  raw: unknown,
+  store: ExpensesStore = prismaExpensesStore,
+): Promise<Expense> {
+  const { snapshot, expense } = await resolveVisibleExpense(store, caller, expenseId);
+  if (!scopeCoversUnit(scopeOf(snapshot, FYNRAFINANCE_PERMISSIONS.keys["entries.manage"]), expense.unitId)) {
+    throw new ApiFailure(403, "PERMISSION_DENIED", "Brak uprawnienia do wybierania projektu w tej jednostce");
+  }
+  const input = SetExpenseProjectInput.parse(raw);
+  if (!canSetExpenseProject(snapshot, expense)) {
+    throw new ApiFailure(409, "CONFLICT", "Projekt można wybrać dopiero po złożeniu wydatku");
+  }
+  if (input.projectId === (expense.project?.id ?? null)) return hydrateExpense(expense, caller, snapshot);
+
+  const updated = await store.setExpenseProject(caller, expense, input.projectId);
+  if (!updated) throw new ApiFailure(409, "CONFLICT", "Stan wydatku zmienił się w trakcie wybierania projektu");
   return hydrateExpense(updated, caller, snapshot);
 }
 

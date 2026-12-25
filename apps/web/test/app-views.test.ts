@@ -22,6 +22,7 @@ const NO_PERMISSIONS: Capabilities = {
   readBudgets: false,
   manageBudgets: false,
   readReports: false,
+  readLaborCosts: false,
   manageSettings: false,
 };
 

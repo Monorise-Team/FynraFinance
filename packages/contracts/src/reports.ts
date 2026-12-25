@@ -93,6 +93,11 @@ export const ReportSummary = z.object({
   incomeCategories: z.array(ReportCategoryRow),
   /** Każdy miesiąc okresu. */
   months: z.array(ReportMonthRow),
+  /**
+   * Firma ma za ten okres koszty pracy z HiraHR, a ten raport ich nie obejmuje (dopisek „bez kosztów pracy”).
+   * Razem z nimi liczy `LaborCostReport` dla osoby z `labor_costs.read` (ADR-0128).
+   */
+  laborCostsExcluded: z.boolean(),
 });
 export type ReportSummary = z.infer<typeof ReportSummary>;
 

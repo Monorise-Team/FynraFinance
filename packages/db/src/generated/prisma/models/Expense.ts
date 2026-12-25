@@ -53,6 +53,7 @@ export type ExpenseMinAggregateOutputType = {
   ksefNumber: string | null
   monoriseInvoiceId: string | null
   correction: boolean | null
+  projectId: string | null
   description: string | null
   currency: string | null
   exchangeRate: runtime.Decimal | null
@@ -85,6 +86,7 @@ export type ExpenseMaxAggregateOutputType = {
   ksefNumber: string | null
   monoriseInvoiceId: string | null
   correction: boolean | null
+  projectId: string | null
   description: string | null
   currency: string | null
   exchangeRate: runtime.Decimal | null
@@ -118,6 +120,7 @@ export type ExpenseCountAggregateOutputType = {
   monoriseInvoiceId: number
   correction: number
   correctedInvoiceIds: number
+  projectId: number
   description: number
   currency: number
   exchangeRate: number
@@ -160,6 +163,7 @@ export type ExpenseMinAggregateInputType = {
   ksefNumber?: true
   monoriseInvoiceId?: true
   correction?: true
+  projectId?: true
   description?: true
   currency?: true
   exchangeRate?: true
@@ -192,6 +196,7 @@ export type ExpenseMaxAggregateInputType = {
   ksefNumber?: true
   monoriseInvoiceId?: true
   correction?: true
+  projectId?: true
   description?: true
   currency?: true
   exchangeRate?: true
@@ -225,6 +230,7 @@ export type ExpenseCountAggregateInputType = {
   monoriseInvoiceId?: true
   correction?: true
   correctedInvoiceIds?: true
+  projectId?: true
   description?: true
   currency?: true
   exchangeRate?: true
@@ -345,6 +351,7 @@ export type ExpenseGroupByOutputType = {
   monoriseInvoiceId: string | null
   correction: boolean
   correctedInvoiceIds: string[]
+  projectId: string | null
   description: string | null
   currency: string
   exchangeRate: runtime.Decimal | null
@@ -401,6 +408,7 @@ export type ExpenseWhereInput = {
   monoriseInvoiceId?: Prisma.UuidNullableFilter<"Expense"> | string | null
   correction?: Prisma.BoolFilter<"Expense"> | boolean
   correctedInvoiceIds?: Prisma.StringNullableListFilter<"Expense">
+  projectId?: Prisma.UuidNullableFilter<"Expense"> | string | null
   description?: Prisma.StringNullableFilter<"Expense"> | string | null
   currency?: Prisma.StringFilter<"Expense"> | string
   exchangeRate?: Prisma.DecimalNullableFilter<"Expense"> | runtime.Decimal | runtime.DecimalJsLike | number | string | null
@@ -417,6 +425,7 @@ export type ExpenseWhereInput = {
   createdAt?: Prisma.DateTimeFilter<"Expense"> | Date | string
   updatedAt?: Prisma.DateTimeFilter<"Expense"> | Date | string
   category?: Prisma.XOR<Prisma.ExpenseCategoryNullableScalarRelationFilter, Prisma.ExpenseCategoryWhereInput> | null
+  project?: Prisma.XOR<Prisma.KivotasksProjectNullableScalarRelationFilter, Prisma.KivotasksProjectWhereInput> | null
   lines?: Prisma.ExpenseLineListRelationFilter
   documents?: Prisma.ExpenseDocumentListRelationFilter
   events?: Prisma.ExpenseEventListRelationFilter
@@ -438,6 +447,7 @@ export type ExpenseOrderByWithRelationInput = {
   monoriseInvoiceId?: Prisma.SortOrderInput | Prisma.SortOrder
   correction?: Prisma.SortOrder
   correctedInvoiceIds?: Prisma.SortOrder
+  projectId?: Prisma.SortOrderInput | Prisma.SortOrder
   description?: Prisma.SortOrderInput | Prisma.SortOrder
   currency?: Prisma.SortOrder
   exchangeRate?: Prisma.SortOrderInput | Prisma.SortOrder
@@ -454,6 +464,7 @@ export type ExpenseOrderByWithRelationInput = {
   createdAt?: Prisma.SortOrder
   updatedAt?: Prisma.SortOrder
   category?: Prisma.ExpenseCategoryOrderByWithRelationInput
+  project?: Prisma.KivotasksProjectOrderByWithRelationInput
   lines?: Prisma.ExpenseLineOrderByRelationAggregateInput
   documents?: Prisma.ExpenseDocumentOrderByRelationAggregateInput
   events?: Prisma.ExpenseEventOrderByRelationAggregateInput
@@ -480,6 +491,7 @@ export type ExpenseWhereUniqueInput = Prisma.AtLeast<{
   monoriseInvoiceId?: Prisma.UuidNullableFilter<"Expense"> | string | null
   correction?: Prisma.BoolFilter<"Expense"> | boolean
   correctedInvoiceIds?: Prisma.StringNullableListFilter<"Expense">
+  projectId?: Prisma.UuidNullableFilter<"Expense"> | string | null
   description?: Prisma.StringNullableFilter<"Expense"> | string | null
   currency?: Prisma.StringFilter<"Expense"> | string
   exchangeRate?: Prisma.DecimalNullableFilter<"Expense"> | runtime.Decimal | runtime.DecimalJsLike | number | string | null
@@ -496,6 +508,7 @@ export type ExpenseWhereUniqueInput = Prisma.AtLeast<{
   createdAt?: Prisma.DateTimeFilter<"Expense"> | Date | string
   updatedAt?: Prisma.DateTimeFilter<"Expense"> | Date | string
   category?: Prisma.XOR<Prisma.ExpenseCategoryNullableScalarRelationFilter, Prisma.ExpenseCategoryWhereInput> | null
+  project?: Prisma.XOR<Prisma.KivotasksProjectNullableScalarRelationFilter, Prisma.KivotasksProjectWhereInput> | null
   lines?: Prisma.ExpenseLineListRelationFilter
   documents?: Prisma.ExpenseDocumentListRelationFilter
   events?: Prisma.ExpenseEventListRelationFilter
@@ -517,6 +530,7 @@ export type ExpenseOrderByWithAggregationInput = {
   monoriseInvoiceId?: Prisma.SortOrderInput | Prisma.SortOrder
   correction?: Prisma.SortOrder
   correctedInvoiceIds?: Prisma.SortOrder
+  projectId?: Prisma.SortOrderInput | Prisma.SortOrder
   description?: Prisma.SortOrderInput | Prisma.SortOrder
   currency?: Prisma.SortOrder
   exchangeRate?: Prisma.SortOrderInput | Prisma.SortOrder
@@ -558,6 +572,7 @@ export type ExpenseScalarWhereWithAggregatesInput = {
   monoriseInvoiceId?: Prisma.UuidNullableWithAggregatesFilter<"Expense"> | string | null
   correction?: Prisma.BoolWithAggregatesFilter<"Expense"> | boolean
   correctedInvoiceIds?: Prisma.StringNullableListFilter<"Expense">
+  projectId?: Prisma.UuidNullableWithAggregatesFilter<"Expense"> | string | null
   description?: Prisma.StringNullableWithAggregatesFilter<"Expense"> | string | null
   currency?: Prisma.StringWithAggregatesFilter<"Expense"> | string
   exchangeRate?: Prisma.DecimalNullableWithAggregatesFilter<"Expense"> | runtime.Decimal | runtime.DecimalJsLike | number | string | null
@@ -605,6 +620,7 @@ export type ExpenseCreateInput = {
   createdAt?: Date | string
   updatedAt?: Date | string
   category?: Prisma.ExpenseCategoryCreateNestedOneWithoutExpensesInput
+  project?: Prisma.KivotasksProjectCreateNestedOneWithoutExpensesInput
   lines?: Prisma.ExpenseLineCreateNestedManyWithoutExpenseInput
   documents?: Prisma.ExpenseDocumentCreateNestedManyWithoutExpenseInput
   events?: Prisma.ExpenseEventCreateNestedManyWithoutExpenseInput
@@ -626,6 +642,7 @@ export type ExpenseUncheckedCreateInput = {
   monoriseInvoiceId?: string | null
   correction?: boolean
   correctedInvoiceIds?: Prisma.ExpenseCreatecorrectedInvoiceIdsInput | string[]
+  projectId?: string | null
   description?: string | null
   currency?: string
   exchangeRate?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
@@ -676,6 +693,7 @@ export type ExpenseUpdateInput = {
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   category?: Prisma.ExpenseCategoryUpdateOneWithoutExpensesNestedInput
+  project?: Prisma.KivotasksProjectUpdateOneWithoutExpensesNestedInput
   lines?: Prisma.ExpenseLineUpdateManyWithoutExpenseNestedInput
   documents?: Prisma.ExpenseDocumentUpdateManyWithoutExpenseNestedInput
   events?: Prisma.ExpenseEventUpdateManyWithoutExpenseNestedInput
@@ -697,6 +715,7 @@ export type ExpenseUncheckedUpdateInput = {
   monoriseInvoiceId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   correction?: Prisma.BoolFieldUpdateOperationsInput | boolean
   correctedInvoiceIds?: Prisma.ExpenseUpdatecorrectedInvoiceIdsInput | string[]
+  projectId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   description?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   currency?: Prisma.StringFieldUpdateOperationsInput | string
   exchangeRate?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
@@ -733,6 +752,7 @@ export type ExpenseCreateManyInput = {
   monoriseInvoiceId?: string | null
   correction?: boolean
   correctedInvoiceIds?: Prisma.ExpenseCreatecorrectedInvoiceIdsInput | string[]
+  projectId?: string | null
   description?: string | null
   currency?: string
   exchangeRate?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
@@ -797,6 +817,7 @@ export type ExpenseUncheckedUpdateManyInput = {
   monoriseInvoiceId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   correction?: Prisma.BoolFieldUpdateOperationsInput | boolean
   correctedInvoiceIds?: Prisma.ExpenseUpdatecorrectedInvoiceIdsInput | string[]
+  projectId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   description?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   currency?: Prisma.StringFieldUpdateOperationsInput | string
   exchangeRate?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
@@ -858,6 +879,7 @@ export type ExpenseCountOrderByAggregateInput = {
   monoriseInvoiceId?: Prisma.SortOrder
   correction?: Prisma.SortOrder
   correctedInvoiceIds?: Prisma.SortOrder
+  projectId?: Prisma.SortOrder
   description?: Prisma.SortOrder
   currency?: Prisma.SortOrder
   exchangeRate?: Prisma.SortOrder
@@ -894,6 +916,7 @@ export type ExpenseMaxOrderByAggregateInput = {
   ksefNumber?: Prisma.SortOrder
   monoriseInvoiceId?: Prisma.SortOrder
   correction?: Prisma.SortOrder
+  projectId?: Prisma.SortOrder
   description?: Prisma.SortOrder
   currency?: Prisma.SortOrder
   exchangeRate?: Prisma.SortOrder
@@ -926,6 +949,7 @@ export type ExpenseMinOrderByAggregateInput = {
   ksefNumber?: Prisma.SortOrder
   monoriseInvoiceId?: Prisma.SortOrder
   correction?: Prisma.SortOrder
+  projectId?: Prisma.SortOrder
   description?: Prisma.SortOrder
   currency?: Prisma.SortOrder
   exchangeRate?: Prisma.SortOrder
@@ -1073,6 +1097,48 @@ export type ExpenseUpdateOneRequiredWithoutEventsNestedInput = {
   update?: Prisma.XOR<Prisma.XOR<Prisma.ExpenseUpdateToOneWithWhereWithoutEventsInput, Prisma.ExpenseUpdateWithoutEventsInput>, Prisma.ExpenseUncheckedUpdateWithoutEventsInput>
 }
 
+export type ExpenseCreateNestedManyWithoutProjectInput = {
+  create?: Prisma.XOR<Prisma.ExpenseCreateWithoutProjectInput, Prisma.ExpenseUncheckedCreateWithoutProjectInput> | Prisma.ExpenseCreateWithoutProjectInput[] | Prisma.ExpenseUncheckedCreateWithoutProjectInput[]
+  connectOrCreate?: Prisma.ExpenseCreateOrConnectWithoutProjectInput | Prisma.ExpenseCreateOrConnectWithoutProjectInput[]
+  createMany?: Prisma.ExpenseCreateManyProjectInputEnvelope
+  connect?: Prisma.ExpenseWhereUniqueInput | Prisma.ExpenseWhereUniqueInput[]
+}
+
+export type ExpenseUncheckedCreateNestedManyWithoutProjectInput = {
+  create?: Prisma.XOR<Prisma.ExpenseCreateWithoutProjectInput, Prisma.ExpenseUncheckedCreateWithoutProjectInput> | Prisma.ExpenseCreateWithoutProjectInput[] | Prisma.ExpenseUncheckedCreateWithoutProjectInput[]
+  connectOrCreate?: Prisma.ExpenseCreateOrConnectWithoutProjectInput | Prisma.ExpenseCreateOrConnectWithoutProjectInput[]
+  createMany?: Prisma.ExpenseCreateManyProjectInputEnvelope
+  connect?: Prisma.ExpenseWhereUniqueInput | Prisma.ExpenseWhereUniqueInput[]
+}
+
+export type ExpenseUpdateManyWithoutProjectNestedInput = {
+  create?: Prisma.XOR<Prisma.ExpenseCreateWithoutProjectInput, Prisma.ExpenseUncheckedCreateWithoutProjectInput> | Prisma.ExpenseCreateWithoutProjectInput[] | Prisma.ExpenseUncheckedCreateWithoutProjectInput[]
+  connectOrCreate?: Prisma.ExpenseCreateOrConnectWithoutProjectInput | Prisma.ExpenseCreateOrConnectWithoutProjectInput[]
+  upsert?: Prisma.ExpenseUpsertWithWhereUniqueWithoutProjectInput | Prisma.ExpenseUpsertWithWhereUniqueWithoutProjectInput[]
+  createMany?: Prisma.ExpenseCreateManyProjectInputEnvelope
+  set?: Prisma.ExpenseWhereUniqueInput | Prisma.ExpenseWhereUniqueInput[]
+  disconnect?: Prisma.ExpenseWhereUniqueInput | Prisma.ExpenseWhereUniqueInput[]
+  delete?: Prisma.ExpenseWhereUniqueInput | Prisma.ExpenseWhereUniqueInput[]
+  connect?: Prisma.ExpenseWhereUniqueInput | Prisma.ExpenseWhereUniqueInput[]
+  update?: Prisma.ExpenseUpdateWithWhereUniqueWithoutProjectInput | Prisma.ExpenseUpdateWithWhereUniqueWithoutProjectInput[]
+  updateMany?: Prisma.ExpenseUpdateManyWithWhereWithoutProjectInput | Prisma.ExpenseUpdateManyWithWhereWithoutProjectInput[]
+  deleteMany?: Prisma.ExpenseScalarWhereInput | Prisma.ExpenseScalarWhereInput[]
+}
+
+export type ExpenseUncheckedUpdateManyWithoutProjectNestedInput = {
+  create?: Prisma.XOR<Prisma.ExpenseCreateWithoutProjectInput, Prisma.ExpenseUncheckedCreateWithoutProjectInput> | Prisma.ExpenseCreateWithoutProjectInput[] | Prisma.ExpenseUncheckedCreateWithoutProjectInput[]
+  connectOrCreate?: Prisma.ExpenseCreateOrConnectWithoutProjectInput | Prisma.ExpenseCreateOrConnectWithoutProjectInput[]
+  upsert?: Prisma.ExpenseUpsertWithWhereUniqueWithoutProjectInput | Prisma.ExpenseUpsertWithWhereUniqueWithoutProjectInput[]
+  createMany?: Prisma.ExpenseCreateManyProjectInputEnvelope
+  set?: Prisma.ExpenseWhereUniqueInput | Prisma.ExpenseWhereUniqueInput[]
+  disconnect?: Prisma.ExpenseWhereUniqueInput | Prisma.ExpenseWhereUniqueInput[]
+  delete?: Prisma.ExpenseWhereUniqueInput | Prisma.ExpenseWhereUniqueInput[]
+  connect?: Prisma.ExpenseWhereUniqueInput | Prisma.ExpenseWhereUniqueInput[]
+  update?: Prisma.ExpenseUpdateWithWhereUniqueWithoutProjectInput | Prisma.ExpenseUpdateWithWhereUniqueWithoutProjectInput[]
+  updateMany?: Prisma.ExpenseUpdateManyWithWhereWithoutProjectInput | Prisma.ExpenseUpdateManyWithWhereWithoutProjectInput[]
+  deleteMany?: Prisma.ExpenseScalarWhereInput | Prisma.ExpenseScalarWhereInput[]
+}
+
 export type ExpenseCreateWithoutCategoryInput = {
   id: string
   source?: $Enums.ExpenseSource
@@ -1102,6 +1168,7 @@ export type ExpenseCreateWithoutCategoryInput = {
   settledAt?: Date | string | null
   createdAt?: Date | string
   updatedAt?: Date | string
+  project?: Prisma.KivotasksProjectCreateNestedOneWithoutExpensesInput
   lines?: Prisma.ExpenseLineCreateNestedManyWithoutExpenseInput
   documents?: Prisma.ExpenseDocumentCreateNestedManyWithoutExpenseInput
   events?: Prisma.ExpenseEventCreateNestedManyWithoutExpenseInput
@@ -1121,6 +1188,7 @@ export type ExpenseUncheckedCreateWithoutCategoryInput = {
   monoriseInvoiceId?: string | null
   correction?: boolean
   correctedInvoiceIds?: Prisma.ExpenseCreatecorrectedInvoiceIdsInput | string[]
+  projectId?: string | null
   description?: string | null
   currency?: string
   exchangeRate?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
@@ -1186,6 +1254,7 @@ export type ExpenseScalarWhereInput = {
   monoriseInvoiceId?: Prisma.UuidNullableFilter<"Expense"> | string | null
   correction?: Prisma.BoolFilter<"Expense"> | boolean
   correctedInvoiceIds?: Prisma.StringNullableListFilter<"Expense">
+  projectId?: Prisma.UuidNullableFilter<"Expense"> | string | null
   description?: Prisma.StringNullableFilter<"Expense"> | string | null
   currency?: Prisma.StringFilter<"Expense"> | string
   exchangeRate?: Prisma.DecimalNullableFilter<"Expense"> | runtime.Decimal | runtime.DecimalJsLike | number | string | null
@@ -1233,6 +1302,7 @@ export type ExpenseCreateWithoutLinesInput = {
   createdAt?: Date | string
   updatedAt?: Date | string
   category?: Prisma.ExpenseCategoryCreateNestedOneWithoutExpensesInput
+  project?: Prisma.KivotasksProjectCreateNestedOneWithoutExpensesInput
   documents?: Prisma.ExpenseDocumentCreateNestedManyWithoutExpenseInput
   events?: Prisma.ExpenseEventCreateNestedManyWithoutExpenseInput
 }
@@ -1253,6 +1323,7 @@ export type ExpenseUncheckedCreateWithoutLinesInput = {
   monoriseInvoiceId?: string | null
   correction?: boolean
   correctedInvoiceIds?: Prisma.ExpenseCreatecorrectedInvoiceIdsInput | string[]
+  projectId?: string | null
   description?: string | null
   currency?: string
   exchangeRate?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
@@ -1318,6 +1389,7 @@ export type ExpenseUpdateWithoutLinesInput = {
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   category?: Prisma.ExpenseCategoryUpdateOneWithoutExpensesNestedInput
+  project?: Prisma.KivotasksProjectUpdateOneWithoutExpensesNestedInput
   documents?: Prisma.ExpenseDocumentUpdateManyWithoutExpenseNestedInput
   events?: Prisma.ExpenseEventUpdateManyWithoutExpenseNestedInput
 }
@@ -1338,6 +1410,7 @@ export type ExpenseUncheckedUpdateWithoutLinesInput = {
   monoriseInvoiceId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   correction?: Prisma.BoolFieldUpdateOperationsInput | boolean
   correctedInvoiceIds?: Prisma.ExpenseUpdatecorrectedInvoiceIdsInput | string[]
+  projectId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   description?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   currency?: Prisma.StringFieldUpdateOperationsInput | string
   exchangeRate?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
@@ -1387,6 +1460,7 @@ export type ExpenseCreateWithoutDocumentsInput = {
   createdAt?: Date | string
   updatedAt?: Date | string
   category?: Prisma.ExpenseCategoryCreateNestedOneWithoutExpensesInput
+  project?: Prisma.KivotasksProjectCreateNestedOneWithoutExpensesInput
   lines?: Prisma.ExpenseLineCreateNestedManyWithoutExpenseInput
   events?: Prisma.ExpenseEventCreateNestedManyWithoutExpenseInput
 }
@@ -1407,6 +1481,7 @@ export type ExpenseUncheckedCreateWithoutDocumentsInput = {
   monoriseInvoiceId?: string | null
   correction?: boolean
   correctedInvoiceIds?: Prisma.ExpenseCreatecorrectedInvoiceIdsInput | string[]
+  projectId?: string | null
   description?: string | null
   currency?: string
   exchangeRate?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
@@ -1472,6 +1547,7 @@ export type ExpenseUpdateWithoutDocumentsInput = {
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   category?: Prisma.ExpenseCategoryUpdateOneWithoutExpensesNestedInput
+  project?: Prisma.KivotasksProjectUpdateOneWithoutExpensesNestedInput
   lines?: Prisma.ExpenseLineUpdateManyWithoutExpenseNestedInput
   events?: Prisma.ExpenseEventUpdateManyWithoutExpenseNestedInput
 }
@@ -1492,6 +1568,7 @@ export type ExpenseUncheckedUpdateWithoutDocumentsInput = {
   monoriseInvoiceId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   correction?: Prisma.BoolFieldUpdateOperationsInput | boolean
   correctedInvoiceIds?: Prisma.ExpenseUpdatecorrectedInvoiceIdsInput | string[]
+  projectId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   description?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   currency?: Prisma.StringFieldUpdateOperationsInput | string
   exchangeRate?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
@@ -1541,6 +1618,7 @@ export type ExpenseCreateWithoutEventsInput = {
   createdAt?: Date | string
   updatedAt?: Date | string
   category?: Prisma.ExpenseCategoryCreateNestedOneWithoutExpensesInput
+  project?: Prisma.KivotasksProjectCreateNestedOneWithoutExpensesInput
   lines?: Prisma.ExpenseLineCreateNestedManyWithoutExpenseInput
   documents?: Prisma.ExpenseDocumentCreateNestedManyWithoutExpenseInput
 }
@@ -1561,6 +1639,7 @@ export type ExpenseUncheckedCreateWithoutEventsInput = {
   monoriseInvoiceId?: string | null
   correction?: boolean
   correctedInvoiceIds?: Prisma.ExpenseCreatecorrectedInvoiceIdsInput | string[]
+  projectId?: string | null
   description?: string | null
   currency?: string
   exchangeRate?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
@@ -1626,6 +1705,7 @@ export type ExpenseUpdateWithoutEventsInput = {
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   category?: Prisma.ExpenseCategoryUpdateOneWithoutExpensesNestedInput
+  project?: Prisma.KivotasksProjectUpdateOneWithoutExpensesNestedInput
   lines?: Prisma.ExpenseLineUpdateManyWithoutExpenseNestedInput
   documents?: Prisma.ExpenseDocumentUpdateManyWithoutExpenseNestedInput
 }
@@ -1646,6 +1726,7 @@ export type ExpenseUncheckedUpdateWithoutEventsInput = {
   monoriseInvoiceId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   correction?: Prisma.BoolFieldUpdateOperationsInput | boolean
   correctedInvoiceIds?: Prisma.ExpenseUpdatecorrectedInvoiceIdsInput | string[]
+  projectId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   description?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   currency?: Prisma.StringFieldUpdateOperationsInput | string
   exchangeRate?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
@@ -1665,6 +1746,102 @@ export type ExpenseUncheckedUpdateWithoutEventsInput = {
   documents?: Prisma.ExpenseDocumentUncheckedUpdateManyWithoutExpenseNestedInput
 }
 
+export type ExpenseCreateWithoutProjectInput = {
+  id: string
+  source?: $Enums.ExpenseSource
+  accountId?: string | null
+  employeeId?: string | null
+  unitId?: string | null
+  merchantName?: string | null
+  merchantTaxId?: string | null
+  documentNumber?: string | null
+  documentDate?: Date | string | null
+  ksefNumber?: string | null
+  monoriseInvoiceId?: string | null
+  correction?: boolean
+  correctedInvoiceIds?: Prisma.ExpenseCreatecorrectedInvoiceIdsInput | string[]
+  description?: string | null
+  currency?: string
+  exchangeRate?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  exchangeRateDate?: Date | string | null
+  exchangeRateTable?: string | null
+  exchangeRateSource?: $Enums.ExchangeRateSource | null
+  status?: $Enums.ExpenseStatus
+  submittedAt?: Date | string | null
+  decidedByAccountId?: string | null
+  decidedAt?: Date | string | null
+  rejectionReason?: string | null
+  settledByAccountId?: string | null
+  settledAt?: Date | string | null
+  createdAt?: Date | string
+  updatedAt?: Date | string
+  category?: Prisma.ExpenseCategoryCreateNestedOneWithoutExpensesInput
+  lines?: Prisma.ExpenseLineCreateNestedManyWithoutExpenseInput
+  documents?: Prisma.ExpenseDocumentCreateNestedManyWithoutExpenseInput
+  events?: Prisma.ExpenseEventCreateNestedManyWithoutExpenseInput
+}
+
+export type ExpenseUncheckedCreateWithoutProjectInput = {
+  id: string
+  source?: $Enums.ExpenseSource
+  accountId?: string | null
+  employeeId?: string | null
+  unitId?: string | null
+  categoryId?: string | null
+  merchantName?: string | null
+  merchantTaxId?: string | null
+  documentNumber?: string | null
+  documentDate?: Date | string | null
+  ksefNumber?: string | null
+  monoriseInvoiceId?: string | null
+  correction?: boolean
+  correctedInvoiceIds?: Prisma.ExpenseCreatecorrectedInvoiceIdsInput | string[]
+  description?: string | null
+  currency?: string
+  exchangeRate?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  exchangeRateDate?: Date | string | null
+  exchangeRateTable?: string | null
+  exchangeRateSource?: $Enums.ExchangeRateSource | null
+  status?: $Enums.ExpenseStatus
+  submittedAt?: Date | string | null
+  decidedByAccountId?: string | null
+  decidedAt?: Date | string | null
+  rejectionReason?: string | null
+  settledByAccountId?: string | null
+  settledAt?: Date | string | null
+  createdAt?: Date | string
+  updatedAt?: Date | string
+  lines?: Prisma.ExpenseLineUncheckedCreateNestedManyWithoutExpenseInput
+  documents?: Prisma.ExpenseDocumentUncheckedCreateNestedManyWithoutExpenseInput
+  events?: Prisma.ExpenseEventUncheckedCreateNestedManyWithoutExpenseInput
+}
+
+export type ExpenseCreateOrConnectWithoutProjectInput = {
+  where: Prisma.ExpenseWhereUniqueInput
+  create: Prisma.XOR<Prisma.ExpenseCreateWithoutProjectInput, Prisma.ExpenseUncheckedCreateWithoutProjectInput>
+}
+
+export type ExpenseCreateManyProjectInputEnvelope = {
+  data: Prisma.ExpenseCreateManyProjectInput | Prisma.ExpenseCreateManyProjectInput[]
+  skipDuplicates?: boolean
+}
+
+export type ExpenseUpsertWithWhereUniqueWithoutProjectInput = {
+  where: Prisma.ExpenseWhereUniqueInput
+  update: Prisma.XOR<Prisma.ExpenseUpdateWithoutProjectInput, Prisma.ExpenseUncheckedUpdateWithoutProjectInput>
+  create: Prisma.XOR<Prisma.ExpenseCreateWithoutProjectInput, Prisma.ExpenseUncheckedCreateWithoutProjectInput>
+}
+
+export type ExpenseUpdateWithWhereUniqueWithoutProjectInput = {
+  where: Prisma.ExpenseWhereUniqueInput
+  data: Prisma.XOR<Prisma.ExpenseUpdateWithoutProjectInput, Prisma.ExpenseUncheckedUpdateWithoutProjectInput>
+}
+
+export type ExpenseUpdateManyWithWhereWithoutProjectInput = {
+  where: Prisma.ExpenseScalarWhereInput
+  data: Prisma.XOR<Prisma.ExpenseUpdateManyMutationInput, Prisma.ExpenseUncheckedUpdateManyWithoutProjectInput>
+}
+
 export type ExpenseCreateManyCategoryInput = {
   id: string
   source?: $Enums.ExpenseSource
@@ -1679,6 +1856,7 @@ export type ExpenseCreateManyCategoryInput = {
   monoriseInvoiceId?: string | null
   correction?: boolean
   correctedInvoiceIds?: Prisma.ExpenseCreatecorrectedInvoiceIdsInput | string[]
+  projectId?: string | null
   description?: string | null
   currency?: string
   exchangeRate?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
@@ -1725,12 +1903,112 @@ export type ExpenseUpdateWithoutCategoryInput = {
   settledAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  project?: Prisma.KivotasksProjectUpdateOneWithoutExpensesNestedInput
   lines?: Prisma.ExpenseLineUpdateManyWithoutExpenseNestedInput
   documents?: Prisma.ExpenseDocumentUpdateManyWithoutExpenseNestedInput
   events?: Prisma.ExpenseEventUpdateManyWithoutExpenseNestedInput
 }
 
 export type ExpenseUncheckedUpdateWithoutCategoryInput = {
+  id?: Prisma.StringFieldUpdateOperationsInput | string
+  source?: Prisma.EnumExpenseSourceFieldUpdateOperationsInput | $Enums.ExpenseSource
+  accountId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  employeeId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  unitId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  merchantName?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  merchantTaxId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  documentNumber?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  documentDate?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  ksefNumber?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  monoriseInvoiceId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  correction?: Prisma.BoolFieldUpdateOperationsInput | boolean
+  correctedInvoiceIds?: Prisma.ExpenseUpdatecorrectedInvoiceIdsInput | string[]
+  projectId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  description?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  currency?: Prisma.StringFieldUpdateOperationsInput | string
+  exchangeRate?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  exchangeRateDate?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  exchangeRateTable?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  exchangeRateSource?: Prisma.NullableEnumExchangeRateSourceFieldUpdateOperationsInput | $Enums.ExchangeRateSource | null
+  status?: Prisma.EnumExpenseStatusFieldUpdateOperationsInput | $Enums.ExpenseStatus
+  submittedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  decidedByAccountId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  decidedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  rejectionReason?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  settledByAccountId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  settledAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  lines?: Prisma.ExpenseLineUncheckedUpdateManyWithoutExpenseNestedInput
+  documents?: Prisma.ExpenseDocumentUncheckedUpdateManyWithoutExpenseNestedInput
+  events?: Prisma.ExpenseEventUncheckedUpdateManyWithoutExpenseNestedInput
+}
+
+export type ExpenseUncheckedUpdateManyWithoutCategoryInput = {
+  id?: Prisma.StringFieldUpdateOperationsInput | string
+  source?: Prisma.EnumExpenseSourceFieldUpdateOperationsInput | $Enums.ExpenseSource
+  accountId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  employeeId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  unitId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  merchantName?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  merchantTaxId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  documentNumber?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  documentDate?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  ksefNumber?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  monoriseInvoiceId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  correction?: Prisma.BoolFieldUpdateOperationsInput | boolean
+  correctedInvoiceIds?: Prisma.ExpenseUpdatecorrectedInvoiceIdsInput | string[]
+  projectId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  description?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  currency?: Prisma.StringFieldUpdateOperationsInput | string
+  exchangeRate?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  exchangeRateDate?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  exchangeRateTable?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  exchangeRateSource?: Prisma.NullableEnumExchangeRateSourceFieldUpdateOperationsInput | $Enums.ExchangeRateSource | null
+  status?: Prisma.EnumExpenseStatusFieldUpdateOperationsInput | $Enums.ExpenseStatus
+  submittedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  decidedByAccountId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  decidedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  rejectionReason?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  settledByAccountId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  settledAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+}
+
+export type ExpenseCreateManyProjectInput = {
+  id: string
+  source?: $Enums.ExpenseSource
+  accountId?: string | null
+  employeeId?: string | null
+  unitId?: string | null
+  categoryId?: string | null
+  merchantName?: string | null
+  merchantTaxId?: string | null
+  documentNumber?: string | null
+  documentDate?: Date | string | null
+  ksefNumber?: string | null
+  monoriseInvoiceId?: string | null
+  correction?: boolean
+  correctedInvoiceIds?: Prisma.ExpenseCreatecorrectedInvoiceIdsInput | string[]
+  description?: string | null
+  currency?: string
+  exchangeRate?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  exchangeRateDate?: Date | string | null
+  exchangeRateTable?: string | null
+  exchangeRateSource?: $Enums.ExchangeRateSource | null
+  status?: $Enums.ExpenseStatus
+  submittedAt?: Date | string | null
+  decidedByAccountId?: string | null
+  decidedAt?: Date | string | null
+  rejectionReason?: string | null
+  settledByAccountId?: string | null
+  settledAt?: Date | string | null
+  createdAt?: Date | string
+  updatedAt?: Date | string
+}
+
+export type ExpenseUpdateWithoutProjectInput = {
   id?: Prisma.StringFieldUpdateOperationsInput | string
   source?: Prisma.EnumExpenseSourceFieldUpdateOperationsInput | $Enums.ExpenseSource
   accountId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -1759,17 +2037,54 @@ export type ExpenseUncheckedUpdateWithoutCategoryInput = {
   settledAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
-  lines?: Prisma.ExpenseLineUncheckedUpdateManyWithoutExpenseNestedInput
-  documents?: Prisma.ExpenseDocumentUncheckedUpdateManyWithoutExpenseNestedInput
-  events?: Prisma.ExpenseEventUncheckedUpdateManyWithoutExpenseNestedInput
+  category?: Prisma.ExpenseCategoryUpdateOneWithoutExpensesNestedInput
+  lines?: Prisma.ExpenseLineUpdateManyWithoutExpenseNestedInput
+  documents?: Prisma.ExpenseDocumentUpdateManyWithoutExpenseNestedInput
+  events?: Prisma.ExpenseEventUpdateManyWithoutExpenseNestedInput
 }
 
-export type ExpenseUncheckedUpdateManyWithoutCategoryInput = {
+export type ExpenseUncheckedUpdateWithoutProjectInput = {
   id?: Prisma.StringFieldUpdateOperationsInput | string
   source?: Prisma.EnumExpenseSourceFieldUpdateOperationsInput | $Enums.ExpenseSource
   accountId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   employeeId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   unitId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  categoryId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  merchantName?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  merchantTaxId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  documentNumber?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  documentDate?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  ksefNumber?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  monoriseInvoiceId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  correction?: Prisma.BoolFieldUpdateOperationsInput | boolean
+  correctedInvoiceIds?: Prisma.ExpenseUpdatecorrectedInvoiceIdsInput | string[]
+  description?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  currency?: Prisma.StringFieldUpdateOperationsInput | string
+  exchangeRate?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  exchangeRateDate?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  exchangeRateTable?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  exchangeRateSource?: Prisma.NullableEnumExchangeRateSourceFieldUpdateOperationsInput | $Enums.ExchangeRateSource | null
+  status?: Prisma.EnumExpenseStatusFieldUpdateOperationsInput | $Enums.ExpenseStatus
+  submittedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  decidedByAccountId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  decidedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  rejectionReason?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  settledByAccountId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  settledAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  lines?: Prisma.ExpenseLineUncheckedUpdateManyWithoutExpenseNestedInput
+  documents?: Prisma.ExpenseDocumentUncheckedUpdateManyWithoutExpenseNestedInput
+  events?: Prisma.ExpenseEventUncheckedUpdateManyWithoutExpenseNestedInput
+}
+
+export type ExpenseUncheckedUpdateManyWithoutProjectInput = {
+  id?: Prisma.StringFieldUpdateOperationsInput | string
+  source?: Prisma.EnumExpenseSourceFieldUpdateOperationsInput | $Enums.ExpenseSource
+  accountId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  employeeId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  unitId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  categoryId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   merchantName?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   merchantTaxId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   documentNumber?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -1860,6 +2175,7 @@ export type ExpenseSelect<ExtArgs extends runtime.Types.Extensions.InternalArgs 
   monoriseInvoiceId?: boolean
   correction?: boolean
   correctedInvoiceIds?: boolean
+  projectId?: boolean
   description?: boolean
   currency?: boolean
   exchangeRate?: boolean
@@ -1876,6 +2192,7 @@ export type ExpenseSelect<ExtArgs extends runtime.Types.Extensions.InternalArgs 
   createdAt?: boolean
   updatedAt?: boolean
   category?: boolean | Prisma.Expense$categoryArgs<ExtArgs>
+  project?: boolean | Prisma.Expense$projectArgs<ExtArgs>
   lines?: boolean | Prisma.Expense$linesArgs<ExtArgs>
   documents?: boolean | Prisma.Expense$documentsArgs<ExtArgs>
   events?: boolean | Prisma.Expense$eventsArgs<ExtArgs>
@@ -1898,6 +2215,7 @@ export type ExpenseSelectCreateManyAndReturn<ExtArgs extends runtime.Types.Exten
   monoriseInvoiceId?: boolean
   correction?: boolean
   correctedInvoiceIds?: boolean
+  projectId?: boolean
   description?: boolean
   currency?: boolean
   exchangeRate?: boolean
@@ -1914,6 +2232,7 @@ export type ExpenseSelectCreateManyAndReturn<ExtArgs extends runtime.Types.Exten
   createdAt?: boolean
   updatedAt?: boolean
   category?: boolean | Prisma.Expense$categoryArgs<ExtArgs>
+  project?: boolean | Prisma.Expense$projectArgs<ExtArgs>
 }, ExtArgs["result"]["expense"]>
 
 export type ExpenseSelectUpdateManyAndReturn<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetSelect<{
@@ -1932,6 +2251,7 @@ export type ExpenseSelectUpdateManyAndReturn<ExtArgs extends runtime.Types.Exten
   monoriseInvoiceId?: boolean
   correction?: boolean
   correctedInvoiceIds?: boolean
+  projectId?: boolean
   description?: boolean
   currency?: boolean
   exchangeRate?: boolean
@@ -1948,6 +2268,7 @@ export type ExpenseSelectUpdateManyAndReturn<ExtArgs extends runtime.Types.Exten
   createdAt?: boolean
   updatedAt?: boolean
   category?: boolean | Prisma.Expense$categoryArgs<ExtArgs>
+  project?: boolean | Prisma.Expense$projectArgs<ExtArgs>
 }, ExtArgs["result"]["expense"]>
 
 export type ExpenseSelectScalar = {
@@ -1966,6 +2287,7 @@ export type ExpenseSelectScalar = {
   monoriseInvoiceId?: boolean
   correction?: boolean
   correctedInvoiceIds?: boolean
+  projectId?: boolean
   description?: boolean
   currency?: boolean
   exchangeRate?: boolean
@@ -1983,9 +2305,10 @@ export type ExpenseSelectScalar = {
   updatedAt?: boolean
 }
 
-export type ExpenseOmit<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetOmit<"id" | "organizationId" | "source" | "accountId" | "employeeId" | "unitId" | "categoryId" | "merchantName" | "merchantTaxId" | "documentNumber" | "documentDate" | "ksefNumber" | "monoriseInvoiceId" | "correction" | "correctedInvoiceIds" | "description" | "currency" | "exchangeRate" | "exchangeRateDate" | "exchangeRateTable" | "exchangeRateSource" | "status" | "submittedAt" | "decidedByAccountId" | "decidedAt" | "rejectionReason" | "settledByAccountId" | "settledAt" | "createdAt" | "updatedAt", ExtArgs["result"]["expense"]>
+export type ExpenseOmit<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetOmit<"id" | "organizationId" | "source" | "accountId" | "employeeId" | "unitId" | "categoryId" | "merchantName" | "merchantTaxId" | "documentNumber" | "documentDate" | "ksefNumber" | "monoriseInvoiceId" | "correction" | "correctedInvoiceIds" | "projectId" | "description" | "currency" | "exchangeRate" | "exchangeRateDate" | "exchangeRateTable" | "exchangeRateSource" | "status" | "submittedAt" | "decidedByAccountId" | "decidedAt" | "rejectionReason" | "settledByAccountId" | "settledAt" | "createdAt" | "updatedAt", ExtArgs["result"]["expense"]>
 export type ExpenseInclude<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
   category?: boolean | Prisma.Expense$categoryArgs<ExtArgs>
+  project?: boolean | Prisma.Expense$projectArgs<ExtArgs>
   lines?: boolean | Prisma.Expense$linesArgs<ExtArgs>
   documents?: boolean | Prisma.Expense$documentsArgs<ExtArgs>
   events?: boolean | Prisma.Expense$eventsArgs<ExtArgs>
@@ -1993,15 +2316,18 @@ export type ExpenseInclude<ExtArgs extends runtime.Types.Extensions.InternalArgs
 }
 export type ExpenseIncludeCreateManyAndReturn<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
   category?: boolean | Prisma.Expense$categoryArgs<ExtArgs>
+  project?: boolean | Prisma.Expense$projectArgs<ExtArgs>
 }
 export type ExpenseIncludeUpdateManyAndReturn<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
   category?: boolean | Prisma.Expense$categoryArgs<ExtArgs>
+  project?: boolean | Prisma.Expense$projectArgs<ExtArgs>
 }
 
 export type $ExpensePayload<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
   name: "Expense"
   objects: {
     category: Prisma.$ExpenseCategoryPayload<ExtArgs> | null
+    project: Prisma.$KivotasksProjectPayload<ExtArgs> | null
     lines: Prisma.$ExpenseLinePayload<ExtArgs>[]
     documents: Prisma.$ExpenseDocumentPayload<ExtArgs>[]
     events: Prisma.$ExpenseEventPayload<ExtArgs>[]
@@ -2047,6 +2373,10 @@ export type $ExpensePayload<ExtArgs extends runtime.Types.Extensions.InternalArg
      * Poprawiane faktury w Core (`monorise_invoice_id` ich wydatków); bez klucza obcego, bo wydatku może nie być.
      */
     correctedInvoiceIds: string[]
+    /**
+     * Projekt z KivoTasks (ADR-0128). Wybiera go osoba z `entries.manage`, reszta go nie widzi.
+     */
+    projectId: string | null
     description: string | null
     /**
      * Kod waluty ISO 4217, np. PLN, EUR.
@@ -2472,6 +2802,7 @@ readonly fields: ExpenseFieldRefs;
 export interface Prisma__ExpenseClient<T, Null = never, ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs, GlobalOmitOptions = {}> extends Prisma.PrismaPromise<T> {
   readonly [Symbol.toStringTag]: "PrismaPromise"
   category<T extends Prisma.Expense$categoryArgs<ExtArgs> = {}>(args?: Prisma.Subset<T, Prisma.Expense$categoryArgs<ExtArgs>>): Prisma.Prisma__ExpenseCategoryClient<runtime.Types.Result.GetResult<Prisma.$ExpenseCategoryPayload<ExtArgs>, T, "findUniqueOrThrow", GlobalOmitOptions> | null, null, ExtArgs, GlobalOmitOptions>
+  project<T extends Prisma.Expense$projectArgs<ExtArgs> = {}>(args?: Prisma.Subset<T, Prisma.Expense$projectArgs<ExtArgs>>): Prisma.Prisma__KivotasksProjectClient<runtime.Types.Result.GetResult<Prisma.$KivotasksProjectPayload<ExtArgs>, T, "findUniqueOrThrow", GlobalOmitOptions> | null, null, ExtArgs, GlobalOmitOptions>
   lines<T extends Prisma.Expense$linesArgs<ExtArgs> = {}>(args?: Prisma.Subset<T, Prisma.Expense$linesArgs<ExtArgs>>): Prisma.PrismaPromise<runtime.Types.Result.GetResult<Prisma.$ExpenseLinePayload<ExtArgs>, T, "findMany", GlobalOmitOptions> | Null>
   documents<T extends Prisma.Expense$documentsArgs<ExtArgs> = {}>(args?: Prisma.Subset<T, Prisma.Expense$documentsArgs<ExtArgs>>): Prisma.PrismaPromise<runtime.Types.Result.GetResult<Prisma.$ExpenseDocumentPayload<ExtArgs>, T, "findMany", GlobalOmitOptions> | Null>
   events<T extends Prisma.Expense$eventsArgs<ExtArgs> = {}>(args?: Prisma.Subset<T, Prisma.Expense$eventsArgs<ExtArgs>>): Prisma.PrismaPromise<runtime.Types.Result.GetResult<Prisma.$ExpenseEventPayload<ExtArgs>, T, "findMany", GlobalOmitOptions> | Null>
@@ -2519,6 +2850,7 @@ export interface ExpenseFieldRefs {
   readonly monoriseInvoiceId: Prisma.FieldRef<"Expense", 'String'>
   readonly correction: Prisma.FieldRef<"Expense", 'Boolean'>
   readonly correctedInvoiceIds: Prisma.FieldRef<"Expense", 'String[]'>
+  readonly projectId: Prisma.FieldRef<"Expense", 'String'>
   readonly description: Prisma.FieldRef<"Expense", 'String'>
   readonly currency: Prisma.FieldRef<"Expense", 'String'>
   readonly exchangeRate: Prisma.FieldRef<"Expense", 'Decimal'>
@@ -2951,6 +3283,25 @@ export type Expense$categoryArgs<ExtArgs extends runtime.Types.Extensions.Intern
    */
   include?: Prisma.ExpenseCategoryInclude<ExtArgs> | null
   where?: Prisma.ExpenseCategoryWhereInput
+}
+
+/**
+ * Expense.project
+ */
+export type Expense$projectArgs<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
+  /**
+   * Select specific fields to fetch from the KivotasksProject
+   */
+  select?: Prisma.KivotasksProjectSelect<ExtArgs> | null
+  /**
+   * Omit specific fields from the KivotasksProject
+   */
+  omit?: Prisma.KivotasksProjectOmit<ExtArgs> | null
+  /**
+   * Choose, which related nodes to fetch as well
+   */
+  include?: Prisma.KivotasksProjectInclude<ExtArgs> | null
+  where?: Prisma.KivotasksProjectWhereInput
 }
 
 /**

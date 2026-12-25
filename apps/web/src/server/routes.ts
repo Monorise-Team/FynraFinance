@@ -37,14 +37,17 @@ import {
   IncomeCategory,
   IncomeDocument,
   IncomeList,
+  LaborCostReport,
   Me,
   PageCursor,
   PageLimit,
+  ProjectList,
   RejectExpenseInput,
   ReportSummary,
   ReportSummaryQuery,
   AccountingExportQuery,
   SetExchangeRateInput,
+  SetExpenseProjectInput,
   UnitsDirectory,
   UpdateBudgetInput,
   UpdateCompanySettingsInput,
@@ -64,6 +67,7 @@ export type RouteTag =
   | "System"
   | "Session"
   | "Units"
+  | "Projects"
   | "ExpenseCategories"
   | "Expenses"
   | "ExpenseDocuments"
@@ -93,6 +97,7 @@ export const TAGS: readonly TagDefinition[] = [
   { name: "System", description: "Stan usługi FynraFinance." },
   { name: "Session", description: "Dane zalogowanej osoby, firmy i możliwości widoczne w przeglądarce (BFF)." },
   { name: "Units", description: "Jednostki firmy z MonoriseCore (miejsca powstawania kosztów)." },
+  { name: "Projects", description: "Projekty z KivoTasks do wyboru przy wydatkach i przychodach." },
   { name: "ExpenseCategories", description: "Kategorie wydatków firmy." },
   { name: "Expenses", description: "Wydatki, obieg akceptacji, rozliczenia i kursy walut." },
   { name: "ExpenseDocuments", description: "Dokumenty (faktury i paragony) przypisane do wydatków." },
@@ -323,6 +328,29 @@ export const ROUTES = {
     dataSchema: UnitsDirectory,
     responseSchemaName: "UnitsDirectoryResponse",
     responseDescription: "Lista aktywnych jednostek firmy oraz jednostki przypisane do osoby.",
+    errors: {
+      401: ["UNAUTHENTICATED"],
+      403: ["PRODUCT_ACCESS_REQUIRED", "PERMISSION_DENIED"],
+      500: ["INTERNAL_ERROR"],
+      503: ["INTERNAL_ERROR"],
+    },
+  },
+  listProjects: {
+    method: "GET",
+    path: `${API_PREFIX}/projects`,
+    operationId: "listProjects",
+    tag: "Projects",
+    summary: "Projekty do wyboru przy wydatku i przychodzie",
+    description:
+      "Wymaga `fynrafinance.entries.manage` w dowolnej jednostce. Zwraca niezarchiwizowane projekty z KivoTasks " +
+      "alfabetycznie; firma bez KivoTasks dostaje pustą listę.",
+    auth: "user",
+    successStatus: 200,
+    envelope: true,
+    dataSchemaName: "ProjectList",
+    dataSchema: ProjectList,
+    responseSchemaName: "ProjectListResponse",
+    responseDescription: "Projekty z KivoTasks.",
     errors: {
       401: ["UNAUTHENTICATED"],
       403: ["PRODUCT_ACCESS_REQUIRED", "PERMISSION_DENIED"],
@@ -759,6 +787,35 @@ export const ROUTES = {
       403: ["PRODUCT_ACCESS_REQUIRED", "PERMISSION_DENIED"],
       404: ["NOT_FOUND"],
       409: ["CONFLICT", "EXCHANGE_RATE_REQUIRED"],
+      422: ["VALIDATION_FAILED"],
+      500: ["INTERNAL_ERROR"],
+      503: ["INTERNAL_ERROR"],
+    },
+  },
+  setExpenseProject: {
+    method: "PUT",
+    path: `${API_PREFIX}/expenses/{id}/project`,
+    operationId: "setExpenseProject",
+    tag: "Expenses",
+    summary: "Wybór projektu wydatku",
+    description:
+      "Wymaga `fynrafinance.entries.manage` obejmującego jednostkę wydatku. Projekt można wybrać, zmienić i usunąć " +
+      "(`null`) od złożenia wydatku, także po rozliczeniu; szkic i odrzucony wydatek zwracają `409 CONFLICT`.",
+    auth: "user",
+    successStatus: 200,
+    envelope: true,
+    parameters: [EXPENSE_ID_PARAM],
+    requestBodySchemaName: "SetExpenseProjectInput",
+    requestBodySchema: SetExpenseProjectInput,
+    dataSchemaName: "Expense",
+    dataSchema: Expense,
+    responseSchemaName: "ExpenseResponse",
+    responseDescription: "Wydatek z wybranym projektem.",
+    errors: {
+      401: ["UNAUTHENTICATED"],
+      403: ["PRODUCT_ACCESS_REQUIRED", "PERMISSION_DENIED"],
+      404: ["NOT_FOUND"],
+      409: ["CONFLICT"],
       422: ["VALIDATION_FAILED"],
       500: ["INTERNAL_ERROR"],
       503: ["INTERNAL_ERROR"],
@@ -1598,6 +1655,27 @@ export const ROUTES = {
     parameters: REPORT_QUERY_PARAMS,
     binaryResponse: { contentTypes: ["text/csv"] },
     responseDescription: "Plik CSV z zestawieniem.",
+    errors: REPORT_ERRORS,
+  },
+  getLaborCostReport: {
+    method: "GET",
+    path: `${API_PREFIX}/reports/labor-costs`,
+    operationId: "getLaborCostReport",
+    tag: "Reports",
+    summary: "Koszty pracy, wynik po kosztach pracy i rentowność projektów",
+    description:
+      "Wymaga `fynrafinance.labor_costs.read` i `fynrafinance.reports.read` w zakresie całej firmy (`ORGANIZATION`). " +
+      "Łączy przychody i wydatki z sumami kosztów pracy z HiraHR, każdą co najmniej trzech osób. Wydatki z kategorii " +
+      "oznaczonych jako koszty pracy pomija w miesiącach z sumami z HiraHR (`skippedCostAmount`). Projekty są " +
+      "tylko w zestawieniu całej firmy.",
+    auth: "user",
+    successStatus: 200,
+    envelope: true,
+    parameters: REPORT_QUERY_PARAMS,
+    dataSchemaName: "LaborCostReport",
+    dataSchema: LaborCostReport,
+    responseSchemaName: "LaborCostReportResponse",
+    responseDescription: "Koszty pracy według miesięcy, jednostek i projektów.",
     errors: REPORT_ERRORS,
   },
   exportAccountingMonth: {

@@ -53,6 +53,7 @@ export type IncomeMinAggregateOutputType = {
   updatedByAccountId: string | null
   createdAt: Date | null
   updatedAt: Date | null
+  projectId: string | null
 }
 
 export type IncomeMaxAggregateOutputType = {
@@ -74,6 +75,7 @@ export type IncomeMaxAggregateOutputType = {
   updatedByAccountId: string | null
   createdAt: Date | null
   updatedAt: Date | null
+  projectId: string | null
 }
 
 export type IncomeCountAggregateOutputType = {
@@ -95,6 +97,7 @@ export type IncomeCountAggregateOutputType = {
   updatedByAccountId: number
   createdAt: number
   updatedAt: number
+  projectId: number
   _all: number
 }
 
@@ -126,6 +129,7 @@ export type IncomeMinAggregateInputType = {
   updatedByAccountId?: true
   createdAt?: true
   updatedAt?: true
+  projectId?: true
 }
 
 export type IncomeMaxAggregateInputType = {
@@ -147,6 +151,7 @@ export type IncomeMaxAggregateInputType = {
   updatedByAccountId?: true
   createdAt?: true
   updatedAt?: true
+  projectId?: true
 }
 
 export type IncomeCountAggregateInputType = {
@@ -168,6 +173,7 @@ export type IncomeCountAggregateInputType = {
   updatedByAccountId?: true
   createdAt?: true
   updatedAt?: true
+  projectId?: true
   _all?: true
 }
 
@@ -276,6 +282,7 @@ export type IncomeGroupByOutputType = {
   updatedByAccountId: string
   createdAt: Date
   updatedAt: Date
+  projectId: string | null
   _count: IncomeCountAggregateOutputType | null
   _avg: IncomeAvgAggregateOutputType | null
   _sum: IncomeSumAggregateOutputType | null
@@ -320,7 +327,9 @@ export type IncomeWhereInput = {
   updatedByAccountId?: Prisma.UuidFilter<"Income"> | string
   createdAt?: Prisma.DateTimeFilter<"Income"> | Date | string
   updatedAt?: Prisma.DateTimeFilter<"Income"> | Date | string
+  projectId?: Prisma.UuidNullableFilter<"Income"> | string | null
   category?: Prisma.XOR<Prisma.IncomeCategoryScalarRelationFilter, Prisma.IncomeCategoryWhereInput>
+  project?: Prisma.XOR<Prisma.KivotasksProjectNullableScalarRelationFilter, Prisma.KivotasksProjectWhereInput> | null
   lines?: Prisma.IncomeLineListRelationFilter
   documents?: Prisma.IncomeDocumentListRelationFilter
 }
@@ -344,7 +353,9 @@ export type IncomeOrderByWithRelationInput = {
   updatedByAccountId?: Prisma.SortOrder
   createdAt?: Prisma.SortOrder
   updatedAt?: Prisma.SortOrder
+  projectId?: Prisma.SortOrderInput | Prisma.SortOrder
   category?: Prisma.IncomeCategoryOrderByWithRelationInput
+  project?: Prisma.KivotasksProjectOrderByWithRelationInput
   lines?: Prisma.IncomeLineOrderByRelationAggregateInput
   documents?: Prisma.IncomeDocumentOrderByRelationAggregateInput
 }
@@ -372,7 +383,9 @@ export type IncomeWhereUniqueInput = Prisma.AtLeast<{
   updatedByAccountId?: Prisma.UuidFilter<"Income"> | string
   createdAt?: Prisma.DateTimeFilter<"Income"> | Date | string
   updatedAt?: Prisma.DateTimeFilter<"Income"> | Date | string
+  projectId?: Prisma.UuidNullableFilter<"Income"> | string | null
   category?: Prisma.XOR<Prisma.IncomeCategoryScalarRelationFilter, Prisma.IncomeCategoryWhereInput>
+  project?: Prisma.XOR<Prisma.KivotasksProjectNullableScalarRelationFilter, Prisma.KivotasksProjectWhereInput> | null
   lines?: Prisma.IncomeLineListRelationFilter
   documents?: Prisma.IncomeDocumentListRelationFilter
 }, "id" | "organizationId_id">
@@ -396,6 +409,7 @@ export type IncomeOrderByWithAggregationInput = {
   updatedByAccountId?: Prisma.SortOrder
   createdAt?: Prisma.SortOrder
   updatedAt?: Prisma.SortOrder
+  projectId?: Prisma.SortOrderInput | Prisma.SortOrder
   _count?: Prisma.IncomeCountOrderByAggregateInput
   _avg?: Prisma.IncomeAvgOrderByAggregateInput
   _max?: Prisma.IncomeMaxOrderByAggregateInput
@@ -425,6 +439,7 @@ export type IncomeScalarWhereWithAggregatesInput = {
   updatedByAccountId?: Prisma.UuidWithAggregatesFilter<"Income"> | string
   createdAt?: Prisma.DateTimeWithAggregatesFilter<"Income"> | Date | string
   updatedAt?: Prisma.DateTimeWithAggregatesFilter<"Income"> | Date | string
+  projectId?: Prisma.UuidNullableWithAggregatesFilter<"Income"> | string | null
 }
 
 export type IncomeCreateInput = {
@@ -445,6 +460,7 @@ export type IncomeCreateInput = {
   createdAt?: Date | string
   updatedAt?: Date | string
   category: Prisma.IncomeCategoryCreateNestedOneWithoutIncomesInput
+  project?: Prisma.KivotasksProjectCreateNestedOneWithoutIncomesInput
   lines?: Prisma.IncomeLineCreateNestedManyWithoutIncomeInput
   documents?: Prisma.IncomeDocumentCreateNestedManyWithoutIncomeInput
 }
@@ -468,6 +484,7 @@ export type IncomeUncheckedCreateInput = {
   updatedByAccountId: string
   createdAt?: Date | string
   updatedAt?: Date | string
+  projectId?: string | null
   lines?: Prisma.IncomeLineUncheckedCreateNestedManyWithoutIncomeInput
   documents?: Prisma.IncomeDocumentUncheckedCreateNestedManyWithoutIncomeInput
 }
@@ -490,6 +507,7 @@ export type IncomeUpdateInput = {
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   category?: Prisma.IncomeCategoryUpdateOneRequiredWithoutIncomesNestedInput
+  project?: Prisma.KivotasksProjectUpdateOneWithoutIncomesNestedInput
   lines?: Prisma.IncomeLineUpdateManyWithoutIncomeNestedInput
   documents?: Prisma.IncomeDocumentUpdateManyWithoutIncomeNestedInput
 }
@@ -513,6 +531,7 @@ export type IncomeUncheckedUpdateInput = {
   updatedByAccountId?: Prisma.StringFieldUpdateOperationsInput | string
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  projectId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   lines?: Prisma.IncomeLineUncheckedUpdateManyWithoutIncomeNestedInput
   documents?: Prisma.IncomeDocumentUncheckedUpdateManyWithoutIncomeNestedInput
 }
@@ -536,6 +555,7 @@ export type IncomeCreateManyInput = {
   updatedByAccountId: string
   createdAt?: Date | string
   updatedAt?: Date | string
+  projectId?: string | null
 }
 
 export type IncomeUpdateManyMutationInput = {
@@ -576,6 +596,7 @@ export type IncomeUncheckedUpdateManyInput = {
   updatedByAccountId?: Prisma.StringFieldUpdateOperationsInput | string
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  projectId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
 }
 
 export type IncomeListRelationFilter = {
@@ -612,6 +633,7 @@ export type IncomeCountOrderByAggregateInput = {
   updatedByAccountId?: Prisma.SortOrder
   createdAt?: Prisma.SortOrder
   updatedAt?: Prisma.SortOrder
+  projectId?: Prisma.SortOrder
 }
 
 export type IncomeAvgOrderByAggregateInput = {
@@ -637,6 +659,7 @@ export type IncomeMaxOrderByAggregateInput = {
   updatedByAccountId?: Prisma.SortOrder
   createdAt?: Prisma.SortOrder
   updatedAt?: Prisma.SortOrder
+  projectId?: Prisma.SortOrder
 }
 
 export type IncomeMinOrderByAggregateInput = {
@@ -658,6 +681,7 @@ export type IncomeMinOrderByAggregateInput = {
   updatedByAccountId?: Prisma.SortOrder
   createdAt?: Prisma.SortOrder
   updatedAt?: Prisma.SortOrder
+  projectId?: Prisma.SortOrder
 }
 
 export type IncomeSumOrderByAggregateInput = {
@@ -739,6 +763,48 @@ export type IncomeUpdateOneRequiredWithoutDocumentsNestedInput = {
   update?: Prisma.XOR<Prisma.XOR<Prisma.IncomeUpdateToOneWithWhereWithoutDocumentsInput, Prisma.IncomeUpdateWithoutDocumentsInput>, Prisma.IncomeUncheckedUpdateWithoutDocumentsInput>
 }
 
+export type IncomeCreateNestedManyWithoutProjectInput = {
+  create?: Prisma.XOR<Prisma.IncomeCreateWithoutProjectInput, Prisma.IncomeUncheckedCreateWithoutProjectInput> | Prisma.IncomeCreateWithoutProjectInput[] | Prisma.IncomeUncheckedCreateWithoutProjectInput[]
+  connectOrCreate?: Prisma.IncomeCreateOrConnectWithoutProjectInput | Prisma.IncomeCreateOrConnectWithoutProjectInput[]
+  createMany?: Prisma.IncomeCreateManyProjectInputEnvelope
+  connect?: Prisma.IncomeWhereUniqueInput | Prisma.IncomeWhereUniqueInput[]
+}
+
+export type IncomeUncheckedCreateNestedManyWithoutProjectInput = {
+  create?: Prisma.XOR<Prisma.IncomeCreateWithoutProjectInput, Prisma.IncomeUncheckedCreateWithoutProjectInput> | Prisma.IncomeCreateWithoutProjectInput[] | Prisma.IncomeUncheckedCreateWithoutProjectInput[]
+  connectOrCreate?: Prisma.IncomeCreateOrConnectWithoutProjectInput | Prisma.IncomeCreateOrConnectWithoutProjectInput[]
+  createMany?: Prisma.IncomeCreateManyProjectInputEnvelope
+  connect?: Prisma.IncomeWhereUniqueInput | Prisma.IncomeWhereUniqueInput[]
+}
+
+export type IncomeUpdateManyWithoutProjectNestedInput = {
+  create?: Prisma.XOR<Prisma.IncomeCreateWithoutProjectInput, Prisma.IncomeUncheckedCreateWithoutProjectInput> | Prisma.IncomeCreateWithoutProjectInput[] | Prisma.IncomeUncheckedCreateWithoutProjectInput[]
+  connectOrCreate?: Prisma.IncomeCreateOrConnectWithoutProjectInput | Prisma.IncomeCreateOrConnectWithoutProjectInput[]
+  upsert?: Prisma.IncomeUpsertWithWhereUniqueWithoutProjectInput | Prisma.IncomeUpsertWithWhereUniqueWithoutProjectInput[]
+  createMany?: Prisma.IncomeCreateManyProjectInputEnvelope
+  set?: Prisma.IncomeWhereUniqueInput | Prisma.IncomeWhereUniqueInput[]
+  disconnect?: Prisma.IncomeWhereUniqueInput | Prisma.IncomeWhereUniqueInput[]
+  delete?: Prisma.IncomeWhereUniqueInput | Prisma.IncomeWhereUniqueInput[]
+  connect?: Prisma.IncomeWhereUniqueInput | Prisma.IncomeWhereUniqueInput[]
+  update?: Prisma.IncomeUpdateWithWhereUniqueWithoutProjectInput | Prisma.IncomeUpdateWithWhereUniqueWithoutProjectInput[]
+  updateMany?: Prisma.IncomeUpdateManyWithWhereWithoutProjectInput | Prisma.IncomeUpdateManyWithWhereWithoutProjectInput[]
+  deleteMany?: Prisma.IncomeScalarWhereInput | Prisma.IncomeScalarWhereInput[]
+}
+
+export type IncomeUncheckedUpdateManyWithoutProjectNestedInput = {
+  create?: Prisma.XOR<Prisma.IncomeCreateWithoutProjectInput, Prisma.IncomeUncheckedCreateWithoutProjectInput> | Prisma.IncomeCreateWithoutProjectInput[] | Prisma.IncomeUncheckedCreateWithoutProjectInput[]
+  connectOrCreate?: Prisma.IncomeCreateOrConnectWithoutProjectInput | Prisma.IncomeCreateOrConnectWithoutProjectInput[]
+  upsert?: Prisma.IncomeUpsertWithWhereUniqueWithoutProjectInput | Prisma.IncomeUpsertWithWhereUniqueWithoutProjectInput[]
+  createMany?: Prisma.IncomeCreateManyProjectInputEnvelope
+  set?: Prisma.IncomeWhereUniqueInput | Prisma.IncomeWhereUniqueInput[]
+  disconnect?: Prisma.IncomeWhereUniqueInput | Prisma.IncomeWhereUniqueInput[]
+  delete?: Prisma.IncomeWhereUniqueInput | Prisma.IncomeWhereUniqueInput[]
+  connect?: Prisma.IncomeWhereUniqueInput | Prisma.IncomeWhereUniqueInput[]
+  update?: Prisma.IncomeUpdateWithWhereUniqueWithoutProjectInput | Prisma.IncomeUpdateWithWhereUniqueWithoutProjectInput[]
+  updateMany?: Prisma.IncomeUpdateManyWithWhereWithoutProjectInput | Prisma.IncomeUpdateManyWithWhereWithoutProjectInput[]
+  deleteMany?: Prisma.IncomeScalarWhereInput | Prisma.IncomeScalarWhereInput[]
+}
+
 export type IncomeCreateWithoutCategoryInput = {
   id: string
   unitId: string
@@ -756,6 +822,7 @@ export type IncomeCreateWithoutCategoryInput = {
   updatedByAccountId: string
   createdAt?: Date | string
   updatedAt?: Date | string
+  project?: Prisma.KivotasksProjectCreateNestedOneWithoutIncomesInput
   lines?: Prisma.IncomeLineCreateNestedManyWithoutIncomeInput
   documents?: Prisma.IncomeDocumentCreateNestedManyWithoutIncomeInput
 }
@@ -777,6 +844,7 @@ export type IncomeUncheckedCreateWithoutCategoryInput = {
   updatedByAccountId: string
   createdAt?: Date | string
   updatedAt?: Date | string
+  projectId?: string | null
   lines?: Prisma.IncomeLineUncheckedCreateNestedManyWithoutIncomeInput
   documents?: Prisma.IncomeDocumentUncheckedCreateNestedManyWithoutIncomeInput
 }
@@ -829,6 +897,7 @@ export type IncomeScalarWhereInput = {
   updatedByAccountId?: Prisma.UuidFilter<"Income"> | string
   createdAt?: Prisma.DateTimeFilter<"Income"> | Date | string
   updatedAt?: Prisma.DateTimeFilter<"Income"> | Date | string
+  projectId?: Prisma.UuidNullableFilter<"Income"> | string | null
 }
 
 export type IncomeCreateWithoutLinesInput = {
@@ -849,6 +918,7 @@ export type IncomeCreateWithoutLinesInput = {
   createdAt?: Date | string
   updatedAt?: Date | string
   category: Prisma.IncomeCategoryCreateNestedOneWithoutIncomesInput
+  project?: Prisma.KivotasksProjectCreateNestedOneWithoutIncomesInput
   documents?: Prisma.IncomeDocumentCreateNestedManyWithoutIncomeInput
 }
 
@@ -871,6 +941,7 @@ export type IncomeUncheckedCreateWithoutLinesInput = {
   updatedByAccountId: string
   createdAt?: Date | string
   updatedAt?: Date | string
+  projectId?: string | null
   documents?: Prisma.IncomeDocumentUncheckedCreateNestedManyWithoutIncomeInput
 }
 
@@ -908,6 +979,7 @@ export type IncomeUpdateWithoutLinesInput = {
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   category?: Prisma.IncomeCategoryUpdateOneRequiredWithoutIncomesNestedInput
+  project?: Prisma.KivotasksProjectUpdateOneWithoutIncomesNestedInput
   documents?: Prisma.IncomeDocumentUpdateManyWithoutIncomeNestedInput
 }
 
@@ -930,6 +1002,7 @@ export type IncomeUncheckedUpdateWithoutLinesInput = {
   updatedByAccountId?: Prisma.StringFieldUpdateOperationsInput | string
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  projectId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   documents?: Prisma.IncomeDocumentUncheckedUpdateManyWithoutIncomeNestedInput
 }
 
@@ -951,6 +1024,7 @@ export type IncomeCreateWithoutDocumentsInput = {
   createdAt?: Date | string
   updatedAt?: Date | string
   category: Prisma.IncomeCategoryCreateNestedOneWithoutIncomesInput
+  project?: Prisma.KivotasksProjectCreateNestedOneWithoutIncomesInput
   lines?: Prisma.IncomeLineCreateNestedManyWithoutIncomeInput
 }
 
@@ -973,6 +1047,7 @@ export type IncomeUncheckedCreateWithoutDocumentsInput = {
   updatedByAccountId: string
   createdAt?: Date | string
   updatedAt?: Date | string
+  projectId?: string | null
   lines?: Prisma.IncomeLineUncheckedCreateNestedManyWithoutIncomeInput
 }
 
@@ -1010,6 +1085,7 @@ export type IncomeUpdateWithoutDocumentsInput = {
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   category?: Prisma.IncomeCategoryUpdateOneRequiredWithoutIncomesNestedInput
+  project?: Prisma.KivotasksProjectUpdateOneWithoutIncomesNestedInput
   lines?: Prisma.IncomeLineUpdateManyWithoutIncomeNestedInput
 }
 
@@ -1032,7 +1108,78 @@ export type IncomeUncheckedUpdateWithoutDocumentsInput = {
   updatedByAccountId?: Prisma.StringFieldUpdateOperationsInput | string
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  projectId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   lines?: Prisma.IncomeLineUncheckedUpdateManyWithoutIncomeNestedInput
+}
+
+export type IncomeCreateWithoutProjectInput = {
+  id: string
+  unitId: string
+  customerName: string
+  customerTaxId?: string | null
+  documentNumber?: string | null
+  documentDate: Date | string
+  description?: string | null
+  currency?: string
+  exchangeRate?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  exchangeRateDate?: Date | string | null
+  exchangeRateTable?: string | null
+  exchangeRateSource?: $Enums.ExchangeRateSource | null
+  createdByAccountId: string
+  updatedByAccountId: string
+  createdAt?: Date | string
+  updatedAt?: Date | string
+  category: Prisma.IncomeCategoryCreateNestedOneWithoutIncomesInput
+  lines?: Prisma.IncomeLineCreateNestedManyWithoutIncomeInput
+  documents?: Prisma.IncomeDocumentCreateNestedManyWithoutIncomeInput
+}
+
+export type IncomeUncheckedCreateWithoutProjectInput = {
+  id: string
+  unitId: string
+  categoryId: string
+  customerName: string
+  customerTaxId?: string | null
+  documentNumber?: string | null
+  documentDate: Date | string
+  description?: string | null
+  currency?: string
+  exchangeRate?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  exchangeRateDate?: Date | string | null
+  exchangeRateTable?: string | null
+  exchangeRateSource?: $Enums.ExchangeRateSource | null
+  createdByAccountId: string
+  updatedByAccountId: string
+  createdAt?: Date | string
+  updatedAt?: Date | string
+  lines?: Prisma.IncomeLineUncheckedCreateNestedManyWithoutIncomeInput
+  documents?: Prisma.IncomeDocumentUncheckedCreateNestedManyWithoutIncomeInput
+}
+
+export type IncomeCreateOrConnectWithoutProjectInput = {
+  where: Prisma.IncomeWhereUniqueInput
+  create: Prisma.XOR<Prisma.IncomeCreateWithoutProjectInput, Prisma.IncomeUncheckedCreateWithoutProjectInput>
+}
+
+export type IncomeCreateManyProjectInputEnvelope = {
+  data: Prisma.IncomeCreateManyProjectInput | Prisma.IncomeCreateManyProjectInput[]
+  skipDuplicates?: boolean
+}
+
+export type IncomeUpsertWithWhereUniqueWithoutProjectInput = {
+  where: Prisma.IncomeWhereUniqueInput
+  update: Prisma.XOR<Prisma.IncomeUpdateWithoutProjectInput, Prisma.IncomeUncheckedUpdateWithoutProjectInput>
+  create: Prisma.XOR<Prisma.IncomeCreateWithoutProjectInput, Prisma.IncomeUncheckedCreateWithoutProjectInput>
+}
+
+export type IncomeUpdateWithWhereUniqueWithoutProjectInput = {
+  where: Prisma.IncomeWhereUniqueInput
+  data: Prisma.XOR<Prisma.IncomeUpdateWithoutProjectInput, Prisma.IncomeUncheckedUpdateWithoutProjectInput>
+}
+
+export type IncomeUpdateManyWithWhereWithoutProjectInput = {
+  where: Prisma.IncomeScalarWhereInput
+  data: Prisma.XOR<Prisma.IncomeUpdateManyMutationInput, Prisma.IncomeUncheckedUpdateManyWithoutProjectInput>
 }
 
 export type IncomeCreateManyCategoryInput = {
@@ -1052,6 +1199,7 @@ export type IncomeCreateManyCategoryInput = {
   updatedByAccountId: string
   createdAt?: Date | string
   updatedAt?: Date | string
+  projectId?: string | null
 }
 
 export type IncomeUpdateWithoutCategoryInput = {
@@ -1071,6 +1219,7 @@ export type IncomeUpdateWithoutCategoryInput = {
   updatedByAccountId?: Prisma.StringFieldUpdateOperationsInput | string
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  project?: Prisma.KivotasksProjectUpdateOneWithoutIncomesNestedInput
   lines?: Prisma.IncomeLineUpdateManyWithoutIncomeNestedInput
   documents?: Prisma.IncomeDocumentUpdateManyWithoutIncomeNestedInput
 }
@@ -1092,6 +1241,7 @@ export type IncomeUncheckedUpdateWithoutCategoryInput = {
   updatedByAccountId?: Prisma.StringFieldUpdateOperationsInput | string
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  projectId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   lines?: Prisma.IncomeLineUncheckedUpdateManyWithoutIncomeNestedInput
   documents?: Prisma.IncomeDocumentUncheckedUpdateManyWithoutIncomeNestedInput
 }
@@ -1099,6 +1249,91 @@ export type IncomeUncheckedUpdateWithoutCategoryInput = {
 export type IncomeUncheckedUpdateManyWithoutCategoryInput = {
   id?: Prisma.StringFieldUpdateOperationsInput | string
   unitId?: Prisma.StringFieldUpdateOperationsInput | string
+  customerName?: Prisma.StringFieldUpdateOperationsInput | string
+  customerTaxId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  documentNumber?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  documentDate?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  description?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  currency?: Prisma.StringFieldUpdateOperationsInput | string
+  exchangeRate?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  exchangeRateDate?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  exchangeRateTable?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  exchangeRateSource?: Prisma.NullableEnumExchangeRateSourceFieldUpdateOperationsInput | $Enums.ExchangeRateSource | null
+  createdByAccountId?: Prisma.StringFieldUpdateOperationsInput | string
+  updatedByAccountId?: Prisma.StringFieldUpdateOperationsInput | string
+  createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  projectId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+}
+
+export type IncomeCreateManyProjectInput = {
+  id: string
+  unitId: string
+  categoryId: string
+  customerName: string
+  customerTaxId?: string | null
+  documentNumber?: string | null
+  documentDate: Date | string
+  description?: string | null
+  currency?: string
+  exchangeRate?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  exchangeRateDate?: Date | string | null
+  exchangeRateTable?: string | null
+  exchangeRateSource?: $Enums.ExchangeRateSource | null
+  createdByAccountId: string
+  updatedByAccountId: string
+  createdAt?: Date | string
+  updatedAt?: Date | string
+}
+
+export type IncomeUpdateWithoutProjectInput = {
+  id?: Prisma.StringFieldUpdateOperationsInput | string
+  unitId?: Prisma.StringFieldUpdateOperationsInput | string
+  customerName?: Prisma.StringFieldUpdateOperationsInput | string
+  customerTaxId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  documentNumber?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  documentDate?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  description?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  currency?: Prisma.StringFieldUpdateOperationsInput | string
+  exchangeRate?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  exchangeRateDate?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  exchangeRateTable?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  exchangeRateSource?: Prisma.NullableEnumExchangeRateSourceFieldUpdateOperationsInput | $Enums.ExchangeRateSource | null
+  createdByAccountId?: Prisma.StringFieldUpdateOperationsInput | string
+  updatedByAccountId?: Prisma.StringFieldUpdateOperationsInput | string
+  createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  category?: Prisma.IncomeCategoryUpdateOneRequiredWithoutIncomesNestedInput
+  lines?: Prisma.IncomeLineUpdateManyWithoutIncomeNestedInput
+  documents?: Prisma.IncomeDocumentUpdateManyWithoutIncomeNestedInput
+}
+
+export type IncomeUncheckedUpdateWithoutProjectInput = {
+  id?: Prisma.StringFieldUpdateOperationsInput | string
+  unitId?: Prisma.StringFieldUpdateOperationsInput | string
+  categoryId?: Prisma.StringFieldUpdateOperationsInput | string
+  customerName?: Prisma.StringFieldUpdateOperationsInput | string
+  customerTaxId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  documentNumber?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  documentDate?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  description?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  currency?: Prisma.StringFieldUpdateOperationsInput | string
+  exchangeRate?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  exchangeRateDate?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  exchangeRateTable?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  exchangeRateSource?: Prisma.NullableEnumExchangeRateSourceFieldUpdateOperationsInput | $Enums.ExchangeRateSource | null
+  createdByAccountId?: Prisma.StringFieldUpdateOperationsInput | string
+  updatedByAccountId?: Prisma.StringFieldUpdateOperationsInput | string
+  createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  lines?: Prisma.IncomeLineUncheckedUpdateManyWithoutIncomeNestedInput
+  documents?: Prisma.IncomeDocumentUncheckedUpdateManyWithoutIncomeNestedInput
+}
+
+export type IncomeUncheckedUpdateManyWithoutProjectInput = {
+  id?: Prisma.StringFieldUpdateOperationsInput | string
+  unitId?: Prisma.StringFieldUpdateOperationsInput | string
+  categoryId?: Prisma.StringFieldUpdateOperationsInput | string
   customerName?: Prisma.StringFieldUpdateOperationsInput | string
   customerTaxId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   documentNumber?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -1174,7 +1409,9 @@ export type IncomeSelect<ExtArgs extends runtime.Types.Extensions.InternalArgs =
   updatedByAccountId?: boolean
   createdAt?: boolean
   updatedAt?: boolean
+  projectId?: boolean
   category?: boolean | Prisma.IncomeCategoryDefaultArgs<ExtArgs>
+  project?: boolean | Prisma.Income$projectArgs<ExtArgs>
   lines?: boolean | Prisma.Income$linesArgs<ExtArgs>
   documents?: boolean | Prisma.Income$documentsArgs<ExtArgs>
   _count?: boolean | Prisma.IncomeCountOutputTypeDefaultArgs<ExtArgs>
@@ -1199,7 +1436,9 @@ export type IncomeSelectCreateManyAndReturn<ExtArgs extends runtime.Types.Extens
   updatedByAccountId?: boolean
   createdAt?: boolean
   updatedAt?: boolean
+  projectId?: boolean
   category?: boolean | Prisma.IncomeCategoryDefaultArgs<ExtArgs>
+  project?: boolean | Prisma.Income$projectArgs<ExtArgs>
 }, ExtArgs["result"]["income"]>
 
 export type IncomeSelectUpdateManyAndReturn<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetSelect<{
@@ -1221,7 +1460,9 @@ export type IncomeSelectUpdateManyAndReturn<ExtArgs extends runtime.Types.Extens
   updatedByAccountId?: boolean
   createdAt?: boolean
   updatedAt?: boolean
+  projectId?: boolean
   category?: boolean | Prisma.IncomeCategoryDefaultArgs<ExtArgs>
+  project?: boolean | Prisma.Income$projectArgs<ExtArgs>
 }, ExtArgs["result"]["income"]>
 
 export type IncomeSelectScalar = {
@@ -1243,26 +1484,31 @@ export type IncomeSelectScalar = {
   updatedByAccountId?: boolean
   createdAt?: boolean
   updatedAt?: boolean
+  projectId?: boolean
 }
 
-export type IncomeOmit<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetOmit<"id" | "organizationId" | "unitId" | "categoryId" | "customerName" | "customerTaxId" | "documentNumber" | "documentDate" | "description" | "currency" | "exchangeRate" | "exchangeRateDate" | "exchangeRateTable" | "exchangeRateSource" | "createdByAccountId" | "updatedByAccountId" | "createdAt" | "updatedAt", ExtArgs["result"]["income"]>
+export type IncomeOmit<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetOmit<"id" | "organizationId" | "unitId" | "categoryId" | "customerName" | "customerTaxId" | "documentNumber" | "documentDate" | "description" | "currency" | "exchangeRate" | "exchangeRateDate" | "exchangeRateTable" | "exchangeRateSource" | "createdByAccountId" | "updatedByAccountId" | "createdAt" | "updatedAt" | "projectId", ExtArgs["result"]["income"]>
 export type IncomeInclude<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
   category?: boolean | Prisma.IncomeCategoryDefaultArgs<ExtArgs>
+  project?: boolean | Prisma.Income$projectArgs<ExtArgs>
   lines?: boolean | Prisma.Income$linesArgs<ExtArgs>
   documents?: boolean | Prisma.Income$documentsArgs<ExtArgs>
   _count?: boolean | Prisma.IncomeCountOutputTypeDefaultArgs<ExtArgs>
 }
 export type IncomeIncludeCreateManyAndReturn<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
   category?: boolean | Prisma.IncomeCategoryDefaultArgs<ExtArgs>
+  project?: boolean | Prisma.Income$projectArgs<ExtArgs>
 }
 export type IncomeIncludeUpdateManyAndReturn<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
   category?: boolean | Prisma.IncomeCategoryDefaultArgs<ExtArgs>
+  project?: boolean | Prisma.Income$projectArgs<ExtArgs>
 }
 
 export type $IncomePayload<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
   name: "Income"
   objects: {
     category: Prisma.$IncomeCategoryPayload<ExtArgs>
+    project: Prisma.$KivotasksProjectPayload<ExtArgs> | null
     lines: Prisma.$IncomeLinePayload<ExtArgs>[]
     documents: Prisma.$IncomeDocumentPayload<ExtArgs>[]
   }
@@ -1285,6 +1531,10 @@ export type $IncomePayload<ExtArgs extends runtime.Types.Extensions.InternalArgs
     updatedByAccountId: string
     createdAt: Date
     updatedAt: Date
+    /**
+     * Projekt z KivoTasks (ADR-0128).
+     */
+    projectId: string | null
   }, ExtArgs["result"]["income"]>
   composites: {}
 }
@@ -1680,6 +1930,7 @@ readonly fields: IncomeFieldRefs;
 export interface Prisma__IncomeClient<T, Null = never, ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs, GlobalOmitOptions = {}> extends Prisma.PrismaPromise<T> {
   readonly [Symbol.toStringTag]: "PrismaPromise"
   category<T extends Prisma.IncomeCategoryDefaultArgs<ExtArgs> = {}>(args?: Prisma.Subset<T, Prisma.IncomeCategoryDefaultArgs<ExtArgs>>): Prisma.Prisma__IncomeCategoryClient<runtime.Types.Result.GetResult<Prisma.$IncomeCategoryPayload<ExtArgs>, T, "findUniqueOrThrow", GlobalOmitOptions> | Null, Null, ExtArgs, GlobalOmitOptions>
+  project<T extends Prisma.Income$projectArgs<ExtArgs> = {}>(args?: Prisma.Subset<T, Prisma.Income$projectArgs<ExtArgs>>): Prisma.Prisma__KivotasksProjectClient<runtime.Types.Result.GetResult<Prisma.$KivotasksProjectPayload<ExtArgs>, T, "findUniqueOrThrow", GlobalOmitOptions> | null, null, ExtArgs, GlobalOmitOptions>
   lines<T extends Prisma.Income$linesArgs<ExtArgs> = {}>(args?: Prisma.Subset<T, Prisma.Income$linesArgs<ExtArgs>>): Prisma.PrismaPromise<runtime.Types.Result.GetResult<Prisma.$IncomeLinePayload<ExtArgs>, T, "findMany", GlobalOmitOptions> | Null>
   documents<T extends Prisma.Income$documentsArgs<ExtArgs> = {}>(args?: Prisma.Subset<T, Prisma.Income$documentsArgs<ExtArgs>>): Prisma.PrismaPromise<runtime.Types.Result.GetResult<Prisma.$IncomeDocumentPayload<ExtArgs>, T, "findMany", GlobalOmitOptions> | Null>
   /**
@@ -1729,6 +1980,7 @@ export interface IncomeFieldRefs {
   readonly updatedByAccountId: Prisma.FieldRef<"Income", 'String'>
   readonly createdAt: Prisma.FieldRef<"Income", 'DateTime'>
   readonly updatedAt: Prisma.FieldRef<"Income", 'DateTime'>
+  readonly projectId: Prisma.FieldRef<"Income", 'String'>
 }
     
 
@@ -2127,6 +2379,25 @@ export type IncomeDeleteManyArgs<ExtArgs extends runtime.Types.Extensions.Intern
    * Limit how many Incomes to delete.
    */
   limit?: number
+}
+
+/**
+ * Income.project
+ */
+export type Income$projectArgs<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
+  /**
+   * Select specific fields to fetch from the KivotasksProject
+   */
+  select?: Prisma.KivotasksProjectSelect<ExtArgs> | null
+  /**
+   * Omit specific fields from the KivotasksProject
+   */
+  omit?: Prisma.KivotasksProjectOmit<ExtArgs> | null
+  /**
+   * Choose, which related nodes to fetch as well
+   */
+  include?: Prisma.KivotasksProjectInclude<ExtArgs> | null
+  where?: Prisma.KivotasksProjectWhereInput
 }
 
 /**

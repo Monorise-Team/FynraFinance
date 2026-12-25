@@ -15,6 +15,7 @@ import {
 } from "../expense-ui";
 import { BudgetImpactSection } from "./BudgetImpactSection";
 import { DocumentsSection, ExchangeRateDialog, ExchangeRateLine, Field } from "./detail-parts";
+import { ProjectSelect } from "./ProjectSelect";
 import { useLoad } from "./use-load";
 
 type PendingAction = "delete" | "reject" | "settle" | "rate" | null;
@@ -140,6 +141,11 @@ export function ExpenseDetailDialog({
             canOpenFiles={canOpenFiles}
             actionError={actionError}
             onOpenExpense={onOpenExpense}
+            projectSlot={
+              expense.canSetProject ? (
+                <ExpenseProjectField client={client} expense={expense} onChanged={onChanged} />
+              ) : null
+            }
             budgetSlot={
               showBudgetImpact && BUDGET_STATUSES.includes(expense.status) ? (
                 <BudgetImpactSection client={client} expenseId={expense.id} version={String(version)} />
@@ -237,6 +243,50 @@ export function ExpenseDetailDialog({
         </>
       ) : null}
     </>
+  );
+}
+
+/** Projekt wydatku wybiera osoba, która prowadzi finanse jednostki, a nie autor (ADR-0128). Zapisuje się od razu. */
+function ExpenseProjectField({
+  client,
+  expense,
+  onChanged,
+}: {
+  client: FynraFinanceClient;
+  expense: Expense;
+  onChanged: () => void;
+}) {
+  const toast = useToast();
+  const [project, setProject] = useState(expense.project);
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  const change = async (projectId: string) => {
+    setSaving(true);
+    setError(null);
+    try {
+      const updated = await client.expenses.setProject(expense.id, { projectId: projectId || null });
+      setProject(updated.project);
+      toast.toast({ tone: "success", title: updated.project ? "Projekt zapisany." : "Wydatek jest bez projektu." });
+      onChanged();
+    } catch (failure) {
+      setError(formatApiError(failure, "Nie udało się zapisać projektu."));
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  return (
+    <ProjectSelect
+      client={client}
+      value={project?.id ?? ""}
+      saved={project}
+      hint="Opcjonalnie, do rentowności projektów. Widzi go tylko księgowość."
+      error={error}
+      disabled={saving}
+      className="sm:max-w-sm"
+      onChange={(projectId) => void change(projectId)}
+    />
   );
 }
 
@@ -393,12 +443,15 @@ function ExpenseBody({
   canOpenFiles,
   actionError,
   onOpenExpense,
+  projectSlot,
   budgetSlot,
 }: {
   expense: Expense;
   canOpenFiles: boolean;
   actionError: string | null;
   onOpenExpense: (expenseId: string) => void;
+  /** Wybór projektu; bez niego sama nazwa, jeśli osoba może ją zobaczyć. */
+  projectSlot: ReactNode;
   budgetSlot: ReactNode;
 }) {
   const line = expense.lines.length === 1 ? expense.lines[0] : undefined;
@@ -455,6 +508,7 @@ function ExpenseBody({
         <Field label="Data dokumentu">{formatDate(expense.documentDate)}</Field>
         <Field label="Jednostka">{expense.unitName ?? "—"}</Field>
         <Field label="Kategoria">{expense.categoryName ?? "—"}</Field>
+        {expense.project && !projectSlot ? <Field label="Projekt">{expense.project.name}</Field> : null}
         {expense.ksefNumber ? (
           <div className="col-span-full">
             <Field label="Numer KSeF">{expense.ksefNumber}</Field>
@@ -464,6 +518,8 @@ function ExpenseBody({
       {expense.description ? (
         <p className="text-sm whitespace-pre-line text-text-primary">{expense.description}</p>
       ) : null}
+
+      {projectSlot}
 
       <RelatedExpenses title="Korekta do faktury" items={expense.corrects} onOpen={onOpenExpense} />
       <RelatedExpenses title="Korekty tej faktury" items={expense.corrections} onOpen={onOpenExpense} />

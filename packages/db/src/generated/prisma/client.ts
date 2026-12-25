@@ -164,3 +164,19 @@ export type OrganizationSettings = Prisma.OrganizationSettingsModel
  * zdarzeń, a wiersz znika razem z zapisaniem wydatku, więc awaria Core albo magazynu nie gubi faktury.
  */
 export type MonoriseInvoiceImport = Prisma.MonoriseInvoiceImportModel
+/**
+ * Model KivotasksProject
+ * Projekt z KivoTasks (K-19, ADR-0128): nazwa i stan do wyboru przy wydatku i przychodzie. Zapisuje go tylko odbiór
+ * zdarzeń; starsza wersja zasobu nie nadpisuje nowszej.
+ */
+export type KivotasksProject = Prisma.KivotasksProjectModel
+/**
+ * Model LaborCostPart
+ * Część miesiąca kosztów pracy z HiraHR, który nie doszedł jeszcze w całości (duża firma wysyła go w kilku częściach).
+ */
+export type LaborCostPart = Prisma.LaborCostPartModel
+/**
+ * Model LaborCostMonth
+ * Koszty pracy miesiąca z HiraHR (K-19, ADR-0128): ostatnia kompletna wersja, same sumy co najmniej trzech osób.
+ */
+export type LaborCostMonth = Prisma.LaborCostMonthModel

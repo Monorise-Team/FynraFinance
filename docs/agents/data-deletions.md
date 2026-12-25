@@ -1,6 +1,6 @@
 # Usunięcie danych firmy (K-26, ADR-0120)
 
-Przykład: umowa Acme skończyła się 1 marca, a Anna pobrała eksport. 31 marca Core zleca usunięcie. FynraFinance usuwa wszystkie pliki, wydatki, przychody, budżety, ostrzeżenia, ustawienia firmy, czekające faktury za Monorise, wpisy skrzynki, sesje i zlecenia usunięcia danych osób z Acme i potwierdza to w Core. Dopiero wtedy Core usuwa firmę u siebie.
+Przykład: umowa Acme skończyła się 1 marca, a Anna pobrała eksport. 31 marca Core zleca usunięcie. FynraFinance usuwa wszystkie pliki, wydatki, przychody, budżety, ostrzeżenia, ustawienia firmy, czekające faktury za Monorise, sumy kosztów pracy, projekty z KivoTasks, wpisy skrzynki, sesje i zlecenia usunięcia danych osób z Acme i potwierdza to w Core. Dopiero wtedy Core usuwa firmę u siebie.
 
 ## Przebieg
 

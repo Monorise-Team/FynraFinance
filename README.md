@@ -20,7 +20,7 @@ Finanse firmy Monorise w przeglądarce: wydatki z dokumentami i akceptacją, prz
 | `packages/db`        | Prisma 7 z RLS, lokalnie PostgreSQL w Dockerze na porcie 5438                                            |
 | `packages/client`    | typowany klient API dla przeglądarki                                                                     |
 
-Szczegóły dla agentów: [architektura](docs/agents/architecture.md), [API](docs/agents/api.md), [baza](docs/agents/database.md), [faktury za Monorise](docs/agents/monorise-invoices.md), [usuwanie danych osoby](docs/agents/person-removals.md), [eksport danych firmy](docs/agents/data-exports.md), [usuwanie danych firmy](docs/agents/data-deletions.md), [tryb wsparcia](docs/agents/support-mode.md).
+Szczegóły dla agentów: [architektura](docs/agents/architecture.md), [API](docs/agents/api.md), [baza](docs/agents/database.md), [faktury za Monorise](docs/agents/monorise-invoices.md), [koszty pracy i projekty](docs/agents/labor-costs.md), [usuwanie danych osoby](docs/agents/person-removals.md), [eksport danych firmy](docs/agents/data-exports.md), [usuwanie danych firmy](docs/agents/data-deletions.md), [tryb wsparcia](docs/agents/support-mode.md).
 
 ## Uruchomienie lokalnie
 
@@ -41,6 +41,8 @@ Firma potrzebuje dostępu do produktu (`pnpm entitlement:grant -- --organization
 Trasa `GET /api/v1/me` przekazuje pole `apps` z MonoriseCore (`products` i `portal`). Gdy osoba ma dostęp do co najmniej dwóch aplikacji w firmie, na górze paska bocznego pojawia się przełącznik aplikacji (ADR-0118). Każdy link prowadzi przez `/api/auth/sign-in` docelowej aplikacji z parametrem `login_hint`, dzięki czemu przy kilku kontach w przeglądarce osoba zostaje na tym samym koncie. W środowiskach podglądu przełącznik pozostaje ukryty, ponieważ nie mają jeszcze stałych adresów (ADR-0097).
 
 Faktury za abonament Monorise same stają się wydatkami, z kwotami, numerem KSeF i plikiem PDF (K-20, ADR-0127). Przy pierwszej księgowa Ewa wybiera jednostkę i kategorię, a następne od razu trafiają do akceptacji. Wyłącza się to w „Ustawieniach”. Szczegóły: [`docs/agents/monorise-invoices.md`](docs/agents/monorise-invoices.md).
+
+Gdy firma ma też HiraHR albo KivoTasks, „Raporty” pokazują koszty pracy i rentowność projektów (K-19, ADR-0128). Projekt „Nowy magazyn” ma np. 30 000 zł przychodów, 11 400 zł wydatków i 7 900 zł kosztu pracy, czyli wynik 10 700 zł. HiraHR przekazuje tylko sumy co najmniej trzech osób, a widzi je księgowość. Szczegóły: [`docs/agents/labor-costs.md`](docs/agents/labor-costs.md).
 
 Gdy firma usunie w Core dane osoby (K-26, ADR-0120), FynraFinance od razu usuwa jej szkice, odrzucone wydatki z plikami (przez kolejkę `person_removal_files`), wpisy skrzynki i sesje, a złożone, zaakceptowane i rozliczone wydatki trzyma tak długo jak inne dokumenty księgowe, czyli do 31 grudnia szóstego roku po roku dokumentu (potem usuwa dokumenty i opisy, zostawiając kwoty do raportów). Szczegóły: [`docs/agents/person-removals.md`](docs/agents/person-removals.md).
 

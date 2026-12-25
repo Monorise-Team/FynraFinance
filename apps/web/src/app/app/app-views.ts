@@ -12,11 +12,12 @@ export const VIEW_HASHES: Record<AppView, string> = {
   settings: "#ustawienia",
 };
 
-export type SettingsSection = "appearance" | "categories";
+export type SettingsSection = "appearance" | "categories" | "invoices";
 
 export const SETTINGS_SECTION_HASHES: Record<SettingsSection, string> = {
   appearance: "#ustawienia/wyglad",
   categories: "#ustawienia/kategorie",
+  invoices: "#ustawienia/faktury",
 };
 
 export interface SettingsSectionDefinition {
@@ -39,16 +40,22 @@ export const SETTINGS_SECTIONS: readonly SettingsSectionDefinition[] = [
     description: "Dla całej firmy. Kategorie wybiera się przy wydatkach i przychodach.",
     href: SETTINGS_SECTION_HASHES.categories,
   },
+  {
+    id: "invoices",
+    label: "Faktury za Monorise",
+    description: "Dla całej firmy. Czy faktury za abonament mają same stawać się wydatkami.",
+    href: SETTINGS_SECTION_HASHES.invoices,
+  },
 ];
 
 /** Zwraca sekcje ustawień widoczne dla osoby według jej uprawnień. */
 export function visibleSettingsSections(capabilities: Capabilities): SettingsSectionDefinition[] {
-  return SETTINGS_SECTIONS.filter((section) => section.id !== "categories" || capabilities.manageSettings);
+  return SETTINGS_SECTIONS.filter((section) => section.id === "appearance" || capabilities.manageSettings);
 }
 
 /** Zawęża identyfikator sekcji ustawień z `SettingsLayout`. */
 export function isSettingsSection(value: string): value is SettingsSection {
-  return value === "appearance" || value === "categories";
+  return SETTINGS_SECTIONS.some((section) => section.id === value);
 }
 
 export const DEFAULT_NO_ACCESS_MESSAGE =
@@ -92,15 +99,12 @@ export function supportView(view: AppView): AppView {
 }
 
 /**
- * Zamienia fragment adresu ustawień (`#ustawienia`, `#ustawienia/wyglad`, `#ustawienia/kategorie`, stary `#wyglad`)
- * na aktywną sekcję. Nieznana sekcja albo sekcja bez uprawnienia wraca do „Wygląd”.
+ * Zamienia fragment adresu ustawień (`#ustawienia`, `#ustawienia/wyglad`, `#ustawienia/kategorie`,
+ * `#ustawienia/faktury`, stary `#wyglad`) na aktywną sekcję. Nieznana sekcja albo sekcja bez uprawnienia wraca do „Wygląd”.
  */
 export function parseSettingsSectionFromHash(hash: string, capabilities: Capabilities): SettingsSection {
   const normalized = hash.trim().toLowerCase();
-  if (normalized === SETTINGS_SECTION_HASHES.categories && capabilities.manageSettings) {
-    return "categories";
-  }
-  return "appearance";
+  return visibleSettingsSections(capabilities).find((section) => section.href === normalized)?.id ?? "appearance";
 }
 
 /** Czy osoba widzi przychody (podgląd raportów albo księgowanie). */

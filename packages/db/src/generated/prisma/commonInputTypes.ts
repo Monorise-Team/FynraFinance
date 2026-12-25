@@ -139,6 +139,13 @@ export type IntWithAggregatesFilter<$PrismaModel = never> = {
   _max?: Prisma.NestedIntFilter<$PrismaModel>
 }
 
+export type EnumExpenseSourceFilter<$PrismaModel = never> = {
+  equals?: $Enums.ExpenseSource | Prisma.EnumExpenseSourceFieldRefInput<$PrismaModel>
+  in?: $Enums.ExpenseSource[] | Prisma.ListEnumExpenseSourceFieldRefInput<$PrismaModel>
+  notIn?: $Enums.ExpenseSource[] | Prisma.ListEnumExpenseSourceFieldRefInput<$PrismaModel>
+  not?: Prisma.NestedEnumExpenseSourceFilter<$PrismaModel> | $Enums.ExpenseSource
+}
+
 export type UuidNullableFilter<$PrismaModel = never> = {
   equals?: string | Prisma.StringFieldRefInput<$PrismaModel> | null
   in?: string[] | Prisma.ListStringFieldRefInput<$PrismaModel> | null
@@ -205,6 +212,16 @@ export type EnumExpenseStatusFilter<$PrismaModel = never> = {
 export type SortOrderInput = {
   sort: Prisma.SortOrder
   nulls?: Prisma.NullsOrder
+}
+
+export type EnumExpenseSourceWithAggregatesFilter<$PrismaModel = never> = {
+  equals?: $Enums.ExpenseSource | Prisma.EnumExpenseSourceFieldRefInput<$PrismaModel>
+  in?: $Enums.ExpenseSource[] | Prisma.ListEnumExpenseSourceFieldRefInput<$PrismaModel>
+  notIn?: $Enums.ExpenseSource[] | Prisma.ListEnumExpenseSourceFieldRefInput<$PrismaModel>
+  not?: Prisma.NestedEnumExpenseSourceWithAggregatesFilter<$PrismaModel> | $Enums.ExpenseSource
+  _count?: Prisma.NestedIntFilter<$PrismaModel>
+  _min?: Prisma.NestedEnumExpenseSourceFilter<$PrismaModel>
+  _max?: Prisma.NestedEnumExpenseSourceFilter<$PrismaModel>
 }
 
 export type UuidNullableWithAggregatesFilter<$PrismaModel = never> = {
@@ -571,6 +588,13 @@ export type NestedFloatFilter<$PrismaModel = never> = {
   not?: Prisma.NestedFloatFilter<$PrismaModel> | number
 }
 
+export type NestedEnumExpenseSourceFilter<$PrismaModel = never> = {
+  equals?: $Enums.ExpenseSource | Prisma.EnumExpenseSourceFieldRefInput<$PrismaModel>
+  in?: $Enums.ExpenseSource[] | Prisma.ListEnumExpenseSourceFieldRefInput<$PrismaModel>
+  notIn?: $Enums.ExpenseSource[] | Prisma.ListEnumExpenseSourceFieldRefInput<$PrismaModel>
+  not?: Prisma.NestedEnumExpenseSourceFilter<$PrismaModel> | $Enums.ExpenseSource
+}
+
 export type NestedUuidNullableFilter<$PrismaModel = never> = {
   equals?: string | Prisma.StringFieldRefInput<$PrismaModel> | null
   in?: string[] | Prisma.ListStringFieldRefInput<$PrismaModel> | null
@@ -630,6 +654,16 @@ export type NestedEnumExpenseStatusFilter<$PrismaModel = never> = {
   in?: $Enums.ExpenseStatus[] | Prisma.ListEnumExpenseStatusFieldRefInput<$PrismaModel>
   notIn?: $Enums.ExpenseStatus[] | Prisma.ListEnumExpenseStatusFieldRefInput<$PrismaModel>
   not?: Prisma.NestedEnumExpenseStatusFilter<$PrismaModel> | $Enums.ExpenseStatus
+}
+
+export type NestedEnumExpenseSourceWithAggregatesFilter<$PrismaModel = never> = {
+  equals?: $Enums.ExpenseSource | Prisma.EnumExpenseSourceFieldRefInput<$PrismaModel>
+  in?: $Enums.ExpenseSource[] | Prisma.ListEnumExpenseSourceFieldRefInput<$PrismaModel>
+  notIn?: $Enums.ExpenseSource[] | Prisma.ListEnumExpenseSourceFieldRefInput<$PrismaModel>
+  not?: Prisma.NestedEnumExpenseSourceWithAggregatesFilter<$PrismaModel> | $Enums.ExpenseSource
+  _count?: Prisma.NestedIntFilter<$PrismaModel>
+  _min?: Prisma.NestedEnumExpenseSourceFilter<$PrismaModel>
+  _max?: Prisma.NestedEnumExpenseSourceFilter<$PrismaModel>
 }
 
 export type NestedUuidNullableWithAggregatesFilter<$PrismaModel = never> = {

@@ -14,6 +14,7 @@ import { FileArchive, Plus, Receipt, Wallet } from "lucide-react";
 import { useMemo, useState, type ReactNode } from "react";
 import { EXPENSE_STATUS_LABELS, orderUnitsAsTree } from "../expense-ui";
 import { ExpenseList } from "./ExpenseList";
+import { InvoicesToCompleteBanner } from "./InvoicesToCompleteBanner";
 import { useExpensePages } from "./use-load";
 
 /** Etykiety filtra stanu w liczbie mnogiej, np. „Do akceptacji”, „Odrzucone”. */
@@ -24,6 +25,9 @@ const STATUS_FILTER_LABELS: Record<ExpenseStatus, string> = {
   REJECTED: "Odrzucone",
   SETTLED: "Rozliczone",
 };
+
+/** Filtr widoku „Wydatki”: stan wydatku, wszystkie albo faktury za Monorise do uzupełnienia (ADR-0127). */
+export type ExpensesFilter = ExpenseStatus | "TO_COMPLETE" | "";
 
 function ViewHeader({ title, description, action }: { title: string; description: string; action?: ReactNode }) {
   return (
@@ -45,6 +49,7 @@ export function MyExpensesView({
   version,
   onAdd,
   onOpen,
+  onShowInvoices,
 }: {
   client: FynraFinanceClient;
   capabilities: Capabilities;
@@ -52,6 +57,7 @@ export function MyExpensesView({
   version: number;
   onAdd: () => void;
   onOpen: (expenseId: string) => void;
+  onShowInvoices: () => void;
 }) {
   const [status, setStatus] = useState<ExpenseStatus | "">("");
   const query = useMemo<ExpenseListQuery>(
@@ -73,6 +79,9 @@ export function MyExpensesView({
           ) : null
         }
       />
+      {capabilities.completeInvoices ? (
+        <InvoicesToCompleteBanner client={client} version={version} onShow={onShowInvoices} />
+      ) : null}
       <Card surface="middle" className="flex flex-col gap-4 p-5">
         <div className="flex flex-wrap items-end gap-3">
           <div className="w-48">
@@ -148,11 +157,11 @@ export function ExpensesView({
   units: readonly Unit[];
   categories: readonly ExpenseCategory[];
   version: number;
-  initialStatus: ExpenseStatus | "";
+  initialStatus: ExpensesFilter;
   onOpen: (expenseId: string) => void;
   onExport: () => void;
 }) {
-  const [status, setStatus] = useState<ExpenseStatus | "">(initialStatus);
+  const [status, setStatus] = useState<ExpensesFilter>(initialStatus);
   const [unitId, setUnitId] = useState("");
   const [categoryId, setCategoryId] = useState("");
   const [month, setMonth] = useState("");
@@ -162,7 +171,7 @@ export function ExpensesView({
   const query = useMemo<ExpenseListQuery>(
     () => ({
       scope: "all",
-      ...(status ? { status } : {}),
+      ...(status === "TO_COMPLETE" ? { toComplete: "true" as const } : status ? { status } : {}),
       ...(unitId ? { unitId } : {}),
       ...(categoryId ? { categoryId } : {}),
       ...(/^\d{4}-\d{2}$/.test(month) ? { month } : {}),
@@ -172,7 +181,9 @@ export function ExpensesView({
   );
   const pages = useExpensePages(client, query, version);
   const filtered = Boolean(status || unitId || categoryId || month);
-  const onlyApprovals = status === "SUBMITTED" && !unitId && !categoryId && !month;
+  const onlyStatus = !unitId && !categoryId && !month;
+  const onlyApprovals = status === "SUBMITTED" && onlyStatus;
+  const onlyToComplete = status === "TO_COMPLETE" && onlyStatus;
 
   if (!allowed) {
     return (
@@ -206,10 +217,23 @@ export function ExpensesView({
           ) : undefined
         }
       />
+      {capabilities.completeInvoices && status !== "TO_COMPLETE" ? (
+        <InvoicesToCompleteBanner
+          client={client}
+          version={version}
+          onShow={() => {
+            setStatus("TO_COMPLETE");
+            setUnitId("");
+            setCategoryId("");
+            setMonth("");
+          }}
+        />
+      ) : null}
       <Card surface="middle" className="flex flex-col gap-4 p-5">
         <div className="grid gap-3 sm:grid-cols-4">
-          <Select label="Stan" value={status} onChange={(event) => setStatus(event.target.value as ExpenseStatus | "")}>
+          <Select label="Stan" value={status} onChange={(event) => setStatus(event.target.value as ExpensesFilter)}>
             <option value="">Wszystkie</option>
+            {capabilities.completeInvoices ? <option value="TO_COMPLETE">Do uzupełnienia</option> : null}
             {EXPENSE_STATUSES.filter((value) => value !== "DRAFT").map((value) => (
               <option key={value} value={value}>
                 {STATUS_FILTER_LABELS[value]}
@@ -250,13 +274,21 @@ export function ExpensesView({
           empty={
             <EmptyState
               icon={<Receipt aria-hidden />}
-              title={onlyApprovals ? "Nic nie czeka na akceptację" : "Brak wydatków"}
+              title={
+                onlyApprovals
+                  ? "Nic nie czeka na akceptację"
+                  : onlyToComplete
+                    ? "Nic nie czeka na uzupełnienie"
+                    : "Brak wydatków"
+              }
               description={
                 onlyApprovals
                   ? "Wszystko rozpatrzone. Zaakceptowane i odrzucone wydatki zobaczysz po wybraniu stanu „Wszystkie”."
-                  : filtered
-                    ? "Żaden wydatek nie pasuje do filtrów. Zmień je albo wybierz „Wszystkie”."
-                    : "Gdy ktoś z Twoich jednostek złoży wydatek, pojawi się tutaj."
+                  : onlyToComplete
+                    ? "Każda faktura za Monorise ma jednostkę i kategorię. Nowe same trafią do akceptacji."
+                    : filtered
+                      ? "Żaden wydatek nie pasuje do filtrów. Zmień je albo wybierz „Wszystkie”."
+                      : "Gdy ktoś z Twoich jednostek złoży wydatek, pojawi się tutaj."
               }
               action={
                 filtered ? (
@@ -270,7 +302,7 @@ export function ExpensesView({
                       setMonth("");
                     }}
                   >
-                    {onlyApprovals ? "Pokaż wszystkie" : "Wyczyść filtry"}
+                    {onlyApprovals || onlyToComplete ? "Pokaż wszystkie" : "Wyczyść filtry"}
                   </Button>
                 ) : undefined
               }

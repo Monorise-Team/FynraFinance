@@ -18,6 +18,7 @@ const NO_PERMISSIONS: Capabilities = {
   readExpenses: false,
   approveExpenses: false,
   manageEntries: false,
+  completeInvoices: false,
   readBudgets: false,
   manageBudgets: false,
   readReports: false,
@@ -57,20 +58,23 @@ describe("sekcje ustawień i uprawnienia", () => {
     expect(parseSettingsSectionFromHash(" #WYGLAD ", withoutSettings)).toBe("appearance");
     expect(parseSettingsSectionFromHash("#ustawienia/kategorie", withSettings)).toBe("categories");
     expect(parseSettingsSectionFromHash("#USTAWIENIA/KATEGORIE", withSettings)).toBe("categories");
+    expect(parseSettingsSectionFromHash("#ustawienia/faktury", withSettings)).toBe("invoices");
   });
 
-  it("wraca do sekcji Wygląd przy nieznanej sekcji lub bez uprawnienia do kategorii", () => {
+  it("wraca do sekcji Wygląd przy nieznanej sekcji lub bez uprawnienia do ustawień firmy", () => {
     expect(parseSettingsSectionFromHash("#ustawienia/kategorie", withoutSettings)).toBe("appearance");
+    expect(parseSettingsSectionFromHash("#ustawienia/faktury", withoutSettings)).toBe("appearance");
     expect(parseSettingsSectionFromHash("#ustawienia/nieznana", withSettings)).toBe("appearance");
   });
 
-  it("pokazuje sekcję Kategorie tylko osobom z uprawnieniem do ustawień", () => {
+  it("pokazuje sekcje całej firmy tylko osobom z uprawnieniem do ustawień", () => {
     expect(visibleSettingsSections(withoutSettings).map((item) => [item.id, item.href])).toEqual([
       ["appearance", "#ustawienia/wyglad"],
     ]);
     expect(visibleSettingsSections(withSettings).map((item) => [item.id, item.href])).toEqual([
       ["appearance", "#ustawienia/wyglad"],
       ["categories", "#ustawienia/kategorie"],
+      ["invoices", "#ustawienia/faktury"],
     ]);
   });
 });

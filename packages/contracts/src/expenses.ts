@@ -23,6 +23,14 @@ export const EXPENSE_STATUSES = ["DRAFT", "SUBMITTED", "APPROVED", "REJECTED", "
 export const ExpenseStatus = z.enum(EXPENSE_STATUSES);
 export type ExpenseStatus = (typeof EXPENSE_STATUSES)[number];
 
+/** Skąd jest wydatek: dodała go osoba albo serwer z faktury za Monorise (ADR-0127). */
+export const EXPENSE_SOURCES = ["PERSON", "MONORISE"] as const;
+export const ExpenseSource = z.enum(EXPENSE_SOURCES);
+export type ExpenseSource = (typeof EXPENSE_SOURCES)[number];
+
+/** Autor wydatku z faktury za Monorise i jego wpisów w historii, gdy działał serwer, a nie osoba (ADR-0127). */
+export const MONORISE_AUTHOR_NAME = "Monorise";
+
 export const EXCHANGE_RATE_SOURCES = ["NBP", "MANUAL"] as const;
 export const ExchangeRateSource = z.enum(EXCHANGE_RATE_SOURCES);
 export type ExchangeRateSource = (typeof EXCHANGE_RATE_SOURCES)[number];
@@ -63,6 +71,23 @@ export const DateOnly = z
     return date.getUTCFullYear() === year && date.getUTCMonth() === month - 1 && date.getUTCDate() === day;
   }, "Niepoprawna data kalendarzowa");
 export type DateOnly = z.infer<typeof DateOnly>;
+
+const KSEF_NUMBER_PATTERN = /^(\d{10}-\d{8}-[0-9A-F]{6})-?([0-9A-F]{6}-[0-9A-F]{2})$/;
+
+/**
+ * Numer KSeF, np. `1234563218-20261225-0A1B2C3D4E5F-7A`. Odstępy i małe litery poprawiamy sami, a starszy zapis
+ * z dodatkowym myślnikiem w środku zamieniamy na obecny, żeby jeden numer zawsze wyglądał tak samo.
+ */
+export const KsefNumber = z
+  .string()
+  .max(60, "Numer KSeF jest za długi")
+  .transform((value) => value.replace(/\s+/g, "").toUpperCase())
+  .refine(
+    (value) => KSEF_NUMBER_PATTERN.test(value),
+    "Numer KSeF ma postać 1234567890-20261225-0A1B2C3D4E5F-7A (przepisz go z faktury)",
+  )
+  .transform((value) => value.replace(KSEF_NUMBER_PATTERN, "$1$2"));
+export type KsefNumber = z.infer<typeof KsefNumber>;
 
 export const YearMonth = z.string().regex(/^\d{4}-(0[1-9]|1[0-2])$/, "Miesiąc musi mieć format RRRR-MM");
 export type YearMonth = z.infer<typeof YearMonth>;
@@ -123,17 +148,18 @@ export type UpdateExpenseCategoryInput = z.infer<typeof UpdateExpenseCategoryInp
 
 // ── Wydatki, pozycje, dokumenty i historia ───────────────────────────────────
 
+/** Kwoty ujemne ma tylko korekta faktury za Monorise (`correction`, ADR-0127), a zerowe tylko taka faktura. */
 export const ExpenseLine = z.object({
   id: z.uuid(),
   position: z.number().int().min(1).max(100),
   description: z.string().nullable(),
-  netAmount: z.number().int().min(0),
+  netAmount: z.number().int(),
   vatRate: VatRate,
-  vatAmount: z.number().int().min(0),
-  grossAmount: z.number().int().positive(),
-  netAmountPln: z.number().int().min(0).nullable(),
-  vatAmountPln: z.number().int().min(0).nullable(),
-  grossAmountPln: z.number().int().positive().nullable(),
+  vatAmount: z.number().int(),
+  grossAmount: z.number().int(),
+  netAmountPln: z.number().int().nullable(),
+  vatAmountPln: z.number().int().nullable(),
+  grossAmountPln: z.number().int().nullable(),
 });
 export type ExpenseLine = z.infer<typeof ExpenseLine>;
 
@@ -152,7 +178,8 @@ export const ExpenseDocument = z.object({
   contentType: DocumentContentType,
   sizeBytes: z.number().int().positive(),
   sha256: z.string(),
-  uploadedByAccountId: z.uuid(),
+  /** `null` przy PDF faktury za Monorise, który dodał serwer. */
+  uploadedByAccountId: z.uuid().nullable(),
   createdAt: z.string(),
   downloadUrl: z.string(),
 });
@@ -160,7 +187,8 @@ export type ExpenseDocument = z.infer<typeof ExpenseDocument>;
 
 export const ExpenseEvent = z.object({
   id: z.uuid(),
-  actorAccountId: z.uuid(),
+  /** `null`, gdy fakturę za Monorise dodał albo złożył serwer (`actorName` to wtedy „Monorise”). */
+  actorAccountId: z.uuid().nullable(),
   actorName: z.string().nullable(),
   type: ExpenseEventType,
   note: z.string().nullable(),
@@ -170,7 +198,9 @@ export type ExpenseEvent = z.infer<typeof ExpenseEvent>;
 
 export const ExpenseListItem = z.object({
   id: z.uuid(),
-  accountId: z.uuid(),
+  source: ExpenseSource,
+  /** Autor; `null` tylko przy fakturze za Monorise (`source: "MONORISE"`, `authorName` to wtedy „Monorise”). */
+  accountId: z.uuid().nullable(),
   employeeId: z.uuid().nullable(),
   authorName: z.string().nullable(),
   unitId: z.uuid().nullable(),
@@ -181,6 +211,12 @@ export const ExpenseListItem = z.object({
   merchantTaxId: z.string().nullable(),
   documentNumber: z.string().nullable(),
   documentDate: DateOnly.nullable(),
+  /** Numer KSeF; w firmie ma go najwyżej jeden złożony wydatek. */
+  ksefNumber: z.string().nullable(),
+  /** Korekta faktury za Monorise: kwoty są różnicą i mogą być ujemne. */
+  correction: z.boolean(),
+  /** W firmie jest inny wydatek z tym samym NIP i numerem dokumentu, a któremuś z nich brakuje numeru KSeF. */
+  possibleDuplicate: z.boolean(),
   description: z.string().nullable(),
   currency: Currency,
   exchangeRate: z.string().nullable(),
@@ -189,12 +225,12 @@ export const ExpenseListItem = z.object({
   exchangeRateSource: ExchangeRateSource.nullable(),
   needsExchangeRate: z.boolean(),
   status: ExpenseStatus,
-  netAmount: z.number().int().min(0).nullable(),
-  vatAmount: z.number().int().min(0).nullable(),
-  grossAmount: z.number().int().positive().nullable(),
-  netAmountPln: z.number().int().min(0).nullable(),
-  vatAmountPln: z.number().int().min(0).nullable(),
-  grossAmountPln: z.number().int().positive().nullable(),
+  netAmount: z.number().int().nullable(),
+  vatAmount: z.number().int().nullable(),
+  grossAmount: z.number().int().nullable(),
+  netAmountPln: z.number().int().nullable(),
+  vatAmountPln: z.number().int().nullable(),
+  grossAmountPln: z.number().int().nullable(),
   documentsCount: z.number().int().min(0),
   submittedAt: z.string().nullable(),
   decidedByAccountId: z.uuid().nullable(),
@@ -218,7 +254,26 @@ export type ExpenseListItem = z.infer<typeof ExpenseListItem>;
 export const ExpenseList = z.array(ExpenseListItem);
 export type ExpenseList = z.infer<typeof ExpenseList>;
 
+/** Inny wydatek firmy, do którego prowadzi odnośnik w szczegółach. Zawsze taki, który zalogowana osoba może otworzyć. */
+export const RelatedExpense = z.object({
+  id: z.uuid(),
+  source: ExpenseSource,
+  authorName: z.string().nullable(),
+  documentNumber: z.string().nullable(),
+  documentDate: DateOnly.nullable(),
+  currency: Currency,
+  grossAmount: z.number().int().nullable(),
+  status: ExpenseStatus,
+});
+export type RelatedExpense = z.infer<typeof RelatedExpense>;
+
 export const Expense = ExpenseListItem.extend({
+  /** Wydatki z fakturami, które poprawia ta korekta. */
+  corrects: z.array(RelatedExpense),
+  /** Korekty tej faktury. */
+  corrections: z.array(RelatedExpense),
+  /** Wydatki, przez które ten jest oznaczony jako możliwy duplikat. */
+  duplicates: z.array(RelatedExpense),
   lines: z.array(ExpenseLine),
   documents: z.array(ExpenseDocument),
   events: z.array(ExpenseEvent),
@@ -234,12 +289,14 @@ export const CreateExpenseInput = z.object({
   merchantTaxId: z.string().trim().max(40, "NIP może mieć maksymalnie 40 znaków").nullable().optional(),
   documentNumber: z.string().trim().max(100, "Numer dokumentu może mieć maksymalnie 100 znaków").nullable().optional(),
   documentDate: DateOnly.nullable().optional(),
+  ksefNumber: KsefNumber.nullable().optional(),
   description: z.string().trim().max(1000, "Opis może mieć maksymalnie 1000 znaków").nullable().optional(),
   currency: Currency.default("PLN"),
   lines: z.array(ExpenseLineInput).max(1, "Wydatek może mieć najwyżej jedną pozycję").optional(),
 });
 export type CreateExpenseInput = z.input<typeof CreateExpenseInput>;
 
+/** Przy fakturze za Monorise zmienić można tylko `unitId` i `categoryId` (ADR-0127). */
 export const UpdateExpenseInput = z
   .object({
     unitId: z.uuid().nullable().optional(),
@@ -258,6 +315,7 @@ export const UpdateExpenseInput = z
       .nullable()
       .optional(),
     documentDate: DateOnly.nullable().optional(),
+    ksefNumber: KsefNumber.nullable().optional(),
     description: z.string().trim().max(1000, "Opis może mieć maksymalnie 1000 znaków").nullable().optional(),
     currency: Currency.optional(),
     lines: z.array(ExpenseLineInput).max(1, "Wydatek może mieć najwyżej jedną pozycję").optional(),
@@ -266,7 +324,7 @@ export const UpdateExpenseInput = z
     (value) => Object.values(value).some((entry) => entry !== undefined),
     "Podaj co najmniej jedno pole do zmiany",
   );
-export type UpdateExpenseInput = z.infer<typeof UpdateExpenseInput>;
+export type UpdateExpenseInput = z.input<typeof UpdateExpenseInput>;
 
 export const RejectExpenseInput = z.object({
   reason: z.string().trim().min(1, "Podaj powód odrzucenia").max(500, "Powód może mieć maksymalnie 500 znaków"),
@@ -296,6 +354,8 @@ export const ExpenseListQuery = z.object({
   unitId: z.uuid().optional(),
   categoryId: z.uuid().optional(),
   accountId: z.uuid().optional(),
+  /** Tylko faktury za Monorise, które czekają na jednostkę i kategorię albo wróciły po odrzuceniu (ADR-0127). */
+  toComplete: z.enum(["true", "false"]).optional(),
   month: YearMonth.optional(),
   limit: PageLimit,
   cursor: PageCursor.optional(),

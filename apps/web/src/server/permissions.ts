@@ -84,6 +84,7 @@ export function capabilitiesFromSnapshot(snapshot: PermissionSnapshot): Capabili
     readExpenses: can(snapshot, keys["expenses.read"]),
     approveExpenses: can(snapshot, keys["expenses.approve"]),
     manageEntries: can(snapshot, keys["entries.manage"]),
+    completeInvoices: canOrganizationWide(snapshot, keys["entries.manage"]),
     readBudgets: can(snapshot, keys["budgets.read"]),
     manageBudgets: can(snapshot, keys["budgets.manage"]),
     readReports: can(snapshot, keys["reports.read"]),
@@ -94,6 +95,7 @@ export function capabilitiesFromSnapshot(snapshot: PermissionSnapshot): Capabili
 /**
  * Czy uprawnienie obowiązuje w zakresie całej firmy (`ORGANIZATION`). Ustawienia firmy (`settings.manage`)
  * FynraFinance uznaje tylko w takim zakresie: przypisanie ograniczone do jednostek nie daje dostępu (ADR-0111).
+ * Tak samo uzupełnianie faktur za Monorise (`entries.manage`), bo te nie mają jeszcze jednostki (ADR-0127).
  */
 export function canOrganizationWide(snapshot: PermissionSnapshot, permission: FynrafinancePermissionKey): boolean {
   return (

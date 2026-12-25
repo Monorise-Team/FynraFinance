@@ -17,6 +17,8 @@ import type * as Prisma from "../internal/prismaNamespace.js"
  * Wydatek osoby z firmy: dokument (faktura, paragon) z kategorią, jednostką Core i kwotami w pozycjach.
  * Szkic może być niepełny; od złożenia wymagane są jednostka, kategoria, kontrahent i data dokumentu.
  * Dla waluty obcej kurs (NBP albo ręczny) jest wymagany do rozliczenia. Nikt nie akceptuje własnego wydatku.
+ * Faktura za Monorise (`source = MONORISE`, ADR-0127) nie ma autora: tworzy ją tylko serwer, a osoba wybiera
+ * najwyżej jednostkę i kategorię. Danych z faktury i jej pozycji nikt nie zmienia (wyzwalacze w migracji).
  */
 export type ExpenseModel = runtime.Types.Result.DefaultSelection<Prisma.$ExpensePayload>
 
@@ -39,6 +41,7 @@ export type ExpenseSumAggregateOutputType = {
 export type ExpenseMinAggregateOutputType = {
   id: string | null
   organizationId: string | null
+  source: $Enums.ExpenseSource | null
   accountId: string | null
   employeeId: string | null
   unitId: string | null
@@ -47,6 +50,9 @@ export type ExpenseMinAggregateOutputType = {
   merchantTaxId: string | null
   documentNumber: string | null
   documentDate: Date | null
+  ksefNumber: string | null
+  monoriseInvoiceId: string | null
+  correction: boolean | null
   description: string | null
   currency: string | null
   exchangeRate: runtime.Decimal | null
@@ -67,6 +73,7 @@ export type ExpenseMinAggregateOutputType = {
 export type ExpenseMaxAggregateOutputType = {
   id: string | null
   organizationId: string | null
+  source: $Enums.ExpenseSource | null
   accountId: string | null
   employeeId: string | null
   unitId: string | null
@@ -75,6 +82,9 @@ export type ExpenseMaxAggregateOutputType = {
   merchantTaxId: string | null
   documentNumber: string | null
   documentDate: Date | null
+  ksefNumber: string | null
+  monoriseInvoiceId: string | null
+  correction: boolean | null
   description: string | null
   currency: string | null
   exchangeRate: runtime.Decimal | null
@@ -95,6 +105,7 @@ export type ExpenseMaxAggregateOutputType = {
 export type ExpenseCountAggregateOutputType = {
   id: number
   organizationId: number
+  source: number
   accountId: number
   employeeId: number
   unitId: number
@@ -103,6 +114,10 @@ export type ExpenseCountAggregateOutputType = {
   merchantTaxId: number
   documentNumber: number
   documentDate: number
+  ksefNumber: number
+  monoriseInvoiceId: number
+  correction: number
+  correctedInvoiceIds: number
   description: number
   currency: number
   exchangeRate: number
@@ -133,6 +148,7 @@ export type ExpenseSumAggregateInputType = {
 export type ExpenseMinAggregateInputType = {
   id?: true
   organizationId?: true
+  source?: true
   accountId?: true
   employeeId?: true
   unitId?: true
@@ -141,6 +157,9 @@ export type ExpenseMinAggregateInputType = {
   merchantTaxId?: true
   documentNumber?: true
   documentDate?: true
+  ksefNumber?: true
+  monoriseInvoiceId?: true
+  correction?: true
   description?: true
   currency?: true
   exchangeRate?: true
@@ -161,6 +180,7 @@ export type ExpenseMinAggregateInputType = {
 export type ExpenseMaxAggregateInputType = {
   id?: true
   organizationId?: true
+  source?: true
   accountId?: true
   employeeId?: true
   unitId?: true
@@ -169,6 +189,9 @@ export type ExpenseMaxAggregateInputType = {
   merchantTaxId?: true
   documentNumber?: true
   documentDate?: true
+  ksefNumber?: true
+  monoriseInvoiceId?: true
+  correction?: true
   description?: true
   currency?: true
   exchangeRate?: true
@@ -189,6 +212,7 @@ export type ExpenseMaxAggregateInputType = {
 export type ExpenseCountAggregateInputType = {
   id?: true
   organizationId?: true
+  source?: true
   accountId?: true
   employeeId?: true
   unitId?: true
@@ -197,6 +221,10 @@ export type ExpenseCountAggregateInputType = {
   merchantTaxId?: true
   documentNumber?: true
   documentDate?: true
+  ksefNumber?: true
+  monoriseInvoiceId?: true
+  correction?: true
+  correctedInvoiceIds?: true
   description?: true
   currency?: true
   exchangeRate?: true
@@ -304,7 +332,8 @@ export type ExpenseGroupByArgs<ExtArgs extends runtime.Types.Extensions.Internal
 export type ExpenseGroupByOutputType = {
   id: string
   organizationId: string
-  accountId: string
+  source: $Enums.ExpenseSource
+  accountId: string | null
   employeeId: string | null
   unitId: string | null
   categoryId: string | null
@@ -312,6 +341,10 @@ export type ExpenseGroupByOutputType = {
   merchantTaxId: string | null
   documentNumber: string | null
   documentDate: Date | null
+  ksefNumber: string | null
+  monoriseInvoiceId: string | null
+  correction: boolean
+  correctedInvoiceIds: string[]
   description: string | null
   currency: string
   exchangeRate: runtime.Decimal | null
@@ -355,7 +388,8 @@ export type ExpenseWhereInput = {
   NOT?: Prisma.ExpenseWhereInput | Prisma.ExpenseWhereInput[]
   id?: Prisma.UuidFilter<"Expense"> | string
   organizationId?: Prisma.UuidFilter<"Expense"> | string
-  accountId?: Prisma.UuidFilter<"Expense"> | string
+  source?: Prisma.EnumExpenseSourceFilter<"Expense"> | $Enums.ExpenseSource
+  accountId?: Prisma.UuidNullableFilter<"Expense"> | string | null
   employeeId?: Prisma.UuidNullableFilter<"Expense"> | string | null
   unitId?: Prisma.UuidNullableFilter<"Expense"> | string | null
   categoryId?: Prisma.UuidNullableFilter<"Expense"> | string | null
@@ -363,6 +397,10 @@ export type ExpenseWhereInput = {
   merchantTaxId?: Prisma.StringNullableFilter<"Expense"> | string | null
   documentNumber?: Prisma.StringNullableFilter<"Expense"> | string | null
   documentDate?: Prisma.DateTimeNullableFilter<"Expense"> | Date | string | null
+  ksefNumber?: Prisma.StringNullableFilter<"Expense"> | string | null
+  monoriseInvoiceId?: Prisma.UuidNullableFilter<"Expense"> | string | null
+  correction?: Prisma.BoolFilter<"Expense"> | boolean
+  correctedInvoiceIds?: Prisma.StringNullableListFilter<"Expense">
   description?: Prisma.StringNullableFilter<"Expense"> | string | null
   currency?: Prisma.StringFilter<"Expense"> | string
   exchangeRate?: Prisma.DecimalNullableFilter<"Expense"> | runtime.Decimal | runtime.DecimalJsLike | number | string | null
@@ -387,7 +425,8 @@ export type ExpenseWhereInput = {
 export type ExpenseOrderByWithRelationInput = {
   id?: Prisma.SortOrder
   organizationId?: Prisma.SortOrder
-  accountId?: Prisma.SortOrder
+  source?: Prisma.SortOrder
+  accountId?: Prisma.SortOrderInput | Prisma.SortOrder
   employeeId?: Prisma.SortOrderInput | Prisma.SortOrder
   unitId?: Prisma.SortOrderInput | Prisma.SortOrder
   categoryId?: Prisma.SortOrderInput | Prisma.SortOrder
@@ -395,6 +434,10 @@ export type ExpenseOrderByWithRelationInput = {
   merchantTaxId?: Prisma.SortOrderInput | Prisma.SortOrder
   documentNumber?: Prisma.SortOrderInput | Prisma.SortOrder
   documentDate?: Prisma.SortOrderInput | Prisma.SortOrder
+  ksefNumber?: Prisma.SortOrderInput | Prisma.SortOrder
+  monoriseInvoiceId?: Prisma.SortOrderInput | Prisma.SortOrder
+  correction?: Prisma.SortOrder
+  correctedInvoiceIds?: Prisma.SortOrder
   description?: Prisma.SortOrderInput | Prisma.SortOrder
   currency?: Prisma.SortOrder
   exchangeRate?: Prisma.SortOrderInput | Prisma.SortOrder
@@ -419,11 +462,13 @@ export type ExpenseOrderByWithRelationInput = {
 export type ExpenseWhereUniqueInput = Prisma.AtLeast<{
   id?: string
   organizationId_id?: Prisma.ExpenseOrganizationIdIdCompoundUniqueInput
+  organizationId_monoriseInvoiceId?: Prisma.ExpenseOrganizationIdMonoriseInvoiceIdCompoundUniqueInput
   AND?: Prisma.ExpenseWhereInput | Prisma.ExpenseWhereInput[]
   OR?: Prisma.ExpenseWhereInput[]
   NOT?: Prisma.ExpenseWhereInput | Prisma.ExpenseWhereInput[]
   organizationId?: Prisma.UuidFilter<"Expense"> | string
-  accountId?: Prisma.UuidFilter<"Expense"> | string
+  source?: Prisma.EnumExpenseSourceFilter<"Expense"> | $Enums.ExpenseSource
+  accountId?: Prisma.UuidNullableFilter<"Expense"> | string | null
   employeeId?: Prisma.UuidNullableFilter<"Expense"> | string | null
   unitId?: Prisma.UuidNullableFilter<"Expense"> | string | null
   categoryId?: Prisma.UuidNullableFilter<"Expense"> | string | null
@@ -431,6 +476,10 @@ export type ExpenseWhereUniqueInput = Prisma.AtLeast<{
   merchantTaxId?: Prisma.StringNullableFilter<"Expense"> | string | null
   documentNumber?: Prisma.StringNullableFilter<"Expense"> | string | null
   documentDate?: Prisma.DateTimeNullableFilter<"Expense"> | Date | string | null
+  ksefNumber?: Prisma.StringNullableFilter<"Expense"> | string | null
+  monoriseInvoiceId?: Prisma.UuidNullableFilter<"Expense"> | string | null
+  correction?: Prisma.BoolFilter<"Expense"> | boolean
+  correctedInvoiceIds?: Prisma.StringNullableListFilter<"Expense">
   description?: Prisma.StringNullableFilter<"Expense"> | string | null
   currency?: Prisma.StringFilter<"Expense"> | string
   exchangeRate?: Prisma.DecimalNullableFilter<"Expense"> | runtime.Decimal | runtime.DecimalJsLike | number | string | null
@@ -450,12 +499,13 @@ export type ExpenseWhereUniqueInput = Prisma.AtLeast<{
   lines?: Prisma.ExpenseLineListRelationFilter
   documents?: Prisma.ExpenseDocumentListRelationFilter
   events?: Prisma.ExpenseEventListRelationFilter
-}, "id" | "organizationId_id">
+}, "id" | "organizationId_id" | "organizationId_monoriseInvoiceId">
 
 export type ExpenseOrderByWithAggregationInput = {
   id?: Prisma.SortOrder
   organizationId?: Prisma.SortOrder
-  accountId?: Prisma.SortOrder
+  source?: Prisma.SortOrder
+  accountId?: Prisma.SortOrderInput | Prisma.SortOrder
   employeeId?: Prisma.SortOrderInput | Prisma.SortOrder
   unitId?: Prisma.SortOrderInput | Prisma.SortOrder
   categoryId?: Prisma.SortOrderInput | Prisma.SortOrder
@@ -463,6 +513,10 @@ export type ExpenseOrderByWithAggregationInput = {
   merchantTaxId?: Prisma.SortOrderInput | Prisma.SortOrder
   documentNumber?: Prisma.SortOrderInput | Prisma.SortOrder
   documentDate?: Prisma.SortOrderInput | Prisma.SortOrder
+  ksefNumber?: Prisma.SortOrderInput | Prisma.SortOrder
+  monoriseInvoiceId?: Prisma.SortOrderInput | Prisma.SortOrder
+  correction?: Prisma.SortOrder
+  correctedInvoiceIds?: Prisma.SortOrder
   description?: Prisma.SortOrderInput | Prisma.SortOrder
   currency?: Prisma.SortOrder
   exchangeRate?: Prisma.SortOrderInput | Prisma.SortOrder
@@ -491,7 +545,8 @@ export type ExpenseScalarWhereWithAggregatesInput = {
   NOT?: Prisma.ExpenseScalarWhereWithAggregatesInput | Prisma.ExpenseScalarWhereWithAggregatesInput[]
   id?: Prisma.UuidWithAggregatesFilter<"Expense"> | string
   organizationId?: Prisma.UuidWithAggregatesFilter<"Expense"> | string
-  accountId?: Prisma.UuidWithAggregatesFilter<"Expense"> | string
+  source?: Prisma.EnumExpenseSourceWithAggregatesFilter<"Expense"> | $Enums.ExpenseSource
+  accountId?: Prisma.UuidNullableWithAggregatesFilter<"Expense"> | string | null
   employeeId?: Prisma.UuidNullableWithAggregatesFilter<"Expense"> | string | null
   unitId?: Prisma.UuidNullableWithAggregatesFilter<"Expense"> | string | null
   categoryId?: Prisma.UuidNullableWithAggregatesFilter<"Expense"> | string | null
@@ -499,6 +554,10 @@ export type ExpenseScalarWhereWithAggregatesInput = {
   merchantTaxId?: Prisma.StringNullableWithAggregatesFilter<"Expense"> | string | null
   documentNumber?: Prisma.StringNullableWithAggregatesFilter<"Expense"> | string | null
   documentDate?: Prisma.DateTimeNullableWithAggregatesFilter<"Expense"> | Date | string | null
+  ksefNumber?: Prisma.StringNullableWithAggregatesFilter<"Expense"> | string | null
+  monoriseInvoiceId?: Prisma.UuidNullableWithAggregatesFilter<"Expense"> | string | null
+  correction?: Prisma.BoolWithAggregatesFilter<"Expense"> | boolean
+  correctedInvoiceIds?: Prisma.StringNullableListFilter<"Expense">
   description?: Prisma.StringNullableWithAggregatesFilter<"Expense"> | string | null
   currency?: Prisma.StringWithAggregatesFilter<"Expense"> | string
   exchangeRate?: Prisma.DecimalNullableWithAggregatesFilter<"Expense"> | runtime.Decimal | runtime.DecimalJsLike | number | string | null
@@ -518,13 +577,18 @@ export type ExpenseScalarWhereWithAggregatesInput = {
 
 export type ExpenseCreateInput = {
   id: string
-  accountId: string
+  source?: $Enums.ExpenseSource
+  accountId?: string | null
   employeeId?: string | null
   unitId?: string | null
   merchantName?: string | null
   merchantTaxId?: string | null
   documentNumber?: string | null
   documentDate?: Date | string | null
+  ksefNumber?: string | null
+  monoriseInvoiceId?: string | null
+  correction?: boolean
+  correctedInvoiceIds?: Prisma.ExpenseCreatecorrectedInvoiceIdsInput | string[]
   description?: string | null
   currency?: string
   exchangeRate?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
@@ -549,7 +613,8 @@ export type ExpenseCreateInput = {
 export type ExpenseUncheckedCreateInput = {
   id: string
   organizationId: string
-  accountId: string
+  source?: $Enums.ExpenseSource
+  accountId?: string | null
   employeeId?: string | null
   unitId?: string | null
   categoryId?: string | null
@@ -557,6 +622,10 @@ export type ExpenseUncheckedCreateInput = {
   merchantTaxId?: string | null
   documentNumber?: string | null
   documentDate?: Date | string | null
+  ksefNumber?: string | null
+  monoriseInvoiceId?: string | null
+  correction?: boolean
+  correctedInvoiceIds?: Prisma.ExpenseCreatecorrectedInvoiceIdsInput | string[]
   description?: string | null
   currency?: string
   exchangeRate?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
@@ -579,13 +648,18 @@ export type ExpenseUncheckedCreateInput = {
 
 export type ExpenseUpdateInput = {
   id?: Prisma.StringFieldUpdateOperationsInput | string
-  accountId?: Prisma.StringFieldUpdateOperationsInput | string
+  source?: Prisma.EnumExpenseSourceFieldUpdateOperationsInput | $Enums.ExpenseSource
+  accountId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   employeeId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   unitId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   merchantName?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   merchantTaxId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   documentNumber?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   documentDate?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  ksefNumber?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  monoriseInvoiceId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  correction?: Prisma.BoolFieldUpdateOperationsInput | boolean
+  correctedInvoiceIds?: Prisma.ExpenseUpdatecorrectedInvoiceIdsInput | string[]
   description?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   currency?: Prisma.StringFieldUpdateOperationsInput | string
   exchangeRate?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
@@ -610,7 +684,8 @@ export type ExpenseUpdateInput = {
 export type ExpenseUncheckedUpdateInput = {
   id?: Prisma.StringFieldUpdateOperationsInput | string
   organizationId?: Prisma.StringFieldUpdateOperationsInput | string
-  accountId?: Prisma.StringFieldUpdateOperationsInput | string
+  source?: Prisma.EnumExpenseSourceFieldUpdateOperationsInput | $Enums.ExpenseSource
+  accountId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   employeeId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   unitId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   categoryId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -618,6 +693,10 @@ export type ExpenseUncheckedUpdateInput = {
   merchantTaxId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   documentNumber?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   documentDate?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  ksefNumber?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  monoriseInvoiceId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  correction?: Prisma.BoolFieldUpdateOperationsInput | boolean
+  correctedInvoiceIds?: Prisma.ExpenseUpdatecorrectedInvoiceIdsInput | string[]
   description?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   currency?: Prisma.StringFieldUpdateOperationsInput | string
   exchangeRate?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
@@ -641,7 +720,8 @@ export type ExpenseUncheckedUpdateInput = {
 export type ExpenseCreateManyInput = {
   id: string
   organizationId: string
-  accountId: string
+  source?: $Enums.ExpenseSource
+  accountId?: string | null
   employeeId?: string | null
   unitId?: string | null
   categoryId?: string | null
@@ -649,6 +729,10 @@ export type ExpenseCreateManyInput = {
   merchantTaxId?: string | null
   documentNumber?: string | null
   documentDate?: Date | string | null
+  ksefNumber?: string | null
+  monoriseInvoiceId?: string | null
+  correction?: boolean
+  correctedInvoiceIds?: Prisma.ExpenseCreatecorrectedInvoiceIdsInput | string[]
   description?: string | null
   currency?: string
   exchangeRate?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
@@ -668,13 +752,18 @@ export type ExpenseCreateManyInput = {
 
 export type ExpenseUpdateManyMutationInput = {
   id?: Prisma.StringFieldUpdateOperationsInput | string
-  accountId?: Prisma.StringFieldUpdateOperationsInput | string
+  source?: Prisma.EnumExpenseSourceFieldUpdateOperationsInput | $Enums.ExpenseSource
+  accountId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   employeeId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   unitId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   merchantName?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   merchantTaxId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   documentNumber?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   documentDate?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  ksefNumber?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  monoriseInvoiceId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  correction?: Prisma.BoolFieldUpdateOperationsInput | boolean
+  correctedInvoiceIds?: Prisma.ExpenseUpdatecorrectedInvoiceIdsInput | string[]
   description?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   currency?: Prisma.StringFieldUpdateOperationsInput | string
   exchangeRate?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
@@ -695,7 +784,8 @@ export type ExpenseUpdateManyMutationInput = {
 export type ExpenseUncheckedUpdateManyInput = {
   id?: Prisma.StringFieldUpdateOperationsInput | string
   organizationId?: Prisma.StringFieldUpdateOperationsInput | string
-  accountId?: Prisma.StringFieldUpdateOperationsInput | string
+  source?: Prisma.EnumExpenseSourceFieldUpdateOperationsInput | $Enums.ExpenseSource
+  accountId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   employeeId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   unitId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   categoryId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -703,6 +793,10 @@ export type ExpenseUncheckedUpdateManyInput = {
   merchantTaxId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   documentNumber?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   documentDate?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  ksefNumber?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  monoriseInvoiceId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  correction?: Prisma.BoolFieldUpdateOperationsInput | boolean
+  correctedInvoiceIds?: Prisma.ExpenseUpdatecorrectedInvoiceIdsInput | string[]
   description?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   currency?: Prisma.StringFieldUpdateOperationsInput | string
   exchangeRate?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
@@ -730,14 +824,28 @@ export type ExpenseOrderByRelationAggregateInput = {
   _count?: Prisma.SortOrder
 }
 
+export type StringNullableListFilter<$PrismaModel = never> = {
+  equals?: string[] | Prisma.ListStringFieldRefInput<$PrismaModel> | null
+  has?: string | Prisma.StringFieldRefInput<$PrismaModel> | null
+  hasEvery?: string[] | Prisma.ListStringFieldRefInput<$PrismaModel>
+  hasSome?: string[] | Prisma.ListStringFieldRefInput<$PrismaModel>
+  isEmpty?: boolean
+}
+
 export type ExpenseOrganizationIdIdCompoundUniqueInput = {
   organizationId: string
   id: string
 }
 
+export type ExpenseOrganizationIdMonoriseInvoiceIdCompoundUniqueInput = {
+  organizationId: string
+  monoriseInvoiceId: string
+}
+
 export type ExpenseCountOrderByAggregateInput = {
   id?: Prisma.SortOrder
   organizationId?: Prisma.SortOrder
+  source?: Prisma.SortOrder
   accountId?: Prisma.SortOrder
   employeeId?: Prisma.SortOrder
   unitId?: Prisma.SortOrder
@@ -746,6 +854,10 @@ export type ExpenseCountOrderByAggregateInput = {
   merchantTaxId?: Prisma.SortOrder
   documentNumber?: Prisma.SortOrder
   documentDate?: Prisma.SortOrder
+  ksefNumber?: Prisma.SortOrder
+  monoriseInvoiceId?: Prisma.SortOrder
+  correction?: Prisma.SortOrder
+  correctedInvoiceIds?: Prisma.SortOrder
   description?: Prisma.SortOrder
   currency?: Prisma.SortOrder
   exchangeRate?: Prisma.SortOrder
@@ -770,6 +882,7 @@ export type ExpenseAvgOrderByAggregateInput = {
 export type ExpenseMaxOrderByAggregateInput = {
   id?: Prisma.SortOrder
   organizationId?: Prisma.SortOrder
+  source?: Prisma.SortOrder
   accountId?: Prisma.SortOrder
   employeeId?: Prisma.SortOrder
   unitId?: Prisma.SortOrder
@@ -778,6 +891,9 @@ export type ExpenseMaxOrderByAggregateInput = {
   merchantTaxId?: Prisma.SortOrder
   documentNumber?: Prisma.SortOrder
   documentDate?: Prisma.SortOrder
+  ksefNumber?: Prisma.SortOrder
+  monoriseInvoiceId?: Prisma.SortOrder
+  correction?: Prisma.SortOrder
   description?: Prisma.SortOrder
   currency?: Prisma.SortOrder
   exchangeRate?: Prisma.SortOrder
@@ -798,6 +914,7 @@ export type ExpenseMaxOrderByAggregateInput = {
 export type ExpenseMinOrderByAggregateInput = {
   id?: Prisma.SortOrder
   organizationId?: Prisma.SortOrder
+  source?: Prisma.SortOrder
   accountId?: Prisma.SortOrder
   employeeId?: Prisma.SortOrder
   unitId?: Prisma.SortOrder
@@ -806,6 +923,9 @@ export type ExpenseMinOrderByAggregateInput = {
   merchantTaxId?: Prisma.SortOrder
   documentNumber?: Prisma.SortOrder
   documentDate?: Prisma.SortOrder
+  ksefNumber?: Prisma.SortOrder
+  monoriseInvoiceId?: Prisma.SortOrder
+  correction?: Prisma.SortOrder
   description?: Prisma.SortOrder
   currency?: Prisma.SortOrder
   exchangeRate?: Prisma.SortOrder
@@ -874,12 +994,25 @@ export type ExpenseUncheckedUpdateManyWithoutCategoryNestedInput = {
   deleteMany?: Prisma.ExpenseScalarWhereInput | Prisma.ExpenseScalarWhereInput[]
 }
 
+export type ExpenseCreatecorrectedInvoiceIdsInput = {
+  set: string[]
+}
+
+export type EnumExpenseSourceFieldUpdateOperationsInput = {
+  set?: $Enums.ExpenseSource
+}
+
 export type NullableStringFieldUpdateOperationsInput = {
   set?: string | null
 }
 
 export type NullableDateTimeFieldUpdateOperationsInput = {
   set?: Date | string | null
+}
+
+export type ExpenseUpdatecorrectedInvoiceIdsInput = {
+  set?: string[]
+  push?: string | string[]
 }
 
 export type NullableDecimalFieldUpdateOperationsInput = {
@@ -942,13 +1075,18 @@ export type ExpenseUpdateOneRequiredWithoutEventsNestedInput = {
 
 export type ExpenseCreateWithoutCategoryInput = {
   id: string
-  accountId: string
+  source?: $Enums.ExpenseSource
+  accountId?: string | null
   employeeId?: string | null
   unitId?: string | null
   merchantName?: string | null
   merchantTaxId?: string | null
   documentNumber?: string | null
   documentDate?: Date | string | null
+  ksefNumber?: string | null
+  monoriseInvoiceId?: string | null
+  correction?: boolean
+  correctedInvoiceIds?: Prisma.ExpenseCreatecorrectedInvoiceIdsInput | string[]
   description?: string | null
   currency?: string
   exchangeRate?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
@@ -971,13 +1109,18 @@ export type ExpenseCreateWithoutCategoryInput = {
 
 export type ExpenseUncheckedCreateWithoutCategoryInput = {
   id: string
-  accountId: string
+  source?: $Enums.ExpenseSource
+  accountId?: string | null
   employeeId?: string | null
   unitId?: string | null
   merchantName?: string | null
   merchantTaxId?: string | null
   documentNumber?: string | null
   documentDate?: Date | string | null
+  ksefNumber?: string | null
+  monoriseInvoiceId?: string | null
+  correction?: boolean
+  correctedInvoiceIds?: Prisma.ExpenseCreatecorrectedInvoiceIdsInput | string[]
   description?: string | null
   currency?: string
   exchangeRate?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
@@ -1030,7 +1173,8 @@ export type ExpenseScalarWhereInput = {
   NOT?: Prisma.ExpenseScalarWhereInput | Prisma.ExpenseScalarWhereInput[]
   id?: Prisma.UuidFilter<"Expense"> | string
   organizationId?: Prisma.UuidFilter<"Expense"> | string
-  accountId?: Prisma.UuidFilter<"Expense"> | string
+  source?: Prisma.EnumExpenseSourceFilter<"Expense"> | $Enums.ExpenseSource
+  accountId?: Prisma.UuidNullableFilter<"Expense"> | string | null
   employeeId?: Prisma.UuidNullableFilter<"Expense"> | string | null
   unitId?: Prisma.UuidNullableFilter<"Expense"> | string | null
   categoryId?: Prisma.UuidNullableFilter<"Expense"> | string | null
@@ -1038,6 +1182,10 @@ export type ExpenseScalarWhereInput = {
   merchantTaxId?: Prisma.StringNullableFilter<"Expense"> | string | null
   documentNumber?: Prisma.StringNullableFilter<"Expense"> | string | null
   documentDate?: Prisma.DateTimeNullableFilter<"Expense"> | Date | string | null
+  ksefNumber?: Prisma.StringNullableFilter<"Expense"> | string | null
+  monoriseInvoiceId?: Prisma.UuidNullableFilter<"Expense"> | string | null
+  correction?: Prisma.BoolFilter<"Expense"> | boolean
+  correctedInvoiceIds?: Prisma.StringNullableListFilter<"Expense">
   description?: Prisma.StringNullableFilter<"Expense"> | string | null
   currency?: Prisma.StringFilter<"Expense"> | string
   exchangeRate?: Prisma.DecimalNullableFilter<"Expense"> | runtime.Decimal | runtime.DecimalJsLike | number | string | null
@@ -1057,13 +1205,18 @@ export type ExpenseScalarWhereInput = {
 
 export type ExpenseCreateWithoutLinesInput = {
   id: string
-  accountId: string
+  source?: $Enums.ExpenseSource
+  accountId?: string | null
   employeeId?: string | null
   unitId?: string | null
   merchantName?: string | null
   merchantTaxId?: string | null
   documentNumber?: string | null
   documentDate?: Date | string | null
+  ksefNumber?: string | null
+  monoriseInvoiceId?: string | null
+  correction?: boolean
+  correctedInvoiceIds?: Prisma.ExpenseCreatecorrectedInvoiceIdsInput | string[]
   description?: string | null
   currency?: string
   exchangeRate?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
@@ -1087,7 +1240,8 @@ export type ExpenseCreateWithoutLinesInput = {
 export type ExpenseUncheckedCreateWithoutLinesInput = {
   id: string
   organizationId: string
-  accountId: string
+  source?: $Enums.ExpenseSource
+  accountId?: string | null
   employeeId?: string | null
   unitId?: string | null
   categoryId?: string | null
@@ -1095,6 +1249,10 @@ export type ExpenseUncheckedCreateWithoutLinesInput = {
   merchantTaxId?: string | null
   documentNumber?: string | null
   documentDate?: Date | string | null
+  ksefNumber?: string | null
+  monoriseInvoiceId?: string | null
+  correction?: boolean
+  correctedInvoiceIds?: Prisma.ExpenseCreatecorrectedInvoiceIdsInput | string[]
   description?: string | null
   currency?: string
   exchangeRate?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
@@ -1132,13 +1290,18 @@ export type ExpenseUpdateToOneWithWhereWithoutLinesInput = {
 
 export type ExpenseUpdateWithoutLinesInput = {
   id?: Prisma.StringFieldUpdateOperationsInput | string
-  accountId?: Prisma.StringFieldUpdateOperationsInput | string
+  source?: Prisma.EnumExpenseSourceFieldUpdateOperationsInput | $Enums.ExpenseSource
+  accountId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   employeeId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   unitId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   merchantName?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   merchantTaxId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   documentNumber?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   documentDate?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  ksefNumber?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  monoriseInvoiceId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  correction?: Prisma.BoolFieldUpdateOperationsInput | boolean
+  correctedInvoiceIds?: Prisma.ExpenseUpdatecorrectedInvoiceIdsInput | string[]
   description?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   currency?: Prisma.StringFieldUpdateOperationsInput | string
   exchangeRate?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
@@ -1162,7 +1325,8 @@ export type ExpenseUpdateWithoutLinesInput = {
 export type ExpenseUncheckedUpdateWithoutLinesInput = {
   id?: Prisma.StringFieldUpdateOperationsInput | string
   organizationId?: Prisma.StringFieldUpdateOperationsInput | string
-  accountId?: Prisma.StringFieldUpdateOperationsInput | string
+  source?: Prisma.EnumExpenseSourceFieldUpdateOperationsInput | $Enums.ExpenseSource
+  accountId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   employeeId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   unitId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   categoryId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -1170,6 +1334,10 @@ export type ExpenseUncheckedUpdateWithoutLinesInput = {
   merchantTaxId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   documentNumber?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   documentDate?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  ksefNumber?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  monoriseInvoiceId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  correction?: Prisma.BoolFieldUpdateOperationsInput | boolean
+  correctedInvoiceIds?: Prisma.ExpenseUpdatecorrectedInvoiceIdsInput | string[]
   description?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   currency?: Prisma.StringFieldUpdateOperationsInput | string
   exchangeRate?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
@@ -1191,13 +1359,18 @@ export type ExpenseUncheckedUpdateWithoutLinesInput = {
 
 export type ExpenseCreateWithoutDocumentsInput = {
   id: string
-  accountId: string
+  source?: $Enums.ExpenseSource
+  accountId?: string | null
   employeeId?: string | null
   unitId?: string | null
   merchantName?: string | null
   merchantTaxId?: string | null
   documentNumber?: string | null
   documentDate?: Date | string | null
+  ksefNumber?: string | null
+  monoriseInvoiceId?: string | null
+  correction?: boolean
+  correctedInvoiceIds?: Prisma.ExpenseCreatecorrectedInvoiceIdsInput | string[]
   description?: string | null
   currency?: string
   exchangeRate?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
@@ -1221,7 +1394,8 @@ export type ExpenseCreateWithoutDocumentsInput = {
 export type ExpenseUncheckedCreateWithoutDocumentsInput = {
   id: string
   organizationId: string
-  accountId: string
+  source?: $Enums.ExpenseSource
+  accountId?: string | null
   employeeId?: string | null
   unitId?: string | null
   categoryId?: string | null
@@ -1229,6 +1403,10 @@ export type ExpenseUncheckedCreateWithoutDocumentsInput = {
   merchantTaxId?: string | null
   documentNumber?: string | null
   documentDate?: Date | string | null
+  ksefNumber?: string | null
+  monoriseInvoiceId?: string | null
+  correction?: boolean
+  correctedInvoiceIds?: Prisma.ExpenseCreatecorrectedInvoiceIdsInput | string[]
   description?: string | null
   currency?: string
   exchangeRate?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
@@ -1266,13 +1444,18 @@ export type ExpenseUpdateToOneWithWhereWithoutDocumentsInput = {
 
 export type ExpenseUpdateWithoutDocumentsInput = {
   id?: Prisma.StringFieldUpdateOperationsInput | string
-  accountId?: Prisma.StringFieldUpdateOperationsInput | string
+  source?: Prisma.EnumExpenseSourceFieldUpdateOperationsInput | $Enums.ExpenseSource
+  accountId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   employeeId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   unitId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   merchantName?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   merchantTaxId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   documentNumber?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   documentDate?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  ksefNumber?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  monoriseInvoiceId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  correction?: Prisma.BoolFieldUpdateOperationsInput | boolean
+  correctedInvoiceIds?: Prisma.ExpenseUpdatecorrectedInvoiceIdsInput | string[]
   description?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   currency?: Prisma.StringFieldUpdateOperationsInput | string
   exchangeRate?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
@@ -1296,7 +1479,8 @@ export type ExpenseUpdateWithoutDocumentsInput = {
 export type ExpenseUncheckedUpdateWithoutDocumentsInput = {
   id?: Prisma.StringFieldUpdateOperationsInput | string
   organizationId?: Prisma.StringFieldUpdateOperationsInput | string
-  accountId?: Prisma.StringFieldUpdateOperationsInput | string
+  source?: Prisma.EnumExpenseSourceFieldUpdateOperationsInput | $Enums.ExpenseSource
+  accountId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   employeeId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   unitId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   categoryId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -1304,6 +1488,10 @@ export type ExpenseUncheckedUpdateWithoutDocumentsInput = {
   merchantTaxId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   documentNumber?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   documentDate?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  ksefNumber?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  monoriseInvoiceId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  correction?: Prisma.BoolFieldUpdateOperationsInput | boolean
+  correctedInvoiceIds?: Prisma.ExpenseUpdatecorrectedInvoiceIdsInput | string[]
   description?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   currency?: Prisma.StringFieldUpdateOperationsInput | string
   exchangeRate?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
@@ -1325,13 +1513,18 @@ export type ExpenseUncheckedUpdateWithoutDocumentsInput = {
 
 export type ExpenseCreateWithoutEventsInput = {
   id: string
-  accountId: string
+  source?: $Enums.ExpenseSource
+  accountId?: string | null
   employeeId?: string | null
   unitId?: string | null
   merchantName?: string | null
   merchantTaxId?: string | null
   documentNumber?: string | null
   documentDate?: Date | string | null
+  ksefNumber?: string | null
+  monoriseInvoiceId?: string | null
+  correction?: boolean
+  correctedInvoiceIds?: Prisma.ExpenseCreatecorrectedInvoiceIdsInput | string[]
   description?: string | null
   currency?: string
   exchangeRate?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
@@ -1355,7 +1548,8 @@ export type ExpenseCreateWithoutEventsInput = {
 export type ExpenseUncheckedCreateWithoutEventsInput = {
   id: string
   organizationId: string
-  accountId: string
+  source?: $Enums.ExpenseSource
+  accountId?: string | null
   employeeId?: string | null
   unitId?: string | null
   categoryId?: string | null
@@ -1363,6 +1557,10 @@ export type ExpenseUncheckedCreateWithoutEventsInput = {
   merchantTaxId?: string | null
   documentNumber?: string | null
   documentDate?: Date | string | null
+  ksefNumber?: string | null
+  monoriseInvoiceId?: string | null
+  correction?: boolean
+  correctedInvoiceIds?: Prisma.ExpenseCreatecorrectedInvoiceIdsInput | string[]
   description?: string | null
   currency?: string
   exchangeRate?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
@@ -1400,13 +1598,18 @@ export type ExpenseUpdateToOneWithWhereWithoutEventsInput = {
 
 export type ExpenseUpdateWithoutEventsInput = {
   id?: Prisma.StringFieldUpdateOperationsInput | string
-  accountId?: Prisma.StringFieldUpdateOperationsInput | string
+  source?: Prisma.EnumExpenseSourceFieldUpdateOperationsInput | $Enums.ExpenseSource
+  accountId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   employeeId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   unitId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   merchantName?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   merchantTaxId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   documentNumber?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   documentDate?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  ksefNumber?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  monoriseInvoiceId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  correction?: Prisma.BoolFieldUpdateOperationsInput | boolean
+  correctedInvoiceIds?: Prisma.ExpenseUpdatecorrectedInvoiceIdsInput | string[]
   description?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   currency?: Prisma.StringFieldUpdateOperationsInput | string
   exchangeRate?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
@@ -1430,7 +1633,8 @@ export type ExpenseUpdateWithoutEventsInput = {
 export type ExpenseUncheckedUpdateWithoutEventsInput = {
   id?: Prisma.StringFieldUpdateOperationsInput | string
   organizationId?: Prisma.StringFieldUpdateOperationsInput | string
-  accountId?: Prisma.StringFieldUpdateOperationsInput | string
+  source?: Prisma.EnumExpenseSourceFieldUpdateOperationsInput | $Enums.ExpenseSource
+  accountId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   employeeId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   unitId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   categoryId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -1438,6 +1642,10 @@ export type ExpenseUncheckedUpdateWithoutEventsInput = {
   merchantTaxId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   documentNumber?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   documentDate?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  ksefNumber?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  monoriseInvoiceId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  correction?: Prisma.BoolFieldUpdateOperationsInput | boolean
+  correctedInvoiceIds?: Prisma.ExpenseUpdatecorrectedInvoiceIdsInput | string[]
   description?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   currency?: Prisma.StringFieldUpdateOperationsInput | string
   exchangeRate?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
@@ -1459,13 +1667,18 @@ export type ExpenseUncheckedUpdateWithoutEventsInput = {
 
 export type ExpenseCreateManyCategoryInput = {
   id: string
-  accountId: string
+  source?: $Enums.ExpenseSource
+  accountId?: string | null
   employeeId?: string | null
   unitId?: string | null
   merchantName?: string | null
   merchantTaxId?: string | null
   documentNumber?: string | null
   documentDate?: Date | string | null
+  ksefNumber?: string | null
+  monoriseInvoiceId?: string | null
+  correction?: boolean
+  correctedInvoiceIds?: Prisma.ExpenseCreatecorrectedInvoiceIdsInput | string[]
   description?: string | null
   currency?: string
   exchangeRate?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
@@ -1485,13 +1698,18 @@ export type ExpenseCreateManyCategoryInput = {
 
 export type ExpenseUpdateWithoutCategoryInput = {
   id?: Prisma.StringFieldUpdateOperationsInput | string
-  accountId?: Prisma.StringFieldUpdateOperationsInput | string
+  source?: Prisma.EnumExpenseSourceFieldUpdateOperationsInput | $Enums.ExpenseSource
+  accountId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   employeeId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   unitId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   merchantName?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   merchantTaxId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   documentNumber?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   documentDate?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  ksefNumber?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  monoriseInvoiceId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  correction?: Prisma.BoolFieldUpdateOperationsInput | boolean
+  correctedInvoiceIds?: Prisma.ExpenseUpdatecorrectedInvoiceIdsInput | string[]
   description?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   currency?: Prisma.StringFieldUpdateOperationsInput | string
   exchangeRate?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
@@ -1514,13 +1732,18 @@ export type ExpenseUpdateWithoutCategoryInput = {
 
 export type ExpenseUncheckedUpdateWithoutCategoryInput = {
   id?: Prisma.StringFieldUpdateOperationsInput | string
-  accountId?: Prisma.StringFieldUpdateOperationsInput | string
+  source?: Prisma.EnumExpenseSourceFieldUpdateOperationsInput | $Enums.ExpenseSource
+  accountId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   employeeId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   unitId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   merchantName?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   merchantTaxId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   documentNumber?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   documentDate?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  ksefNumber?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  monoriseInvoiceId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  correction?: Prisma.BoolFieldUpdateOperationsInput | boolean
+  correctedInvoiceIds?: Prisma.ExpenseUpdatecorrectedInvoiceIdsInput | string[]
   description?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   currency?: Prisma.StringFieldUpdateOperationsInput | string
   exchangeRate?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
@@ -1543,13 +1766,18 @@ export type ExpenseUncheckedUpdateWithoutCategoryInput = {
 
 export type ExpenseUncheckedUpdateManyWithoutCategoryInput = {
   id?: Prisma.StringFieldUpdateOperationsInput | string
-  accountId?: Prisma.StringFieldUpdateOperationsInput | string
+  source?: Prisma.EnumExpenseSourceFieldUpdateOperationsInput | $Enums.ExpenseSource
+  accountId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   employeeId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   unitId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   merchantName?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   merchantTaxId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   documentNumber?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   documentDate?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  ksefNumber?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  monoriseInvoiceId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  correction?: Prisma.BoolFieldUpdateOperationsInput | boolean
+  correctedInvoiceIds?: Prisma.ExpenseUpdatecorrectedInvoiceIdsInput | string[]
   description?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   currency?: Prisma.StringFieldUpdateOperationsInput | string
   exchangeRate?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
@@ -1619,6 +1847,7 @@ export type ExpenseCountOutputTypeCountEventsArgs<ExtArgs extends runtime.Types.
 export type ExpenseSelect<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetSelect<{
   id?: boolean
   organizationId?: boolean
+  source?: boolean
   accountId?: boolean
   employeeId?: boolean
   unitId?: boolean
@@ -1627,6 +1856,10 @@ export type ExpenseSelect<ExtArgs extends runtime.Types.Extensions.InternalArgs 
   merchantTaxId?: boolean
   documentNumber?: boolean
   documentDate?: boolean
+  ksefNumber?: boolean
+  monoriseInvoiceId?: boolean
+  correction?: boolean
+  correctedInvoiceIds?: boolean
   description?: boolean
   currency?: boolean
   exchangeRate?: boolean
@@ -1652,6 +1885,7 @@ export type ExpenseSelect<ExtArgs extends runtime.Types.Extensions.InternalArgs 
 export type ExpenseSelectCreateManyAndReturn<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetSelect<{
   id?: boolean
   organizationId?: boolean
+  source?: boolean
   accountId?: boolean
   employeeId?: boolean
   unitId?: boolean
@@ -1660,6 +1894,10 @@ export type ExpenseSelectCreateManyAndReturn<ExtArgs extends runtime.Types.Exten
   merchantTaxId?: boolean
   documentNumber?: boolean
   documentDate?: boolean
+  ksefNumber?: boolean
+  monoriseInvoiceId?: boolean
+  correction?: boolean
+  correctedInvoiceIds?: boolean
   description?: boolean
   currency?: boolean
   exchangeRate?: boolean
@@ -1681,6 +1919,7 @@ export type ExpenseSelectCreateManyAndReturn<ExtArgs extends runtime.Types.Exten
 export type ExpenseSelectUpdateManyAndReturn<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetSelect<{
   id?: boolean
   organizationId?: boolean
+  source?: boolean
   accountId?: boolean
   employeeId?: boolean
   unitId?: boolean
@@ -1689,6 +1928,10 @@ export type ExpenseSelectUpdateManyAndReturn<ExtArgs extends runtime.Types.Exten
   merchantTaxId?: boolean
   documentNumber?: boolean
   documentDate?: boolean
+  ksefNumber?: boolean
+  monoriseInvoiceId?: boolean
+  correction?: boolean
+  correctedInvoiceIds?: boolean
   description?: boolean
   currency?: boolean
   exchangeRate?: boolean
@@ -1710,6 +1953,7 @@ export type ExpenseSelectUpdateManyAndReturn<ExtArgs extends runtime.Types.Exten
 export type ExpenseSelectScalar = {
   id?: boolean
   organizationId?: boolean
+  source?: boolean
   accountId?: boolean
   employeeId?: boolean
   unitId?: boolean
@@ -1718,6 +1962,10 @@ export type ExpenseSelectScalar = {
   merchantTaxId?: boolean
   documentNumber?: boolean
   documentDate?: boolean
+  ksefNumber?: boolean
+  monoriseInvoiceId?: boolean
+  correction?: boolean
+  correctedInvoiceIds?: boolean
   description?: boolean
   currency?: boolean
   exchangeRate?: boolean
@@ -1735,7 +1983,7 @@ export type ExpenseSelectScalar = {
   updatedAt?: boolean
 }
 
-export type ExpenseOmit<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetOmit<"id" | "organizationId" | "accountId" | "employeeId" | "unitId" | "categoryId" | "merchantName" | "merchantTaxId" | "documentNumber" | "documentDate" | "description" | "currency" | "exchangeRate" | "exchangeRateDate" | "exchangeRateTable" | "exchangeRateSource" | "status" | "submittedAt" | "decidedByAccountId" | "decidedAt" | "rejectionReason" | "settledByAccountId" | "settledAt" | "createdAt" | "updatedAt", ExtArgs["result"]["expense"]>
+export type ExpenseOmit<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetOmit<"id" | "organizationId" | "source" | "accountId" | "employeeId" | "unitId" | "categoryId" | "merchantName" | "merchantTaxId" | "documentNumber" | "documentDate" | "ksefNumber" | "monoriseInvoiceId" | "correction" | "correctedInvoiceIds" | "description" | "currency" | "exchangeRate" | "exchangeRateDate" | "exchangeRateTable" | "exchangeRateSource" | "status" | "submittedAt" | "decidedByAccountId" | "decidedAt" | "rejectionReason" | "settledByAccountId" | "settledAt" | "createdAt" | "updatedAt", ExtArgs["result"]["expense"]>
 export type ExpenseInclude<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
   category?: boolean | Prisma.Expense$categoryArgs<ExtArgs>
   lines?: boolean | Prisma.Expense$linesArgs<ExtArgs>
@@ -1761,10 +2009,12 @@ export type $ExpensePayload<ExtArgs extends runtime.Types.Extensions.InternalArg
   scalars: runtime.Types.Extensions.GetPayloadResult<{
     id: string
     organizationId: string
+    source: $Enums.ExpenseSource
     /**
-     * Autor: konto Monorise (sub z tokenu Core); tylko on tworzy swój wydatek (polityka RLS).
+     * Autor: konto Monorise (sub z tokenu Core); tylko on tworzy swój wydatek (polityka RLS). Puste tylko dla
+     * faktury za Monorise.
      */
-    accountId: string
+    accountId: string | null
     /**
      * Pracownik w Core, jeśli konto jest z nim powiązane.
      */
@@ -1781,6 +2031,22 @@ export type $ExpensePayload<ExtArgs extends runtime.Types.Extensions.InternalArg
     merchantTaxId: string | null
     documentNumber: string | null
     documentDate: Date | null
+    /**
+     * Numer KSeF. W firmie ma go najwyżej jeden wydatek poza szkicami i odrzuconymi (indeks częściowy w migracji).
+     */
+    ksefNumber: string | null
+    /**
+     * Faktura za Monorise w Core; tylko przy `source = MONORISE`.
+     */
+    monoriseInvoiceId: string | null
+    /**
+     * Korekta faktury za Monorise: kwoty są różnicą i mogą być ujemne.
+     */
+    correction: boolean
+    /**
+     * Poprawiane faktury w Core (`monorise_invoice_id` ich wydatków); bez klucza obcego, bo wydatku może nie być.
+     */
+    correctedInvoiceIds: string[]
     description: string | null
     /**
      * Kod waluty ISO 4217, np. PLN, EUR.
@@ -2240,6 +2506,7 @@ export interface Prisma__ExpenseClient<T, Null = never, ExtArgs extends runtime.
 export interface ExpenseFieldRefs {
   readonly id: Prisma.FieldRef<"Expense", 'String'>
   readonly organizationId: Prisma.FieldRef<"Expense", 'String'>
+  readonly source: Prisma.FieldRef<"Expense", 'ExpenseSource'>
   readonly accountId: Prisma.FieldRef<"Expense", 'String'>
   readonly employeeId: Prisma.FieldRef<"Expense", 'String'>
   readonly unitId: Prisma.FieldRef<"Expense", 'String'>
@@ -2248,6 +2515,10 @@ export interface ExpenseFieldRefs {
   readonly merchantTaxId: Prisma.FieldRef<"Expense", 'String'>
   readonly documentNumber: Prisma.FieldRef<"Expense", 'String'>
   readonly documentDate: Prisma.FieldRef<"Expense", 'DateTime'>
+  readonly ksefNumber: Prisma.FieldRef<"Expense", 'String'>
+  readonly monoriseInvoiceId: Prisma.FieldRef<"Expense", 'String'>
+  readonly correction: Prisma.FieldRef<"Expense", 'Boolean'>
+  readonly correctedInvoiceIds: Prisma.FieldRef<"Expense", 'String[]'>
   readonly description: Prisma.FieldRef<"Expense", 'String'>
   readonly currency: Prisma.FieldRef<"Expense", 'String'>
   readonly exchangeRate: Prisma.FieldRef<"Expense", 'Decimal'>

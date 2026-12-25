@@ -67,12 +67,14 @@ export type ExpenseCategory = Prisma.ExpenseCategoryModel
  * Wydatek osoby z firmy: dokument (faktura, paragon) z kategorią, jednostką Core i kwotami w pozycjach.
  * Szkic może być niepełny; od złożenia wymagane są jednostka, kategoria, kontrahent i data dokumentu.
  * Dla waluty obcej kurs (NBP albo ręczny) jest wymagany do rozliczenia. Nikt nie akceptuje własnego wydatku.
+ * Faktura za Monorise (`source = MONORISE`, ADR-0127) nie ma autora: tworzy ją tylko serwer, a osoba wybiera
+ * najwyżej jednostkę i kategorię. Danych z faktury i jej pozycji nikt nie zmienia (wyzwalacze w migracji).
  */
 export type Expense = Prisma.ExpenseModel
 /**
  * Model ExpenseLine
  * Pozycja wydatku: netto, VAT i brutto w walucie dokumentu oraz w złotych (po kursie, gdy jest znany).
- * Na start jedna pozycja na wydatek; tabela pozwala dodać więcej (np. różne stawki VAT na jednej fakturze).
+ * Wydatek osoby ma jedną pozycję, a faktura za Monorise jedną na każdą stawkę VAT.
  */
 export type ExpenseLine = Prisma.ExpenseLineModel
 /**
@@ -84,7 +86,8 @@ export type ExpenseLine = Prisma.ExpenseLineModel
 export type ExpenseDocument = Prisma.ExpenseDocumentModel
 /**
  * Model ExpenseEvent
- * Historia wydatku: kto, kiedy i co zrobił. Tylko dopisywanie, zawsze w imieniu zalogowanej osoby.
+ * Historia wydatku: kto, kiedy i co zrobił. Tylko dopisywanie, zawsze w imieniu zalogowanej osoby; bez osoby są
+ * tylko wpisy serwera o fakturze za Monorise.
  */
 export type ExpenseEvent = Prisma.ExpenseEventModel
 /**
@@ -150,3 +153,14 @@ export type PersonRemovalFile = Prisma.PersonRemovalFileModel
  * żeby spóźnione zdarzenia niczego nie odtworzyły.
  */
 export type CompanyRemoval = Prisma.CompanyRemovalModel
+/**
+ * Model OrganizationSettings
+ * Ustawienia firmy w FynraFinance. Bez wiersza obowiązują wartości domyślne.
+ */
+export type OrganizationSettings = Prisma.OrganizationSettingsModel
+/**
+ * Model MonoriseInvoiceImport
+ * Kolejka faktur za Monorise do pobrania z Core: tylko identyfikatory i daty, bez RLS. Dopisuje ją odbiorca
+ * zdarzeń, a wiersz znika razem z zapisaniem wydatku, więc awaria Core albo magazynu nie gubi faktury.
+ */
+export type MonoriseInvoiceImport = Prisma.MonoriseInvoiceImportModel

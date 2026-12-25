@@ -385,7 +385,8 @@ describe("Eksport dla biura rachunkowego (etap 3b)", () => {
 
     const expenses = strFromU8(files["wydatki.csv"]!).split("\r\n");
     expect(expenses).toHaveLength(3);
-    expect(expenses[1]).toContain(`1;W-0001;2026-12-07;;Orlen S.A.;;${krakowId};Materiały biurowe;;`);
+    expect(expenses[0]).toContain(";Numer dokumentu;Numer KSeF;");
+    expect(expenses[1]).toContain(`1;W-0001;2026-12-07;;;Orlen S.A.;;${krakowId};Materiały biurowe;;`);
     expect(expenses[1]).toContain(
       ";Jan Kowalski;Zaakceptowany;PLN;200,00;23%;46,00;246,00;;;;200,00;46,00;246,00;Anna Nowak;",
     );

@@ -341,6 +341,7 @@ describe("tryb wsparcia w FynraFinance", () => {
       ROUTES.getInboxSummary,
       ROUTES.downloadReportSummaryCsv,
       ROUTES.exportAccountingMonth,
+      ROUTES.getCompanySettings,
     ]);
     for (const { path } of CLOSED_ROUTES) {
       const { status, error } = await send("GET", urlOf(path));

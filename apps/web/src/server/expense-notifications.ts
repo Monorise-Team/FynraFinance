@@ -1,13 +1,20 @@
 import "server-only";
-import { FYNRAFINANCE_PERMISSIONS, type Currency } from "@fynrafinance/contracts";
+import {
+  FYNRAFINANCE_PERMISSIONS,
+  MONORISE_AUTHOR_NAME,
+  type Currency,
+  type ExpenseSource,
+} from "@fynrafinance/contracts";
+import { withOrganizationSystem } from "@fynrafinance/db";
 import { scopeOf, type PermissionSnapshot } from "@monorise-team/permissions";
 import { CoreApiError, type CoreClient } from "@monorise-team/sdk";
 import { config } from "./config";
 import { getMachineCoreClient } from "./core";
 import type { OrganizationDirectory } from "./core-directory";
 import { CoreMachineTokenError } from "./core-machine";
+import { getDb } from "./db";
 import { scopeCoversUnit } from "./expenses-access";
-import { getPermissionSnapshotForAccount } from "./permissions";
+import { canOrganizationWide, getPermissionSnapshotForAccount } from "./permissions";
 
 /** Kategoria e-maili MonoriseCore dla wydatków FynraFinance (ADR-0048, ADR-0111). */
 export const FYNRAFINANCE_EXPENSES_NOTIFICATION_CATEGORY = "fynrafinance.expenses" as const;
@@ -25,7 +32,8 @@ export interface ExpenseNotificationMessage {
 /** Dane wydatku potrzebne do treści e-maila. Kwota brutto w najmniejszej jednostce waluty. */
 export interface ExpenseNotificationExpense {
   readonly id: string;
-  readonly accountId: string;
+  readonly source: ExpenseSource;
+  readonly accountId: string | null;
   readonly unitId: string | null;
   readonly merchantName: string | null;
   readonly documentDate: string | null;
@@ -73,7 +81,7 @@ export function buildExpenseActionUrl(appUrl: string, hash: "#wydatki" | "#moje-
  * a ponowne złożenie wydatku (po wycofaniu albo odrzuceniu) ma nowy czas, więc dostaje nowy e-mail.
  */
 export function buildExpenseNotificationIdempotencyKey(params: {
-  event: "submitted" | "decided";
+  event: "submitted" | "decided" | "to-complete";
   expenseId: string;
   at: string | null;
   recipientAccountId: string;
@@ -95,6 +103,12 @@ export function buildExpenseSubmittedMessage(input: {
   authorName: string;
   expense: ExpenseNotificationExpense;
 }): ExpenseNotificationMessage {
+  if (input.expense.source === "MONORISE") {
+    return {
+      title: "Wydatek do akceptacji: faktura za Monorise",
+      body: `Na akceptację czeka faktura za Monorise: ${describeExpense(input.expense)}.`,
+    };
+  }
   const name = input.authorName.trim() || "Pracownik";
   return {
     title: `Wydatek do akceptacji: ${name}`,
@@ -117,6 +131,24 @@ export function buildExpenseDecidedMessage(input: {
     title: input.decision === "APPROVED" ? "Wydatek zaakceptowany" : "Wydatek odrzucony",
     body: parts.join(" "),
   };
+}
+
+/** Treść e-maila do osoby, która uzupełnia faktury za Monorise: nowa faktura czeka albo wróciła po odrzuceniu. */
+export function buildInvoiceKeeperMessage(input: {
+  expense: ExpenseNotificationExpense;
+  deciderName?: string | null;
+}): ExpenseNotificationMessage {
+  const parts = [`${describeExpense(input.expense)}.`];
+  if (input.expense.decidedAt === null) {
+    parts.push("Wybierz jednostkę i kategorię, żeby faktura trafiła do akceptacji.");
+    return { title: "Faktura za Monorise do uzupełnienia", body: parts.join(" ") };
+  }
+  const decider = input.deciderName?.trim() ?? "";
+  if (decider) parts.push(`Decyzja: ${decider}.`);
+  const reason = input.expense.rejectionReason?.trim() ?? "";
+  if (reason) parts.push(`Powód: „${reason}”.`);
+  parts.push("Możesz zmienić jednostkę lub kategorię i złożyć ją ponownie.");
+  return { title: "Faktura za Monorise odrzucona", body: parts.join(" ") };
 }
 
 function describeNotificationError(error: unknown): string {
@@ -161,7 +193,8 @@ export async function resolveExpenseApproverAccountIds(
     for (const leaderId of params.directory.leadersByUnit.get(current) ?? []) candidateEmployeeIds.add(leaderId);
   }
 
-  const author = params.expense.accountId.toLowerCase();
+  // Faktura za Monorise nie ma autora, więc nikogo tu nie pomijamy
+  const author = params.expense.accountId?.toLowerCase() ?? null;
   const resolved = await Promise.all(
     [...candidateEmployeeIds].map(async (employeeId): Promise<string | null> => {
       const person = params.directory.people.get(employeeId);
@@ -235,7 +268,10 @@ export async function notifyExpenseSubmitted(
   const recipients = await resolveExpenseApproverAccountIds({ ...params, directory }, options);
   if (recipients.length === 0) return;
 
-  const authorName = directory.peopleByAccount.get(params.expense.accountId.toLowerCase())?.fullName ?? "";
+  const authorAccountId = params.expense.accountId?.toLowerCase();
+  const authorName = authorAccountId
+    ? (directory.peopleByAccount.get(authorAccountId)?.fullName ?? "")
+    : MONORISE_AUTHOR_NAME;
   const message = buildExpenseSubmittedMessage({ authorName, expense: params.expense });
   await Promise.all(
     recipients.map((recipientAccountId) =>
@@ -259,7 +295,66 @@ export async function notifyExpenseSubmitted(
   );
 }
 
-/** E-mail do autora po akceptacji albo odrzuceniu wydatku. Nigdy nie rzuca wyjątku. */
+/**
+ * E-mail do osoby, która ostatnio uzupełniała faktury za Monorise w tej firmie (ADR-0127), o ile nadal ma do tego
+ * uprawnienie. Zanim ktokolwiek uzupełni pierwszą fakturę, nie ma do kogo pisać. Nigdy nie rzuca wyjątku.
+ */
+export async function notifyInvoiceKeeper(
+  params: {
+    organizationId: string;
+    expense: ExpenseNotificationExpense;
+    event: "to-complete" | "decided";
+    deciderAccountId?: string;
+    directory?: OrganizationDirectory | null;
+  },
+  options: ExpenseNotificationOptions = {},
+): Promise<void> {
+  const { organizationId, expense, event, deciderAccountId } = params;
+  const warn = options.warn ?? ((message: string) => console.warn(message));
+  try {
+    const last = await withOrganizationSystem(getDb(), organizationId, (tx) =>
+      tx.expenseEvent.findFirst({
+        where: { type: "SUBMITTED", actorAccountId: { not: null }, expense: { source: "MONORISE" } },
+        orderBy: [{ createdAt: "desc" }, { id: "desc" }],
+        select: { actorAccountId: true },
+      }),
+    );
+    const accountId = last?.actorAccountId ?? null;
+    if (accountId === null || accountId === deciderAccountId) return;
+    const getSnapshot = options.getPermissionSnapshot ?? getPermissionSnapshotForAccount;
+    const snapshot = await getSnapshot({ organizationId, accountId });
+    if (!canOrganizationWide(snapshot, FYNRAFINANCE_PERMISSIONS.keys["entries.manage"])) return;
+    const deciderName = deciderAccountId
+      ? (params.directory?.peopleByAccount.get(deciderAccountId.toLowerCase())?.fullName ?? null)
+      : null;
+    await deliver(
+      {
+        organizationId,
+        recipientAccountId: accountId,
+        expenseId: expense.id,
+        idempotencyKey: buildExpenseNotificationIdempotencyKey({
+          event,
+          expenseId: expense.id,
+          at: expense.decidedAt,
+          recipientAccountId: accountId,
+          ...(event === "decided" ? { decision: "REJECTED" as const } : {}),
+        }),
+        message: buildInvoiceKeeperMessage({ expense, deciderName }),
+        hash: "#wydatki",
+      },
+      options,
+    );
+  } catch (error) {
+    warn(
+      `[fynrafinance.notifications] Nie udało się powiadomić o fakturze za Monorise (wydatek ${expense.id}, ${describeNotificationError(error)}).`,
+    );
+  }
+}
+
+/**
+ * E-mail do autora po akceptacji albo odrzuceniu wydatku. Odrzucona faktura za Monorise nie ma autora, więc wraca do
+ * osoby, która ją uzupełnia (ADR-0127). Nigdy nie rzuca wyjątku.
+ */
 export async function notifyExpenseDecided(
   params: {
     organizationId: string;
@@ -270,21 +365,26 @@ export async function notifyExpenseDecided(
   },
   options: ExpenseNotificationOptions = {},
 ): Promise<void> {
-  if (params.expense.accountId.toLowerCase() === params.deciderAccountId.toLowerCase()) return;
+  const authorAccountId = params.expense.accountId;
+  if (authorAccountId === null) {
+    if (params.decision === "REJECTED") await notifyInvoiceKeeper({ ...params, event: "decided" }, options);
+    return;
+  }
+  if (authorAccountId.toLowerCase() === params.deciderAccountId.toLowerCase()) return;
   // Po usunięciu danych osoby autor nie ma już konta w katalogu Core; e-maila do niego nie wysyłamy.
-  if (params.directory && !params.directory.peopleByAccount.has(params.expense.accountId.toLowerCase())) return;
+  if (params.directory && !params.directory.peopleByAccount.has(authorAccountId.toLowerCase())) return;
   const deciderName = params.directory?.peopleByAccount.get(params.deciderAccountId.toLowerCase())?.fullName ?? null;
   const message = buildExpenseDecidedMessage({ expense: params.expense, decision: params.decision, deciderName });
   await deliver(
     {
       organizationId: params.organizationId,
-      recipientAccountId: params.expense.accountId,
+      recipientAccountId: authorAccountId,
       expenseId: params.expense.id,
       idempotencyKey: buildExpenseNotificationIdempotencyKey({
         event: "decided",
         expenseId: params.expense.id,
         at: params.expense.decidedAt,
-        recipientAccountId: params.expense.accountId,
+        recipientAccountId: authorAccountId,
         decision: params.decision,
       }),
       message,

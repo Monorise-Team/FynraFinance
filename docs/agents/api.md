@@ -22,10 +22,10 @@ API FynraFinance działa pod ścieżką `/api/v1/*` na hoście `fynra.monorise.s
 | `POST /api/v1/expense-categories`                     | Sesja BFF lub Bearer        | Tworzenie kategorii (`fynrafinance.settings.manage` w zakresie `ORGANIZATION`).                                                                                                                                          |
 | `PATCH /api/v1/expense-categories/{id}`               | Sesja BFF lub Bearer        | Zmiana nazwy, aktywności lub kolejności kategorii (`fynrafinance.settings.manage` w zakresie `ORGANIZATION`).                                                                                                            |
 | `DELETE /api/v1/expense-categories/{id}`              | Sesja BFF lub Bearer        | Usunięcie nieużywanej kategorii (`fynrafinance.settings.manage` w zakresie `ORGANIZATION`); używana kategoria zwraca `409 CATEGORY_IN_USE`.                                                                              |
-| `GET /api/v1/expenses`                                | Sesja BFF lub Bearer        | Lista wydatków (`scope=mine\|all`, filtry `status`, `unitId` z poddrzewem, `categoryId`, `accountId`, `month=YYYY-MM`, kursor).                                                                                          |
-| `POST /api/v1/expenses`                               | Sesja BFF lub Bearer        | Utworzenie szkicu (`DRAFT`, wymaga `fynrafinance.expenses.submit`); maks. jedna pozycja VAT w groszach (round-half-up).                                                                                                  |
+| `GET /api/v1/expenses`                                | Sesja BFF lub Bearer        | Lista wydatków (`scope=mine\|all`, filtry `status`, `unitId` z poddrzewem, `categoryId`, `accountId`, `month=YYYY-MM`, `toComplete=true` dla faktur za Monorise do uzupełnienia, kursor).                                |
+| `POST /api/v1/expenses`                               | Sesja BFF lub Bearer        | Utworzenie szkicu (`DRAFT`, wymaga `fynrafinance.expenses.submit`); `ksefNumber` opcjonalny, powtórzony w firmie daje `409`; maks. jedna pozycja VAT w groszach (round-half-up).                                         |
 | `GET /api/v1/expenses/{id}`                           | Sesja BFF lub Bearer        | Szczegóły wydatku z pozycjami, dokumentami i historią; wydatek spoza zasięgu zwraca `404 NOT_FOUND` (404 przed 403).                                                                                                     |
-| `PATCH /api/v1/expenses/{id}`                         | Sesja BFF lub Bearer        | Edycja przez autora w stanie `DRAFT` lub `REJECTED` (odrzucenie cofa się do `DRAFT` i czyści pola decyzji).                                                                                                              |
+| `PATCH /api/v1/expenses/{id}`                         | Sesja BFF lub Bearer        | Edycja przez autora w stanie `DRAFT` lub `REJECTED` (odrzucenie cofa się do `DRAFT` i czyści pola decyzji); w fakturze za Monorise tylko jednostka i kategoria.                                                          |
 | `DELETE /api/v1/expenses/{id}`                        | Sesja BFF lub Bearer        | Usunięcie własnego szkicu (`DRAFT`); najpierw kasuje obiekty z magazynu S3, potem wiersz z bazy.                                                                                                                         |
 | `POST /api/v1/expenses/{id}/submit`                   | Sesja BFF lub Bearer        | Złożenie kompletnego szkicu (`DRAFT` → `SUBMITTED`); dla walut obcych pobiera kurs NBP z tabeli A (`D - 10`..`D - 1`), a przy awarii NBP składa z `needsExchangeRate: true`.                                             |
 | `POST /api/v1/expenses/{id}/withdraw`                 | Sesja BFF lub Bearer        | Wycofanie przez autora (`SUBMITTED` → `DRAFT`).                                                                                                                                                                          |
@@ -36,6 +36,12 @@ API FynraFinance działa pod ścieżką `/api/v1/*` na hoście `fynra.monorise.s
 | `POST /api/v1/expenses/{id}/documents`                | Sesja BFF lub Bearer        | Wysłanie pliku `multipart/form-data` (pole `file`, maks. 25 MB; magiczne bajty PNG/JPEG/WebP/HEIC/PDF) dla autora w stanie `DRAFT` lub `REJECTED`; brak miejsca firmy daje `409 STORAGE_QUOTA_EXCEEDED` (ADR-0121).      |
 | `GET /api/v1/expenses/{id}/documents/{documentId}`    | Sesja BFF lub Bearer        | Pobranie dokumentu przez osobę widzącą wydatek (`Content-Disposition: attachment`, `X-Content-Type-Options: nosniff`, `Content-Security-Policy: default-src 'none'; sandbox`).                                           |
 | `DELETE /api/v1/expenses/{id}/documents/{documentId}` | Sesja BFF lub Bearer        | Usunięcie dokumentu przez autora w stanie `DRAFT` lub `REJECTED`.                                                                                                                                                        |
+
+## Ustawienia firmy i faktury za Monorise (K-20)
+
+- `GET /api/v1/settings` i `PATCH /api/v1/settings`: `{ monoriseInvoices }`, czyli czy faktury za Monorise same stają się wydatkami. Tylko `settings.manage` w zakresie całej firmy.
+- Wydatek ma pola `source`, `ksefNumber`, `correction` i `possibleDuplicate`, a karta dodatkowo powiązane wydatki. Przy fakturze za Monorise `accountId` jest `null`.
+- Zasady opisuje [monorise-invoices.md](monorise-invoices.md).
 
 ## Trasy etapu 2b i 2c
 
@@ -67,14 +73,14 @@ Wszystkie przez sesję BFF albo token Bearer.
 
 - **Raport:** koszty to wydatki `APPROVED` i `SETTLED`, `SUBMITTED` są w `pendingCostAmount`, przychody wszystkie; okres według daty dokumentu; pozycje w walucie obcej bez kursu nie wliczają się do sum (`missingRateCount`). Zakres `reports.read` z poddrzewem; `unitId` spoza zakresu daje `403`. Dwa zapytania SQL z sumami (`loadReportAggregates` w `reports-service.ts`), drzewo jednostek z migawki uprawnień.
 - **Eksport:** wydatki zaakceptowane i rozliczone (z `settledOnly=true` tylko rozliczone) oraz przychody z datą dokumentu w miesiącu, w zakresie `entries.manage` (z `unitId` z poddrzewem). ZIP powstaje strumieniowo przez `fflate` (CSV z kompresją, dokumenty bez ponownej kompresji); najwyżej 2000 dokumentów i 2 GB, większy miesiąc daje `422` z prośbą o wybór jednostki.
-- **CSV (`src/server/csv.ts`):** UTF-8 ze znacznikiem BOM, średnik, przecinek w kwotach (`1234,56`), daty `RRRR-MM-DD`, CRLF, jeden wiersz na pozycję dokumentu; tekst wpisany przez osobę zaczynający się od `=`, `+`, `-`, `@` dostaje apostrof (ochrona przed formułą w Excelu). Nazwy jednostek pochodzą z sesji przeglądarki; przez sam token Bearer w pliku zostaje identyfikator jednostki.
+- **CSV (`src/server/csv.ts`):** UTF-8 ze znacznikiem BOM, średnik, przecinek w kwotach (`1234,56`), daty `RRRR-MM-DD`, CRLF, jeden wiersz na pozycję dokumentu, przy wydatkach kolumna „Numer KSeF”; tekst wpisany przez osobę zaczynający się od `=`, `+`, `-`, `@` dostaje apostrof (ochrona przed formułą w Excelu). Nazwy jednostek pochodzą z sesji przeglądarki; przez sam token Bearer w pliku zostaje identyfikator jednostki.
 - **Termin przechowywania:** karty wydatku i przychodu mają `retainUntil`, czyli 31 grudnia szóstego roku po roku daty dokumentu (`documentRetentionUntil` w `packages/contracts/src/reports.ts`).
 
 Trasy logowania BFF (poza `/api/v1`, bez koperty JSON): `GET /api/auth/sign-in`, `GET /api/auth/callback`, `POST /api/auth/sign-out`.
 
 ## Zasady widoczności, kwot i kursów NBP
 
-- **Widoczność wydatku:** autor widzi zawsze własne wydatki (łącznie ze szkicami). Inne osoby widzą wyłącznie wydatki inne niż `DRAFT`, których `unitId` mieści się w sumie zakresów `expenses.read`, `expenses.approve` i `entries.manage`.
+- **Widoczność wydatku:** autor widzi zawsze własne wydatki (łącznie ze szkicami). Inne osoby widzą wyłącznie wydatki inne niż `DRAFT`, których `unitId` mieści się w sumie zakresów `expenses.read`, `expenses.approve` i `entries.manage`. Fakturę za Monorise zamiast autora prowadzi osoba z `entries.manage` w całej firmie i to ona widzi ją przed złożeniem.
 - **Kwoty i waluty:** obsługiwane waluty to `PLN`, `EUR`, `USD`, `GBP`, `CHF`, `CZK`, `SEK`, `NOK`, `DKK`; stawki VAT: `"23"`, `"8"`, `"5"`, `"0"`, `"zw"`, `"np"`, `"oo"`. Wszystkie obliczenia VAT i przeliczenia na grosze PLN używają `Prisma.Decimal` (`ROUND_HALF_UP`), a NIP jest normalizowany do wielkich liter bez spacji i myślników.
 - **Kursy NBP (`src/server/nbp-rates.ts`):** kurs dla waluty obcej i daty dokumentu `D` to najnowszy kurs średni tabeli A sprzed `D`. Pamięć `exchange_rates` używana jest wyłącznie przy trafieniu w dokładnie `D - 1`; w przeciwnym razie serwer pyta `{FYNRAFINANCE_NBP_API_URL}/api/exchangerates/rates/A/{code}/{D-10}/{D-1}/?format=json` (limit 5 s) i zapisuje zwrócone kursy przez `createMany({ skipDuplicates: true })`.
 
@@ -87,7 +93,7 @@ Trasy logowania BFF (poza `/api/v1`, bez koperty JSON): `GET /api/auth/sign-in`,
 
 ## Kontrakty i klient
 
-- `packages/contracts`: wspólne schematy Zod (`expenses.ts`, `incomes.ts`, `budgets.ts`, `reports.ts`, `pagination.ts`, `index.ts`), `ApiErrorResponse`, `apiSuccessSchema`, `apiListSuccessSchema`, `Health`, `Capabilities`, `Me` oraz `permissions.ts`.
+- `packages/contracts`: wspólne schematy Zod (`expenses.ts`, `incomes.ts`, `budgets.ts`, `reports.ts`, `settings.ts`, `pagination.ts`, `index.ts`), `ApiErrorResponse`, `apiSuccessSchema`, `apiListSuccessSchema`, `Health`, `Capabilities`, `Me` oraz `permissions.ts`.
 - `packages/client`: `createClient({ baseUrl, getToken, fetch })` z metodami `session`, `units`, `categories`, `expenses` (z `budgetImpact`), `incomeCategories`, `incomes`, `budgets`, `inbox`, `reports` (z `summaryCsvUrl`) i `exports` (`accountingUrl`), rzucający `ApiError` przy odpowiedziach błędów i błędach sieci.
 
 ## Zestawy testów
@@ -105,4 +111,4 @@ Testy bez bazy danych (działają z atrapą `createFakeCore` z `@monorise-team/t
 - `apps/web/test/hosts.test.ts`, `app-views.test.ts`, `app-links.test.ts`: routing po hoście, parsowanie hashów, logika dostępu w powłoce i linki przełącznika aplikacji.
 - `apps/web/test/csv.test.ts`: kwoty z przecinkiem, cudzysłowy i ochrona przed formułą w CSV.
 
-Testy wymagające PostgreSQL: `packages/db/test/rls.test.ts`, `packages/db/test/expenses.test.ts`, `apps/web/test/tenant-isolation.test.ts`, `apps/web/test/expenses-api.test.ts` oraz `apps/web/test/budgets-incomes-api.test.ts` (przychody z wpisem w dzienniku, próg 80% z e-mailem i skrzynką, ponowne działanie progu po zmianie kwoty, odmowy) i `apps/web/test/reports-export-api.test.ts` (sumy raportu w zakresie z poddrzewem, pozycja bez kursu, CSV, ZIP z dokumentami i wpisem w dzienniku, odmowy).
+Testy wymagające PostgreSQL: `packages/db/test/rls.test.ts`, `packages/db/test/expenses.test.ts`, `apps/web/test/tenant-isolation.test.ts`, `apps/web/test/expenses-api.test.ts` oraz `apps/web/test/budgets-incomes-api.test.ts` (przychody z wpisem w dzienniku, próg 80% z e-mailem i skrzynką, ponowne działanie progu po zmianie kwoty, odmowy) i `apps/web/test/reports-export-api.test.ts` (sumy raportu w zakresie z poddrzewem, pozycja bez kursu, CSV, ZIP z dokumentami i wpisem w dzienniku, odmowy), a także `packages/db/test/monorise-invoices.test.ts` i `apps/web/test/monorise-invoices.test.ts` (faktury za Monorise: uzupełnienie, korekta, odrzucenie, duplikaty, wyłącznik, ponawianie po awarii).

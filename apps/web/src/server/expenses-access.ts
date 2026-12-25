@@ -1,9 +1,15 @@
 import "server-only";
 import { can, scopeOf, type AccessScope, type PermissionSnapshot } from "@monorise-team/permissions";
-import { FYNRAFINANCE_PERMISSIONS, type Currency, type ExpenseStatus } from "@fynrafinance/contracts";
+import {
+  FYNRAFINANCE_PERMISSIONS,
+  type Currency,
+  type ExpenseSource,
+  type ExpenseStatus,
+} from "@fynrafinance/contracts";
 import { z } from "zod";
 import { ApiFailure } from "./api";
 import type { Caller } from "./auth";
+import { canOrganizationWide } from "./permissions";
 
 export const EXPENSE_NOT_FOUND_MESSAGE = "Nie znaleziono wydatku";
 
@@ -48,17 +54,36 @@ export function readableExpenseScope(snapshot: PermissionSnapshot): ExpenseUnitS
 }
 
 /**
+ * Czy osoba prowadzi wydatek, czyli uzupełnia go, składa i wycofuje. Własny wydatek prowadzi autor. Faktura za
+ * Monorise nie ma autora, więc prowadzi ją osoba z `entries.manage` w zakresie całej firmy (ADR-0127).
+ */
+export function isExpenseKeeper(
+  caller: Pick<Caller, "accountId">,
+  snapshot: PermissionSnapshot,
+  expense: { readonly source: ExpenseSource; readonly accountId: string | null },
+): boolean {
+  return expense.source === "MONORISE"
+    ? canOrganizationWide(snapshot, FYNRAFINANCE_PERMISSIONS.keys["entries.manage"])
+    : expense.accountId === caller.accountId;
+}
+
+/**
  * Czy zalogowana osoba może zobaczyć wydatek:
- * - autor zawsze widzi własny wydatek (w tym `DRAFT`),
+ * - osoba, która go prowadzi, widzi go zawsze (w tym `DRAFT`),
  * - inne osoby tylko wydatek poza stanem `DRAFT`, którego jednostkę obejmuje zakres
  *   `expenses.read`, `expenses.approve` lub `entries.manage`.
  */
 export function canSeeExpense(
   caller: Pick<Caller, "accountId">,
   snapshot: PermissionSnapshot,
-  expense: { readonly accountId: string; readonly status: ExpenseStatus; readonly unitId: string | null },
+  expense: {
+    readonly source: ExpenseSource;
+    readonly accountId: string | null;
+    readonly status: ExpenseStatus;
+    readonly unitId: string | null;
+  },
 ): boolean {
-  if (expense.accountId === caller.accountId) {
+  if (isExpenseKeeper(caller, snapshot, expense)) {
     return true;
   }
   if (expense.status === "DRAFT") {
@@ -83,7 +108,8 @@ export function computeExpenseActions(
   caller: Pick<Caller, "accountId">,
   snapshot: PermissionSnapshot,
   expense: {
-    readonly accountId: string;
+    readonly source: ExpenseSource;
+    readonly accountId: string | null;
     readonly unitId: string | null;
     readonly status: ExpenseStatus;
     readonly currency: Currency;
@@ -92,13 +118,15 @@ export function computeExpenseActions(
 ): ExpenseActionFlags {
   const keys = FYNRAFINANCE_PERMISSIONS.keys;
   const isAuthor = expense.accountId === caller.accountId;
+  const isKeeper = isExpenseKeeper(caller, snapshot, expense);
+  const canSubmit = expense.source === "MONORISE" || can(snapshot, keys["expenses.submit"]);
   const approveCovers = scopeCoversUnit(scopeOf(snapshot, keys["expenses.approve"]), expense.unitId);
   const entriesCovers = scopeCoversUnit(scopeOf(snapshot, keys["entries.manage"]), expense.unitId);
 
   return {
-    canEdit: isAuthor && (expense.status === "DRAFT" || expense.status === "REJECTED"),
-    canSubmit: isAuthor && can(snapshot, keys["expenses.submit"]) && expense.status === "DRAFT",
-    canWithdraw: isAuthor && expense.status === "SUBMITTED",
+    canEdit: isKeeper && (expense.status === "DRAFT" || expense.status === "REJECTED"),
+    canSubmit: isKeeper && canSubmit && expense.status === "DRAFT",
+    canWithdraw: isKeeper && expense.status === "SUBMITTED",
     canDelete: isAuthor && expense.status === "DRAFT",
     canApprove: !isAuthor && expense.status === "SUBMITTED" && approveCovers,
     canReject: !isAuthor && expense.status === "SUBMITTED" && approveCovers,

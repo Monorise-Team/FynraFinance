@@ -15,7 +15,7 @@ import type * as Prisma from "../internal/prismaNamespace.js"
 /**
  * Model ExpenseLine
  * Pozycja wydatku: netto, VAT i brutto w walucie dokumentu oraz w złotych (po kursie, gdy jest znany).
- * Na start jedna pozycja na wydatek; tabela pozwala dodać więcej (np. różne stawki VAT na jednej fakturze).
+ * Wydatek osoby ma jedną pozycję, a faktura za Monorise jedną na każdą stawkę VAT.
  */
 export type ExpenseLineModel = runtime.Types.Result.DefaultSelection<Prisma.$ExpenseLinePayload>
 

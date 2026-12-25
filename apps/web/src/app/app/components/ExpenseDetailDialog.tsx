@@ -1,14 +1,13 @@
 "use client";
 
-import type { Expense, ExpenseStatus, FynraFinanceClient } from "@fynrafinance/client";
+import type { Expense, ExpenseStatus, FynraFinanceClient, RelatedExpense } from "@fynrafinance/client";
 import { Badge, Banner, Button, ConfirmDialog, Dialog, InputDialog, Skeleton, useToast } from "@monorise-team/ui";
 import { Check, CircleDollarSign, Pencil, Send, Trash2, Undo2, X } from "lucide-react";
 import { useCallback, useState, type ReactNode } from "react";
 import {
   EXPENSE_EVENT_LABELS,
-  EXPENSE_STATUS_LABELS,
-  EXPENSE_STATUS_TONES,
   VAT_RATE_LABELS,
+  expenseStatusBadge,
   formatApiError,
   formatDate,
   formatDateTime,
@@ -36,6 +35,7 @@ export function ExpenseDetailDialog({
   onClose,
   onChanged,
   onEdit,
+  onOpenExpense,
 }: {
   client: FynraFinanceClient;
   expenseId: string;
@@ -46,6 +46,8 @@ export function ExpenseDetailDialog({
   onClose: () => void;
   onChanged: () => void;
   onEdit: (expense: Expense) => void;
+  /** Otwiera kartę powiązanego wydatku: faktury, korekty albo możliwego duplikatu. */
+  onOpenExpense: (expenseId: string) => void;
 }) {
   const toast = useToast();
   const [version, setVersion] = useState(0);
@@ -137,6 +139,7 @@ export function ExpenseDetailDialog({
             expense={expense}
             canOpenFiles={canOpenFiles}
             actionError={actionError}
+            onOpenExpense={onOpenExpense}
             budgetSlot={
               showBudgetImpact && BUDGET_STATUSES.includes(expense.status) ? (
                 <BudgetImpactSection client={client} expenseId={expense.id} version={String(version)} />
@@ -173,9 +176,15 @@ export function ExpenseDetailDialog({
               if (!open) setPending(null);
             }}
             title="Odrzucić wydatek?"
-            description={`${expense.authorName ?? "Osoba, która go złożyła,"} dostanie e-mail z powodem. Po poprawie wydatek wraca do szkicu i można złożyć go ponownie.`}
+            description={
+              expense.source === "MONORISE"
+                ? "Faktura wróci z powodem do osoby, która uzupełnia faktury za Monorise. Po zmianie jednostki albo kategorii można złożyć ją ponownie."
+                : `${expense.authorName ?? "Osoba, która go złożyła,"} dostanie e-mail z powodem. Po poprawie wydatek wraca do szkicu i można złożyć go ponownie.`
+            }
             label="Powód odrzucenia"
-            placeholder="Np. brak NIP firmy na fakturze"
+            placeholder={
+              expense.source === "MONORISE" ? "Np. to koszt innego oddziału" : "Np. brak NIP firmy na fakturze"
+            }
             validate={(value) => {
               if (!value.trim()) return "Podaj powód odrzucenia";
               return value.length > 500 ? "Najwyżej 500 znaków" : null;
@@ -196,7 +205,11 @@ export function ExpenseDetailDialog({
               if (!open) setPending(null);
             }}
             title="Oznaczyć jako rozliczony?"
-            description="Zrób to, gdy dokument jest zaksięgowany, a pieniądze zwrócone osobie, która zapłaciła. Rozliczonego wydatku nie można już zmienić."
+            description={
+              expense.source === "MONORISE"
+                ? "Zrób to, gdy faktura jest zaksięgowana i opłacona. Rozliczonego wydatku nie można już zmienić."
+                : "Zrób to, gdy dokument jest zaksięgowany, a pieniądze zwrócone osobie, która zapłaciła. Rozliczonego wydatku nie można już zmienić."
+            }
             confirmLabel="Rozlicz"
             onConfirm={() => {
               setPending(null);
@@ -228,9 +241,11 @@ export function ExpenseDetailDialog({
 }
 
 function ExpenseSubtitle({ expense }: { expense: Expense }) {
+  const status = expenseStatusBadge(expense);
   return (
     <span className="flex flex-wrap items-center gap-2">
-      <Badge tone={EXPENSE_STATUS_TONES[expense.status]}>{EXPENSE_STATUS_LABELS[expense.status]}</Badge>
+      <Badge tone={status.tone}>{status.label}</Badge>
+      {expense.correction ? <Badge tone="neutral">Korekta</Badge> : null}
       <span>{[expense.authorName, expense.unitName, expense.categoryName].filter(Boolean).join(" · ") || "Szkic"}</span>
     </span>
   );
@@ -255,6 +270,8 @@ function ExpenseActions({
   onPending: (action: PendingAction) => void;
   onClose: () => void;
 }) {
+  // Faktura za Monorise bez jednostki albo kategorii: najpierw uzupełnienie, które od razu ją składa
+  const incomplete = expense.source === "MONORISE" && (!expense.unitId || !expense.categoryId);
   const buttons: ReactNode[] = [];
   if (expense.canDelete) {
     buttons.push(
@@ -295,13 +312,13 @@ function ExpenseActions({
     buttons.push(
       <Button
         key="edit"
-        variant="secondary"
+        variant={incomplete ? "primary" : "secondary"}
         size="sm"
         icon={<Pencil aria-hidden />}
         disabled={working}
         onClick={onEdit}
       >
-        Popraw
+        {incomplete ? "Uzupełnij" : "Popraw"}
       </Button>,
     );
   }
@@ -319,7 +336,7 @@ function ExpenseActions({
       </Button>,
     );
   }
-  if (expense.canSubmit) {
+  if (expense.canSubmit && !incomplete) {
     buttons.push(
       <Button
         key="submit"
@@ -375,14 +392,16 @@ function ExpenseBody({
   expense,
   canOpenFiles,
   actionError,
+  onOpenExpense,
   budgetSlot,
 }: {
   expense: Expense;
   canOpenFiles: boolean;
   actionError: string | null;
+  onOpenExpense: (expenseId: string) => void;
   budgetSlot: ReactNode;
 }) {
-  const line = expense.lines[0];
+  const line = expense.lines.length === 1 ? expense.lines[0] : undefined;
   const foreign = expense.currency !== "PLN";
   return (
     <div className="flex flex-col gap-5">
@@ -396,6 +415,14 @@ function ExpenseBody({
           message="NBP nie podał kursu dla tej daty. Księgowość ustawi kurs ręcznie przed rozliczeniem."
         />
       ) : null}
+      {expense.possibleDuplicate ? (
+        <Banner
+          tone="warning"
+          title="Możliwy duplikat"
+          message="W firmie jest już wydatek z tym samym NIP i numerem dokumentu. Sprawdź, czy to nie ta sama faktura."
+        />
+      ) : null}
+      <RelatedExpenses title="Podobny wydatek" items={expense.duplicates} onOpen={onOpenExpense} />
 
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div className="flex flex-col">
@@ -418,6 +445,7 @@ function ExpenseBody({
         ) : null}
       </div>
 
+      {expense.lines.length > 1 ? <VatLinesTable expense={expense} /> : null}
       {foreign ? <ExchangeRateLine source={expense} /> : null}
 
       <dl className="grid grid-cols-2 gap-x-6 gap-y-3 sm:grid-cols-3">
@@ -427,10 +455,18 @@ function ExpenseBody({
         <Field label="Data dokumentu">{formatDate(expense.documentDate)}</Field>
         <Field label="Jednostka">{expense.unitName ?? "—"}</Field>
         <Field label="Kategoria">{expense.categoryName ?? "—"}</Field>
+        {expense.ksefNumber ? (
+          <div className="col-span-full">
+            <Field label="Numer KSeF">{expense.ksefNumber}</Field>
+          </div>
+        ) : null}
       </dl>
       {expense.description ? (
         <p className="text-sm whitespace-pre-line text-text-primary">{expense.description}</p>
       ) : null}
+
+      <RelatedExpenses title="Korekta do faktury" items={expense.corrects} onOpen={onOpenExpense} />
+      <RelatedExpenses title="Korekty tej faktury" items={expense.corrections} onOpen={onOpenExpense} />
 
       {budgetSlot}
 
@@ -450,5 +486,76 @@ function ExpenseBody({
         </ol>
       </section>
     </div>
+  );
+}
+
+/** Kwoty według stawek VAT, gdy faktura ma ich więcej niż jedną. */
+function VatLinesTable({ expense }: { expense: Expense }) {
+  const amount = (value: number) => formatMoney(value, expense.currency);
+  return (
+    <div className="overflow-x-auto">
+      <table className="w-full text-sm tabular-nums">
+        <caption className="sr-only">Kwoty według stawek VAT</caption>
+        <thead>
+          <tr className="text-left text-xs tracking-wide text-text-tertiary uppercase">
+            <th className="py-1 pr-3 font-normal">Stawka VAT</th>
+            <th className="py-1 pr-3 text-right font-normal">Netto</th>
+            <th className="py-1 pr-3 text-right font-normal">VAT</th>
+            <th className="py-1 text-right font-normal">Brutto</th>
+          </tr>
+        </thead>
+        <tbody className="text-text-primary">
+          {expense.lines.map((line) => (
+            <tr key={line.id} className="border-t border-border-primary">
+              <td className="py-1.5 pr-3">{VAT_RATE_LABELS[line.vatRate]}</td>
+              <td className="py-1.5 pr-3 text-right whitespace-nowrap">{amount(line.netAmount)}</td>
+              <td className="py-1.5 pr-3 text-right whitespace-nowrap">{amount(line.vatAmount)}</td>
+              <td className="py-1.5 text-right whitespace-nowrap">{amount(line.grossAmount)}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
+  );
+}
+
+/** Odnośniki do powiązanych wydatków, np. „KOR/12/2026/001 · −246,00 zł · Do akceptacji”. Bez nich nic nie rysuje. */
+function RelatedExpenses({
+  title,
+  items,
+  onOpen,
+}: {
+  title: string;
+  items: readonly RelatedExpense[];
+  onOpen: (expenseId: string) => void;
+}) {
+  if (items.length === 0) return null;
+  return (
+    <section className="flex flex-col gap-1">
+      <h3 className="text-sm font-semibold text-text-primary">{title}</h3>
+      <ul className="-mx-2 flex flex-col">
+        {items.map((item) => (
+          <li key={item.id}>
+            <button
+              type="button"
+              onClick={() => onOpen(item.id)}
+              className="mr-row mr-press flex w-full flex-wrap items-baseline gap-x-2 px-2 py-1.5 text-left text-sm outline-none hover:bg-row-hover focus-visible:bg-row-hover"
+            >
+              <span className="text-text-primary">{item.documentNumber ?? "Bez numeru"}</span>
+              <span className="text-text-secondary tabular-nums">
+                {[
+                  item.authorName,
+                  formatDate(item.documentDate),
+                  formatMoney(item.grossAmount, item.currency),
+                  expenseStatusBadge(item).label,
+                ]
+                  .filter(Boolean)
+                  .join(" · ")}
+              </span>
+            </button>
+          </li>
+        ))}
+      </ul>
+    </section>
   );
 }

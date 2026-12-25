@@ -9,6 +9,7 @@ import {
   ERROR_CODES,
   Expense,
   Health,
+  KsefNumber,
   FYNRAFINANCE_ORGANIZATION_ONLY_PERMISSIONS,
   FYNRAFINANCE_PERMISSION_MANIFEST,
   FYNRAFINANCE_PERMISSIONS,
@@ -147,6 +148,7 @@ describe("schematy kopert API i profilu Me", () => {
         readExpenses: true,
         approveExpenses: false,
         manageEntries: false,
+        completeInvoices: false,
         readBudgets: false,
         manageBudgets: false,
         readReports: false,
@@ -160,6 +162,7 @@ describe("schematy kopert API i profilu Me", () => {
       readExpenses: true,
       approveExpenses: false,
       manageEntries: false,
+      completeInvoices: false,
       readBudgets: false,
       manageBudgets: false,
       readReports: false,
@@ -209,5 +212,15 @@ describe("schematy kopert API i profilu Me", () => {
       error: null,
     });
     expect(listEnvelope.meta.nextCursor).toBeNull();
+  });
+
+  it("sprowadza numer KSeF do jednego zapisu", () => {
+    const number = "1234563218-20261225-0A1B2C3D4E5F-7A";
+    for (const written of [number, " 1234563218-20261225-0a1b2c3d4e5f-7a ", "1234563218-20261225-0A1B2C-3D4E5F-7A"]) {
+      expect(KsefNumber.parse(written)).toBe(number);
+    }
+    for (const wrong of ["", "FV/12/2026/001", "1234563218-20261225-0A1B2C3D4E5F"]) {
+      expect(KsefNumber.safeParse(wrong).success).toBe(false);
+    }
   });
 });

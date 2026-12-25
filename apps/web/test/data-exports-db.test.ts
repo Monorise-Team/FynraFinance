@@ -455,6 +455,7 @@ describe("eksport danych firmy", () => {
       "dokumenty-przychodow",
       "budzety",
       "ostrzezenia-budzetow",
+      "ustawienia-firmy",
     ]);
     expect(tables.get("wydatki")).toEqual(
       expect.arrayContaining([

@@ -37,13 +37,13 @@ export const Budget = z.object({
   periodLabel: z.string(),
   amount: z.number().int().positive(),
   note: z.string().nullable(),
-  /** Wykonanie: netto w PLN wydatków zaakceptowanych i rozliczonych. */
-  spentAmount: z.number().int().min(0),
-  /** Netto w PLN wydatków czekających na akceptację (nie liczy się do ostrzeżeń). */
-  pendingAmount: z.number().int().min(0),
+  /** Wykonanie: netto w PLN wydatków zaakceptowanych i rozliczonych; ujemne, gdy przeważają korekty (ADR-0127). */
+  spentAmount: z.number().int(),
+  /** Netto w PLN wydatków czekających na akceptację (nie liczy się do ostrzeżeń); korekty ją zmniejszają. */
+  pendingAmount: z.number().int(),
   /** Wydatki w walucie obcej bez kursu, których kwoty nie dało się jeszcze wliczyć. */
   missingRateCount: z.number().int().min(0),
-  /** Wykorzystanie w procentach (zaokrąglone w dół). */
+  /** Wykorzystanie w procentach (zaokrąglone w dół, najmniej 0). */
   usedPercent: z.number().int().min(0),
   createdByAccountId: z.uuid(),
   createdByName: z.string().nullable(),
@@ -61,7 +61,8 @@ export type BudgetList = z.infer<typeof BudgetList>;
 /** Wydatek wliczony do budżetu albo czekający na akceptację. */
 export const BudgetExpense = z.object({
   id: z.uuid(),
-  accountId: z.uuid(),
+  /** `null` przy fakturze za Monorise (`authorName` to wtedy „Monorise”). */
+  accountId: z.uuid().nullable(),
   authorName: z.string().nullable(),
   unitId: z.uuid(),
   unitName: z.string().nullable(),
@@ -71,8 +72,8 @@ export const BudgetExpense = z.object({
   documentDate: DateOnly,
   status: ExpenseStatus,
   currency: Currency,
-  netAmount: z.number().int().min(0),
-  netAmountPln: z.number().int().min(0).nullable(),
+  netAmount: z.number().int(),
+  netAmountPln: z.number().int().nullable(),
   /** Czy wydatek liczy się do wykonania (zaakceptowany albo rozliczony). */
   counted: z.boolean(),
 });
@@ -131,15 +132,15 @@ export const ExpenseBudgetImpact = z.object({
   periodStart: DateOnly,
   periodLabel: z.string(),
   amount: z.number().int().positive(),
-  spentAmount: z.number().int().min(0),
-  pendingAmount: z.number().int().min(0),
+  spentAmount: z.number().int(),
+  pendingAmount: z.number().int(),
   usedPercent: z.number().int().min(0),
   /** Netto w PLN tego wydatku (`null`, gdy brakuje kursu waluty). */
-  expenseNetAmountPln: z.number().int().min(0).nullable(),
+  expenseNetAmountPln: z.number().int().nullable(),
   /** Czy wydatek jest już wliczony do wykonania. */
   counted: z.boolean(),
   /** Wykonanie po akceptacji tego wydatku (`null`, gdy brakuje kursu waluty). */
-  afterApprovalAmount: z.number().int().min(0).nullable(),
+  afterApprovalAmount: z.number().int().nullable(),
   afterApprovalPercent: z.number().int().min(0).nullable(),
 });
 export type ExpenseBudgetImpact = z.infer<typeof ExpenseBudgetImpact>;

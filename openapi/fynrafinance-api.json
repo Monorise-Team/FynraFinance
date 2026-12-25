@@ -72,6 +72,10 @@
     {
       "name": "Exports",
       "description": "Eksport miesiąca dla biura rachunkowego: pliki CSV i dokumenty w ZIP-ie."
+    },
+    {
+      "name": "Settings",
+      "description": "Ustawienia FynraFinance dla całej firmy."
     }
   ],
   "paths": {
@@ -1021,7 +1025,7 @@
         ],
         "operationId": "listExpenses",
         "summary": "Lista wydatków z filtrowaniem i stronicowaniem kursorowym",
-        "description": "`scope=mine` zwraca wyłącznie własne wydatki (zawsze z szkicami). `scope=all` obejmuje także wydatki innych osób (poza szkicami) z jednostek objętych zakresem `expenses.read`, `expenses.approve` lub `entries.manage`.",
+        "description": "`scope=mine` zwraca wyłącznie własne wydatki (zawsze z szkicami). `scope=all` obejmuje także wydatki innych osób (poza szkicami) z jednostek objętych zakresem `expenses.read`, `expenses.approve` lub `entries.manage`. Osoba z `entries.manage` w zakresie całej firmy widzi w nim także faktury za Monorise do uzupełnienia (ADR-0127).",
         "security": [
           {
             "bearerAuth": []
@@ -1080,6 +1084,19 @@
               "type": "string",
               "format": "uuid",
               "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+            }
+          },
+          {
+            "name": "toComplete",
+            "in": "query",
+            "required": false,
+            "description": "`true`: tylko faktury za Monorise do uzupełnienia, czyli szkice i odrzucone.",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "true",
+                "false"
+              ]
             }
           },
           {
@@ -5076,6 +5093,164 @@
         }
       }
     },
+    "/api/v1/settings": {
+      "get": {
+        "tags": [
+          "Settings"
+        ],
+        "operationId": "getCompanySettings",
+        "summary": "Ustawienia firmy",
+        "description": "Wymaga `fynrafinance.settings.manage` w zakresie całej firmy (`ORGANIZATION`). Firma, która niczego nie zmieniała, dostaje ustawienia domyślne.",
+        "security": [
+          {
+            "bearerAuth": []
+          },
+          {
+            "sessionCookie": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Ustawienia firmy.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CompanySettingsResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Brak albo nieważny token dostępu albo wygasła sesja (UNAUTHENTICATED).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Brak dostępu do produktu albo brak uprawnienia (PRODUCT_ACCESS_REQUIRED, PERMISSION_DENIED).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Wewnętrzny błąd serwera (INTERNAL_ERROR).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Usługa zależna (MonoriseCore / magazyn plików) chwilowo niedostępna (INTERNAL_ERROR).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      },
+      "patch": {
+        "tags": [
+          "Settings"
+        ],
+        "operationId": "updateCompanySettings",
+        "summary": "Zmiana ustawień firmy",
+        "description": "Wymaga `fynrafinance.settings.manage` w zakresie całej firmy (`ORGANIZATION`). `monoriseInvoices` mówi, czy faktury za Monorise mają same stawać się wydatkami (ADR-0127). Dotyczy następnych faktur.",
+        "security": [
+          {
+            "bearerAuth": []
+          },
+          {
+            "sessionCookie": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateCompanySettingsInput"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Ustawienia firmy po zmianie.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CompanySettingsResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Brak albo nieważny token dostępu albo wygasła sesja (UNAUTHENTICATED).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Brak dostępu do produktu albo brak uprawnienia (PRODUCT_ACCESS_REQUIRED, PERMISSION_DENIED).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Błędne dane wejściowe (VALIDATION_FAILED).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Wewnętrzny błąd serwera (INTERNAL_ERROR).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Usługa zależna (MonoriseCore / magazyn plików) chwilowo niedostępna (INTERNAL_ERROR).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/units": {
       "get": {
         "tags": [
@@ -5306,12 +5481,12 @@
           },
           "spentAmount": {
             "type": "integer",
-            "minimum": 0,
+            "minimum": -9007199254740991,
             "maximum": 9007199254740991
           },
           "pendingAmount": {
             "type": "integer",
-            "minimum": 0,
+            "minimum": -9007199254740991,
             "maximum": 9007199254740991
           },
           "missingRateCount": {
@@ -5440,12 +5615,12 @@
           },
           "spentAmount": {
             "type": "integer",
-            "minimum": 0,
+            "minimum": -9007199254740991,
             "maximum": 9007199254740991
           },
           "pendingAmount": {
             "type": "integer",
-            "minimum": 0,
+            "minimum": -9007199254740991,
             "maximum": 9007199254740991
           },
           "missingRateCount": {
@@ -5551,9 +5726,16 @@
             "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
           },
           "accountId": {
-            "type": "string",
-            "format": "uuid",
-            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid",
+                "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "authorName": {
             "type": [
@@ -5607,14 +5789,14 @@
           },
           "netAmount": {
             "type": "integer",
-            "minimum": 0,
+            "minimum": -9007199254740991,
             "maximum": 9007199254740991
           },
           "netAmountPln": {
             "anyOf": [
               {
                 "type": "integer",
-                "minimum": 0,
+                "minimum": -9007199254740991,
                 "maximum": 9007199254740991
               },
               {
@@ -5713,6 +5895,9 @@
           "manageEntries": {
             "type": "boolean"
           },
+          "completeInvoices": {
+            "type": "boolean"
+          },
           "readBudgets": {
             "type": "boolean"
           },
@@ -5732,10 +5917,41 @@
           "readExpenses",
           "approveExpenses",
           "manageEntries",
+          "completeInvoices",
           "readBudgets",
           "manageBudgets",
           "readReports",
           "manageSettings"
+        ]
+      },
+      "CompanySettings": {
+        "type": "object",
+        "properties": {
+          "monoriseInvoices": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "monoriseInvoices"
+        ]
+      },
+      "CompanySettingsResponse": {
+        "type": "object",
+        "properties": {
+          "data": {
+            "$ref": "#/components/schemas/CompanySettings"
+          },
+          "meta": {
+            "$ref": "#/components/schemas/ApiMeta"
+          },
+          "error": {
+            "type": "null"
+          }
+        },
+        "required": [
+          "data",
+          "meta",
+          "error"
         ]
       },
       "CreateBudgetInput": {
@@ -5873,6 +6089,17 @@
             "anyOf": [
               {
                 "$ref": "#/components/schemas/DateOnly"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "ksefNumber": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 60
               },
               {
                 "type": "null"
@@ -6057,10 +6284,24 @@
             "format": "uuid",
             "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
           },
-          "accountId": {
+          "source": {
             "type": "string",
-            "format": "uuid",
-            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+            "enum": [
+              "PERSON",
+              "MONORISE"
+            ]
+          },
+          "accountId": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid",
+                "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "employeeId": {
             "anyOf": [
@@ -6144,6 +6385,18 @@
               }
             ]
           },
+          "ksefNumber": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "correction": {
+            "type": "boolean"
+          },
+          "possibleDuplicate": {
+            "type": "boolean"
+          },
           "description": {
             "type": [
               "string",
@@ -6195,7 +6448,7 @@
             "anyOf": [
               {
                 "type": "integer",
-                "minimum": 0,
+                "minimum": -9007199254740991,
                 "maximum": 9007199254740991
               },
               {
@@ -6207,7 +6460,7 @@
             "anyOf": [
               {
                 "type": "integer",
-                "minimum": 0,
+                "minimum": -9007199254740991,
                 "maximum": 9007199254740991
               },
               {
@@ -6219,7 +6472,7 @@
             "anyOf": [
               {
                 "type": "integer",
-                "exclusiveMinimum": 0,
+                "minimum": -9007199254740991,
                 "maximum": 9007199254740991
               },
               {
@@ -6231,7 +6484,7 @@
             "anyOf": [
               {
                 "type": "integer",
-                "minimum": 0,
+                "minimum": -9007199254740991,
                 "maximum": 9007199254740991
               },
               {
@@ -6243,7 +6496,7 @@
             "anyOf": [
               {
                 "type": "integer",
-                "minimum": 0,
+                "minimum": -9007199254740991,
                 "maximum": 9007199254740991
               },
               {
@@ -6255,7 +6508,7 @@
             "anyOf": [
               {
                 "type": "integer",
-                "exclusiveMinimum": 0,
+                "minimum": -9007199254740991,
                 "maximum": 9007199254740991
               },
               {
@@ -6346,6 +6599,216 @@
           "canChangeRate": {
             "type": "boolean"
           },
+          "corrects": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "format": "uuid",
+                  "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                },
+                "source": {
+                  "type": "string",
+                  "enum": [
+                    "PERSON",
+                    "MONORISE"
+                  ]
+                },
+                "authorName": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "documentNumber": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "documentDate": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/DateOnly"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "currency": {
+                  "$ref": "#/components/schemas/Currency"
+                },
+                "grossAmount": {
+                  "anyOf": [
+                    {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "status": {
+                  "$ref": "#/components/schemas/ExpenseStatus"
+                }
+              },
+              "required": [
+                "id",
+                "source",
+                "authorName",
+                "documentNumber",
+                "documentDate",
+                "currency",
+                "grossAmount",
+                "status"
+              ]
+            }
+          },
+          "corrections": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "format": "uuid",
+                  "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                },
+                "source": {
+                  "type": "string",
+                  "enum": [
+                    "PERSON",
+                    "MONORISE"
+                  ]
+                },
+                "authorName": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "documentNumber": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "documentDate": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/DateOnly"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "currency": {
+                  "$ref": "#/components/schemas/Currency"
+                },
+                "grossAmount": {
+                  "anyOf": [
+                    {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "status": {
+                  "$ref": "#/components/schemas/ExpenseStatus"
+                }
+              },
+              "required": [
+                "id",
+                "source",
+                "authorName",
+                "documentNumber",
+                "documentDate",
+                "currency",
+                "grossAmount",
+                "status"
+              ]
+            }
+          },
+          "duplicates": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "format": "uuid",
+                  "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                },
+                "source": {
+                  "type": "string",
+                  "enum": [
+                    "PERSON",
+                    "MONORISE"
+                  ]
+                },
+                "authorName": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "documentNumber": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "documentDate": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/DateOnly"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "currency": {
+                  "$ref": "#/components/schemas/Currency"
+                },
+                "grossAmount": {
+                  "anyOf": [
+                    {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "status": {
+                  "$ref": "#/components/schemas/ExpenseStatus"
+                }
+              },
+              "required": [
+                "id",
+                "source",
+                "authorName",
+                "documentNumber",
+                "documentDate",
+                "currency",
+                "grossAmount",
+                "status"
+              ]
+            }
+          },
           "lines": {
             "type": "array",
             "items": {
@@ -6377,6 +6840,7 @@
         },
         "required": [
           "id",
+          "source",
           "accountId",
           "employeeId",
           "authorName",
@@ -6388,6 +6852,9 @@
           "merchantTaxId",
           "documentNumber",
           "documentDate",
+          "ksefNumber",
+          "correction",
+          "possibleDuplicate",
           "description",
           "currency",
           "exchangeRate",
@@ -6419,6 +6886,9 @@
           "canReject",
           "canSettle",
           "canChangeRate",
+          "corrects",
+          "corrections",
+          "duplicates",
           "lines",
           "documents",
           "events",
@@ -6478,12 +6948,12 @@
           },
           "spentAmount": {
             "type": "integer",
-            "minimum": 0,
+            "minimum": -9007199254740991,
             "maximum": 9007199254740991
           },
           "pendingAmount": {
             "type": "integer",
-            "minimum": 0,
+            "minimum": -9007199254740991,
             "maximum": 9007199254740991
           },
           "usedPercent": {
@@ -6495,7 +6965,7 @@
             "anyOf": [
               {
                 "type": "integer",
-                "minimum": 0,
+                "minimum": -9007199254740991,
                 "maximum": 9007199254740991
               },
               {
@@ -6510,7 +6980,7 @@
             "anyOf": [
               {
                 "type": "integer",
-                "minimum": 0,
+                "minimum": -9007199254740991,
                 "maximum": 9007199254740991
               },
               {
@@ -6682,9 +7152,16 @@
             "type": "string"
           },
           "uploadedByAccountId": {
-            "type": "string",
-            "format": "uuid",
-            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid",
+                "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "createdAt": {
             "type": "string"
@@ -6733,9 +7210,16 @@
             "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
           },
           "actorAccountId": {
-            "type": "string",
-            "format": "uuid",
-            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid",
+                "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "actorName": {
             "type": [
@@ -6798,7 +7282,7 @@
           },
           "netAmount": {
             "type": "integer",
-            "minimum": 0,
+            "minimum": -9007199254740991,
             "maximum": 9007199254740991
           },
           "vatRate": {
@@ -6806,19 +7290,19 @@
           },
           "vatAmount": {
             "type": "integer",
-            "minimum": 0,
+            "minimum": -9007199254740991,
             "maximum": 9007199254740991
           },
           "grossAmount": {
             "type": "integer",
-            "exclusiveMinimum": 0,
+            "minimum": -9007199254740991,
             "maximum": 9007199254740991
           },
           "netAmountPln": {
             "anyOf": [
               {
                 "type": "integer",
-                "minimum": 0,
+                "minimum": -9007199254740991,
                 "maximum": 9007199254740991
               },
               {
@@ -6830,7 +7314,7 @@
             "anyOf": [
               {
                 "type": "integer",
-                "minimum": 0,
+                "minimum": -9007199254740991,
                 "maximum": 9007199254740991
               },
               {
@@ -6842,7 +7326,7 @@
             "anyOf": [
               {
                 "type": "integer",
-                "exclusiveMinimum": 0,
+                "minimum": -9007199254740991,
                 "maximum": 9007199254740991
               },
               {
@@ -6911,10 +7395,24 @@
             "format": "uuid",
             "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
           },
-          "accountId": {
+          "source": {
             "type": "string",
-            "format": "uuid",
-            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+            "enum": [
+              "PERSON",
+              "MONORISE"
+            ]
+          },
+          "accountId": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid",
+                "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "employeeId": {
             "anyOf": [
@@ -6998,6 +7496,18 @@
               }
             ]
           },
+          "ksefNumber": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "correction": {
+            "type": "boolean"
+          },
+          "possibleDuplicate": {
+            "type": "boolean"
+          },
           "description": {
             "type": [
               "string",
@@ -7049,7 +7559,7 @@
             "anyOf": [
               {
                 "type": "integer",
-                "minimum": 0,
+                "minimum": -9007199254740991,
                 "maximum": 9007199254740991
               },
               {
@@ -7061,7 +7571,7 @@
             "anyOf": [
               {
                 "type": "integer",
-                "minimum": 0,
+                "minimum": -9007199254740991,
                 "maximum": 9007199254740991
               },
               {
@@ -7073,7 +7583,7 @@
             "anyOf": [
               {
                 "type": "integer",
-                "exclusiveMinimum": 0,
+                "minimum": -9007199254740991,
                 "maximum": 9007199254740991
               },
               {
@@ -7085,7 +7595,7 @@
             "anyOf": [
               {
                 "type": "integer",
-                "minimum": 0,
+                "minimum": -9007199254740991,
                 "maximum": 9007199254740991
               },
               {
@@ -7097,7 +7607,7 @@
             "anyOf": [
               {
                 "type": "integer",
-                "minimum": 0,
+                "minimum": -9007199254740991,
                 "maximum": 9007199254740991
               },
               {
@@ -7109,7 +7619,7 @@
             "anyOf": [
               {
                 "type": "integer",
-                "exclusiveMinimum": 0,
+                "minimum": -9007199254740991,
                 "maximum": 9007199254740991
               },
               {
@@ -7203,6 +7713,7 @@
         },
         "required": [
           "id",
+          "source",
           "accountId",
           "employeeId",
           "authorName",
@@ -7214,6 +7725,9 @@
           "merchantTaxId",
           "documentNumber",
           "documentDate",
+          "ksefNumber",
+          "correction",
+          "possibleDuplicate",
           "description",
           "currency",
           "exchangeRate",
@@ -7968,7 +8482,7 @@
           },
           "netAmount": {
             "type": "integer",
-            "minimum": 0,
+            "minimum": -9007199254740991,
             "maximum": 9007199254740991
           },
           "vatRate": {
@@ -7976,19 +8490,19 @@
           },
           "vatAmount": {
             "type": "integer",
-            "minimum": 0,
+            "minimum": -9007199254740991,
             "maximum": 9007199254740991
           },
           "grossAmount": {
             "type": "integer",
-            "exclusiveMinimum": 0,
+            "minimum": -9007199254740991,
             "maximum": 9007199254740991
           },
           "netAmountPln": {
             "anyOf": [
               {
                 "type": "integer",
-                "minimum": 0,
+                "minimum": -9007199254740991,
                 "maximum": 9007199254740991
               },
               {
@@ -8000,7 +8514,7 @@
             "anyOf": [
               {
                 "type": "integer",
-                "minimum": 0,
+                "minimum": -9007199254740991,
                 "maximum": 9007199254740991
               },
               {
@@ -8012,7 +8526,7 @@
             "anyOf": [
               {
                 "type": "integer",
-                "exclusiveMinimum": 0,
+                "minimum": -9007199254740991,
                 "maximum": 9007199254740991
               },
               {
@@ -8938,6 +9452,17 @@
           }
         }
       },
+      "UpdateCompanySettingsInput": {
+        "type": "object",
+        "properties": {
+          "monoriseInvoices": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "monoriseInvoices"
+        ]
+      },
       "UpdateExpenseCategoryInput": {
         "type": "object",
         "properties": {
@@ -9020,6 +9545,17 @@
             "anyOf": [
               {
                 "$ref": "#/components/schemas/DateOnly"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "ksefNumber": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 60
               },
               {
                 "type": "null"

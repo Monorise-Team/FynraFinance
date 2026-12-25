@@ -21,6 +21,7 @@ const SAMPLE_ME: Me = {
     readExpenses: true,
     approveExpenses: true,
     manageEntries: false,
+    completeInvoices: false,
     readBudgets: false,
     manageBudgets: false,
     readReports: false,

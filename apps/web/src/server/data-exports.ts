@@ -28,6 +28,7 @@ export const EXPORTED_MODELS = [
   "IncomeDocument",
   "Budget",
   "BudgetAlert",
+  "OrganizationSettings",
 ] as const;
 
 /** Tabele, których celowo nie ma w eksporcie, z powodem. */
@@ -41,6 +42,7 @@ export const NOT_EXPORTED_MODELS: Readonly<Record<string, string>> = {
   PersonRemoval: "stan zleceń, które eksportuje Core",
   PersonRemovalFile: "kolejka techniczna usuwania plików po usunięciu danych osoby",
   CompanyRemoval: "znacznik firmy, której dane już usunięto",
+  MonoriseInvoiceImport: "kolejka techniczna; same faktury eksportuje Core",
 };
 
 export interface CollectOptions {

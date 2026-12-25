@@ -41,6 +41,14 @@ export const ExchangeRateSource = {
 export type ExchangeRateSource = (typeof ExchangeRateSource)[keyof typeof ExchangeRateSource]
 
 
+export const ExpenseSource = {
+  PERSON: 'PERSON',
+  MONORISE: 'MONORISE'
+} as const
+
+export type ExpenseSource = (typeof ExpenseSource)[keyof typeof ExpenseSource]
+
+
 export const ExpenseEventType = {
   CREATED: 'CREATED',
   SUBMITTED: 'SUBMITTED',

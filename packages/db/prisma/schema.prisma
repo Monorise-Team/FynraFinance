@@ -98,6 +98,14 @@ enum ExchangeRateSource {
   @@schema("public")
 }
 
+/// Skąd jest wydatek: dodała go osoba albo serwer z faktury za Monorise (ADR-0127).
+enum ExpenseSource {
+  PERSON
+  MONORISE
+
+  @@schema("public")
+}
+
 /// Zdarzenie w historii wydatku.
 enum ExpenseEventType {
   CREATED
@@ -134,47 +142,60 @@ model ExpenseCategory {
 /// Wydatek osoby z firmy: dokument (faktura, paragon) z kategorią, jednostką Core i kwotami w pozycjach.
 /// Szkic może być niepełny; od złożenia wymagane są jednostka, kategoria, kontrahent i data dokumentu.
 /// Dla waluty obcej kurs (NBP albo ręczny) jest wymagany do rozliczenia. Nikt nie akceptuje własnego wydatku.
+/// Faktura za Monorise (`source = MONORISE`, ADR-0127) nie ma autora: tworzy ją tylko serwer, a osoba wybiera
+/// najwyżej jednostkę i kategorię. Danych z faktury i jej pozycji nikt nie zmienia (wyzwalacze w migracji).
 model Expense {
-  id                 String              @id @db.Uuid
-  organizationId     String              @map("organization_id") @db.Uuid
-  /// Autor: konto Monorise (sub z tokenu Core); tylko on tworzy swój wydatek (polityka RLS).
-  accountId          String              @map("account_id") @db.Uuid
+  id                  String              @id @db.Uuid
+  organizationId      String              @map("organization_id") @db.Uuid
+  source              ExpenseSource       @default(PERSON)
+  /// Autor: konto Monorise (sub z tokenu Core); tylko on tworzy swój wydatek (polityka RLS). Puste tylko dla
+  /// faktury za Monorise.
+  accountId           String?             @map("account_id") @db.Uuid
   /// Pracownik w Core, jeśli konto jest z nim powiązane.
-  employeeId         String?             @map("employee_id") @db.Uuid
+  employeeId          String?             @map("employee_id") @db.Uuid
   /// Jednostka Core (np. „Oddział Kraków”), której koszt dotyczy; od niej zależy, kto akceptuje.
-  unitId             String?             @map("unit_id") @db.Uuid
-  categoryId         String?             @map("category_id") @db.Uuid
-  merchantName       String?             @map("merchant_name")
+  unitId              String?             @map("unit_id") @db.Uuid
+  categoryId          String?             @map("category_id") @db.Uuid
+  merchantName        String?             @map("merchant_name")
   /// NIP albo europejski numer VAT kontrahenta (opcjonalnie).
-  merchantTaxId      String?             @map("merchant_tax_id")
-  documentNumber     String?             @map("document_number")
-  documentDate       DateTime?           @map("document_date") @db.Date
-  description        String?
+  merchantTaxId       String?             @map("merchant_tax_id")
+  documentNumber      String?             @map("document_number")
+  documentDate        DateTime?           @map("document_date") @db.Date
+  /// Numer KSeF. W firmie ma go najwyżej jeden wydatek poza szkicami i odrzuconymi (indeks częściowy w migracji).
+  ksefNumber          String?             @map("ksef_number")
+  /// Faktura za Monorise w Core; tylko przy `source = MONORISE`.
+  monoriseInvoiceId   String?             @map("monorise_invoice_id") @db.Uuid
+  /// Korekta faktury za Monorise: kwoty są różnicą i mogą być ujemne.
+  correction          Boolean             @default(false)
+  /// Poprawiane faktury w Core (`monorise_invoice_id` ich wydatków); bez klucza obcego, bo wydatku może nie być.
+  correctedInvoiceIds String[]            @default([]) @map("corrected_invoice_ids") @db.Uuid
+  description         String?
   /// Kod waluty ISO 4217, np. PLN, EUR.
-  currency           String              @default("PLN") @db.Char(3)
+  currency            String              @default("PLN") @db.Char(3)
   /// Kurs: ile złotych za 1 jednostkę waluty; tylko dla waluty obcej.
-  exchangeRate       Decimal?            @map("exchange_rate") @db.Decimal(14, 8)
+  exchangeRate        Decimal?            @map("exchange_rate") @db.Decimal(14, 8)
   /// Dzień, z którego pochodzi kurs (dla NBP: dzień publikacji tabeli).
-  exchangeRateDate   DateTime?           @map("exchange_rate_date") @db.Date
+  exchangeRateDate    DateTime?           @map("exchange_rate_date") @db.Date
   /// Numer tabeli NBP, np. „236/A/NBP/2026”.
-  exchangeRateTable  String?             @map("exchange_rate_table")
-  exchangeRateSource ExchangeRateSource? @map("exchange_rate_source")
-  status             ExpenseStatus       @default(DRAFT)
-  submittedAt        DateTime?           @map("submitted_at") @db.Timestamptz(3)
+  exchangeRateTable   String?             @map("exchange_rate_table")
+  exchangeRateSource  ExchangeRateSource? @map("exchange_rate_source")
+  status              ExpenseStatus       @default(DRAFT)
+  submittedAt         DateTime?           @map("submitted_at") @db.Timestamptz(3)
   /// Kto i kiedy zaakceptował albo odrzucił wydatek.
-  decidedByAccountId String?             @map("decided_by_account_id") @db.Uuid
-  decidedAt          DateTime?           @map("decided_at") @db.Timestamptz(3)
-  rejectionReason    String?             @map("rejection_reason")
-  settledByAccountId String?             @map("settled_by_account_id") @db.Uuid
-  settledAt          DateTime?           @map("settled_at") @db.Timestamptz(3)
-  createdAt          DateTime            @default(now()) @map("created_at") @db.Timestamptz(3)
-  updatedAt          DateTime            @updatedAt @map("updated_at") @db.Timestamptz(3)
-  category           ExpenseCategory?    @relation(fields: [organizationId, categoryId], references: [organizationId, id], onDelete: Restrict)
-  lines              ExpenseLine[]
-  documents          ExpenseDocument[]
-  events             ExpenseEvent[]
+  decidedByAccountId  String?             @map("decided_by_account_id") @db.Uuid
+  decidedAt           DateTime?           @map("decided_at") @db.Timestamptz(3)
+  rejectionReason     String?             @map("rejection_reason")
+  settledByAccountId  String?             @map("settled_by_account_id") @db.Uuid
+  settledAt           DateTime?           @map("settled_at") @db.Timestamptz(3)
+  createdAt           DateTime            @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt           DateTime            @updatedAt @map("updated_at") @db.Timestamptz(3)
+  category            ExpenseCategory?    @relation(fields: [organizationId, categoryId], references: [organizationId, id], onDelete: Restrict)
+  lines               ExpenseLine[]
+  documents           ExpenseDocument[]
+  events              ExpenseEvent[]
 
   @@unique([organizationId, id])
+  @@unique([organizationId, monoriseInvoiceId])
   @@index([organizationId, accountId, createdAt, id])
   @@index([organizationId, status, documentDate])
   @@index([organizationId, unitId, documentDate])
@@ -184,7 +205,7 @@ model Expense {
 }
 
 /// Pozycja wydatku: netto, VAT i brutto w walucie dokumentu oraz w złotych (po kursie, gdy jest znany).
-/// Na start jedna pozycja na wydatek; tabela pozwala dodać więcej (np. różne stawki VAT na jednej fakturze).
+/// Wydatek osoby ma jedną pozycję, a faktura za Monorise jedną na każdą stawkę VAT.
 model ExpenseLine {
   id             String   @id @db.Uuid
   organizationId String   @map("organization_id") @db.Uuid
@@ -223,7 +244,8 @@ model ExpenseDocument {
   /// SHA-256 pliku (hex), do ETag i kontroli spójności.
   sha256              String
   storageKey          String   @unique @map("storage_key")
-  uploadedByAccountId String   @map("uploaded_by_account_id") @db.Uuid
+  /// Puste tylko dla PDF faktury za Monorise, który dodał serwer.
+  uploadedByAccountId String?  @map("uploaded_by_account_id") @db.Uuid
   createdAt           DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
   expense             Expense  @relation(fields: [organizationId, expenseId], references: [organizationId, id], onDelete: Cascade)
 
@@ -233,12 +255,13 @@ model ExpenseDocument {
   @@schema("public")
 }
 
-/// Historia wydatku: kto, kiedy i co zrobił. Tylko dopisywanie, zawsze w imieniu zalogowanej osoby.
+/// Historia wydatku: kto, kiedy i co zrobił. Tylko dopisywanie, zawsze w imieniu zalogowanej osoby; bez osoby są
+/// tylko wpisy serwera o fakturze za Monorise.
 model ExpenseEvent {
   id             String           @id @db.Uuid
   organizationId String           @map("organization_id") @db.Uuid
   expenseId      String           @map("expense_id") @db.Uuid
-  actorAccountId String           @map("actor_account_id") @db.Uuid
+  actorAccountId String?          @map("actor_account_id") @db.Uuid
   type           ExpenseEventType
   /// Np. powód odrzucenia albo poprzedni i nowy kurs.
   note           String?
@@ -490,5 +513,34 @@ model CompanyRemoval {
   createdAt      DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
 
   @@map("company_removals")
+  @@schema("public")
+}
+
+// ── Faktury za Monorise jako wydatki (K-20, ADR-0127) ───────────────────────────────────────────────
+
+/// Ustawienia firmy w FynraFinance. Bez wiersza obowiązują wartości domyślne.
+model OrganizationSettings {
+  organizationId          String   @id @map("organization_id") @db.Uuid
+  /// Czy faktury za Monorise mają same stawać się wydatkami.
+  monoriseInvoicesEnabled Boolean  @default(true) @map("monorise_invoices_enabled")
+  createdAt               DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt               DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  @@map("organization_settings")
+  @@schema("public")
+}
+
+/// Kolejka faktur za Monorise do pobrania z Core: tylko identyfikatory i daty, bez RLS. Dopisuje ją odbiorca
+/// zdarzeń, a wiersz znika razem z zapisaniem wydatku, więc awaria Core albo magazynu nie gubi faktury.
+model MonoriseInvoiceImport {
+  invoiceId      String   @id @map("invoice_id") @db.Uuid
+  organizationId String   @map("organization_id") @db.Uuid
+  attempts       Int      @default(0)
+  nextAttemptAt  DateTime @default(now()) @map("next_attempt_at") @db.Timestamptz(3)
+  createdAt      DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  @@index([nextAttemptAt])
+  @@index([organizationId])
+  @@map("monorise_invoice_imports")
   @@schema("public")
 }

@@ -70,7 +70,9 @@ export const ModelName = {
   DocumentOrganization: 'DocumentOrganization',
   PersonRemoval: 'PersonRemoval',
   PersonRemovalFile: 'PersonRemovalFile',
-  CompanyRemoval: 'CompanyRemoval'
+  CompanyRemoval: 'CompanyRemoval',
+  OrganizationSettings: 'OrganizationSettings',
+  MonoriseInvoiceImport: 'MonoriseInvoiceImport'
 } as const
 
 export type ModelName = (typeof ModelName)[keyof typeof ModelName]
@@ -136,6 +138,7 @@ export type ExpenseCategoryScalarFieldEnum = (typeof ExpenseCategoryScalarFieldE
 export const ExpenseScalarFieldEnum = {
   id: 'id',
   organizationId: 'organizationId',
+  source: 'source',
   accountId: 'accountId',
   employeeId: 'employeeId',
   unitId: 'unitId',
@@ -144,6 +147,10 @@ export const ExpenseScalarFieldEnum = {
   merchantTaxId: 'merchantTaxId',
   documentNumber: 'documentNumber',
   documentDate: 'documentDate',
+  ksefNumber: 'ksefNumber',
+  monoriseInvoiceId: 'monoriseInvoiceId',
+  correction: 'correction',
+  correctedInvoiceIds: 'correctedInvoiceIds',
   description: 'description',
   currency: 'currency',
   exchangeRate: 'exchangeRate',
@@ -381,6 +388,27 @@ export const CompanyRemovalScalarFieldEnum = {
 } as const
 
 export type CompanyRemovalScalarFieldEnum = (typeof CompanyRemovalScalarFieldEnum)[keyof typeof CompanyRemovalScalarFieldEnum]
+
+
+export const OrganizationSettingsScalarFieldEnum = {
+  organizationId: 'organizationId',
+  monoriseInvoicesEnabled: 'monoriseInvoicesEnabled',
+  createdAt: 'createdAt',
+  updatedAt: 'updatedAt'
+} as const
+
+export type OrganizationSettingsScalarFieldEnum = (typeof OrganizationSettingsScalarFieldEnum)[keyof typeof OrganizationSettingsScalarFieldEnum]
+
+
+export const MonoriseInvoiceImportScalarFieldEnum = {
+  invoiceId: 'invoiceId',
+  organizationId: 'organizationId',
+  attempts: 'attempts',
+  nextAttemptAt: 'nextAttemptAt',
+  createdAt: 'createdAt'
+} as const
+
+export type MonoriseInvoiceImportScalarFieldEnum = (typeof MonoriseInvoiceImportScalarFieldEnum)[keyof typeof MonoriseInvoiceImportScalarFieldEnum]
 
 
 export const SortOrder = {

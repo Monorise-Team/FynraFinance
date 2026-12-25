@@ -198,6 +198,7 @@ describe("collectCompanyData na atrapach", () => {
       incomeDocument: makeTable("incomeDocument"),
       budget: makeTable("budget"),
       budgetAlert: makeTable("budgetAlert"),
+      organizationSettings: makeTable("organizationSettings"),
     };
     const db = {
       $transaction: async <R>(fn: (client: typeof tx) => Promise<R>) => fn(tx),
@@ -549,7 +550,7 @@ describe("collectCompanyData na atrapach", () => {
     } as unknown as CollectOptions["core"];
   }
 
-  it("oddaje 11 tabel, dokładne kwoty, zamaskowane nazwisko, pliki i ukrywa storageKey", async () => {
+  it("oddaje 12 tabel, dokładne kwoty, zamaskowane nazwisko, pliki i ukrywa storageKey", async () => {
     const fixture = sampleFixtures();
     const { db, executeRaw } = makeMockDb(fixture.rows);
     const { tables, files, folders } = await runCollect(
@@ -576,6 +577,7 @@ describe("collectCompanyData na atrapach", () => {
       "dokumenty-przychodow",
       "budzety",
       "ostrzezenia-budzetow",
+      "ustawienia-firmy",
     ]);
     expect(executeRaw).toHaveBeenCalled();
 

@@ -4,6 +4,7 @@ import type {
   ExchangeRateSource,
   ExpenseCategory,
   ExpenseEventType,
+  ExpenseSource,
   ExpenseStatus,
   PaginatedResult,
   VatRate,
@@ -34,13 +35,13 @@ export interface ExpenseDocumentRecord {
   readonly sizeBytes: number;
   readonly sha256: string;
   readonly storageKey: string;
-  readonly uploadedByAccountId: string;
+  readonly uploadedByAccountId: string | null;
   readonly createdAt: string;
 }
 
 export interface ExpenseEventRecord {
   readonly id: string;
-  readonly actorAccountId: string;
+  readonly actorAccountId: string | null;
   readonly type: ExpenseEventType;
   readonly note: string | null;
   readonly createdAt: string;
@@ -48,7 +49,8 @@ export interface ExpenseEventRecord {
 
 export interface ExpenseListRecord {
   readonly id: string;
-  readonly accountId: string;
+  readonly source: ExpenseSource;
+  readonly accountId: string | null;
   readonly employeeId: string | null;
   readonly unitId: string | null;
   readonly categoryId: string | null;
@@ -58,6 +60,9 @@ export interface ExpenseListRecord {
   readonly merchantTaxId: string | null;
   readonly documentNumber: string | null;
   readonly documentDate: string | null;
+  readonly ksefNumber: string | null;
+  readonly correction: boolean;
+  readonly possibleDuplicate: boolean;
   readonly description: string | null;
   readonly currency: Currency;
   readonly exchangeRate: string | null;
@@ -77,7 +82,23 @@ export interface ExpenseListRecord {
   readonly documentsCount: number;
 }
 
+/** Powiązany wydatek razem z polami, po których serwis sprawdza, czy osoba może go zobaczyć. */
+export interface RelatedExpenseRecord {
+  readonly id: string;
+  readonly source: ExpenseSource;
+  readonly accountId: string | null;
+  readonly unitId: string | null;
+  readonly status: ExpenseStatus;
+  readonly documentNumber: string | null;
+  readonly documentDate: string | null;
+  readonly currency: Currency;
+  readonly grossAmount: number | null;
+}
+
 export interface ExpenseDetailRecord extends ExpenseListRecord {
+  readonly corrects: readonly RelatedExpenseRecord[];
+  readonly corrections: readonly RelatedExpenseRecord[];
+  readonly duplicates: readonly RelatedExpenseRecord[];
   readonly documents: readonly ExpenseDocumentRecord[];
   readonly events: readonly ExpenseEventRecord[];
 }
@@ -85,6 +106,10 @@ export interface ExpenseDetailRecord extends ExpenseListRecord {
 export interface ListExpensesStoreParams {
   readonly scope: "mine" | "all";
   readonly readableScope: ExpenseUnitScope;
+  /** Czy osoba uzupełnia faktury za Monorise, więc widzi je także przed złożeniem (ADR-0127). */
+  readonly completesInvoices: boolean;
+  /** Tylko faktury za Monorise do uzupełnienia. */
+  readonly toComplete?: boolean;
   readonly status?: ExpenseStatus;
   readonly unitIds?: readonly string[];
   readonly categoryId?: string;
@@ -113,6 +138,7 @@ export interface CreateExpenseStoreInput {
   readonly merchantTaxId: string | null;
   readonly documentNumber: string | null;
   readonly documentDate: Date | null;
+  readonly ksefNumber: string | null;
   readonly description: string | null;
   readonly currency: Currency;
   readonly line: StoreLineInput | null;
@@ -126,6 +152,7 @@ export interface UpdateExpenseStoreInput {
   readonly merchantTaxId?: string | null;
   readonly documentNumber?: string | null;
   readonly documentDate?: Date | null;
+  readonly ksefNumber?: string | null;
   readonly description?: string | null;
   readonly currency?: Currency;
   readonly clearExchangeRate: boolean;
@@ -186,6 +213,8 @@ export interface ExpensesStore {
   deleteCategory(caller: Caller, categoryId: string): Promise<boolean>;
 
   listExpenses(caller: Caller, params: ListExpensesStoreParams): Promise<PaginatedResult<ExpenseListRecord>>;
+  /** Faktury za Monorise w stanie szkicu bez jednostki albo kategorii, od najstarszej. */
+  listIncompleteInvoices(caller: Caller): Promise<ExpenseDetailRecord[]>;
   findExpenseById(caller: Caller, expenseId: string): Promise<ExpenseDetailRecord | null>;
   createExpense(caller: Caller, input: CreateExpenseStoreInput): Promise<ExpenseDetailRecord>;
   updateExpense(caller: Caller, expenseId: string, input: UpdateExpenseStoreInput): Promise<ExpenseDetailRecord | null>;

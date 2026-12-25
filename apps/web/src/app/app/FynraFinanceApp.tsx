@@ -5,7 +5,6 @@ import {
   createClient,
   type Budget,
   type Expense,
-  type ExpenseStatus,
   type FynraFinanceClient,
   type Income,
   type Me,
@@ -19,11 +18,12 @@ import { BudgetEditorDialog } from "./components/BudgetEditorDialog";
 import { BudgetsView } from "./components/BudgetsView";
 import { ExpenseDetailDialog } from "./components/ExpenseDetailDialog";
 import { ExpenseEditorDialog } from "./components/ExpenseEditorDialog";
-import { ExpensesView, MyExpensesView } from "./components/ExpenseViews";
+import { ExpensesView, MyExpensesView, type ExpensesFilter } from "./components/ExpenseViews";
 import { IncomeDetailDialog } from "./components/IncomeDetailDialog";
 import { IncomeEditorDialog } from "./components/IncomeEditorDialog";
 import { IncomesView } from "./components/IncomesView";
 import { InboxView } from "./components/InboxView";
+import { InvoiceCompletionDialog } from "./components/InvoiceCompletionDialog";
 import { ReportsView } from "./components/ReportsView";
 import { SettingsView } from "./components/SettingsView";
 import { useLoad } from "./components/use-load";
@@ -303,7 +303,7 @@ function SignedInApp({
   const [budgetYear, setBudgetYear] = useState(() => currentYearInPoland());
   const [exportOpen, setExportOpen] = useState(false);
   const [unreadCount, setUnreadCount] = useState(0);
-  const [expensesPreset, setExpensesPreset] = useState<{ key: number; status: ExpenseStatus | "" }>(() => ({
+  const [expensesPreset, setExpensesPreset] = useState<{ key: number; status: ExpensesFilter }>(() => ({
     key: 0,
     status: capabilities.approveExpenses ? "SUBMITTED" : "",
   }));
@@ -415,10 +415,14 @@ function SignedInApp({
     [toast],
   );
 
-  const openApprovals = useCallback(() => {
-    setExpensesPreset((previous) => ({ key: previous.key + 1, status: "SUBMITTED" }));
-    onNavigate("expenses");
-  }, [onNavigate]);
+  const openExpenses = useCallback(
+    (status: ExpensesFilter) => {
+      setExpensesPreset((previous) => ({ key: previous.key + 1, status }));
+      onNavigate("expenses");
+    },
+    [onNavigate],
+  );
+  const openApprovals = useCallback(() => openExpenses("SUBMITTED"), [openExpenses]);
 
   const handleSaved = useCallback(
     (expense: Expense, submitted: boolean) => {
@@ -559,6 +563,7 @@ function SignedInApp({
         version={dataVersion}
         onAdd={openAddExpense}
         onOpen={setDetailId}
+        onShowInvoices={() => openExpenses("TO_COMPLETE")}
       />
     );
   }
@@ -608,9 +613,23 @@ function SignedInApp({
             setDetailId(null);
             setEditor({ expense });
           }}
+          onOpenExpense={setDetailId}
         />
       ) : null}
-      {editor ? (
+      {editor?.expense?.source === "MONORISE" ? (
+        <InvoiceCompletionDialog
+          key={editor.expense.id}
+          client={client}
+          expense={editor.expense}
+          units={unitList}
+          categories={categoryList}
+          onClose={() => {
+            setEditor(null);
+            refreshData();
+          }}
+          onSaved={(expense) => handleSaved(expense, true)}
+        />
+      ) : editor ? (
         <ExpenseEditorDialog
           key={editor.expense?.id ?? "new"}
           client={client}

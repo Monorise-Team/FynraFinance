@@ -8,6 +8,7 @@ import type { Caller } from "./auth";
 import { config } from "./config";
 import {
   CORE_DATA_REQUESTS_WRITE_SCOPE,
+  CORE_INVOICES_READ_SCOPE,
   CORE_MACHINE_SCOPES,
   CORE_USAGE_REPORT_SCOPE,
   createMachineTokenProvider,
@@ -36,6 +37,21 @@ const dataRequestsTokenProvider = createMachineTokenProvider({
   getConfig: getMachineConfig,
   scope: CORE_DATA_REQUESTS_WRITE_SCOPE,
 });
+
+/** Osobny token z samym `core:invoices.read` do pobierania faktur za Monorise (ADR-0127). */
+const invoicesTokenProvider = createMachineTokenProvider({
+  getConfig: getMachineConfig,
+  scope: CORE_INVOICES_READ_SCOPE,
+});
+
+/** Klient Core do pobierania faktur za Monorise (`getProductInvoice`, ADR-0127). Fakturę ponawia kolejka. */
+export function getInvoicesCoreClient(): CoreClient {
+  return createCoreClient({
+    baseUrl: config.coreApiUrl,
+    getAccessToken: () => invoicesTokenProvider.getAccessToken(),
+    retry: coreRetryOption,
+  });
+}
 
 /** Klient Core do raportów zużycia miejsca na pliki (`reportProductUsage`, ADR-0121). */
 export function getUsageCoreClient(): CoreClient {
@@ -106,6 +122,7 @@ export function resetMachineCoreTokenCache(): void {
   machineTokenProvider.clear();
   usageTokenProvider.clear();
   dataRequestsTokenProvider.clear();
+  invoicesTokenProvider.clear();
 }
 
 /**

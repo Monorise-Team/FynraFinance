@@ -3,6 +3,9 @@ import {
   coreEvents,
   createEventConsumer,
   createEventFeedPoller,
+  defineEventCatalog,
+  hirahrEvents,
+  kivotasksEvents,
   type EventConsumer,
   type EventEnvelope,
   type EventFeedPoller,
@@ -19,6 +22,7 @@ import { invalidateDirectoryCache } from "./core-directory";
 import { shouldSkipCompany, wakeDataDeletions } from "./data-deletions";
 import { wakeDataExports } from "./data-exports";
 import { getDb } from "./db";
+import { saveKivotasksProject, saveLaborCostMonthPart, type LaborCostEventTx } from "./labor-cost-events";
 import { enqueueMonoriseInvoice } from "./monorise-invoices";
 import { invalidatePermissionCache } from "./permissions";
 import { removePersonInTx } from "./person-removals";
@@ -58,7 +62,21 @@ export interface CreateCoreEventPollerOptions {
   onError?: (error: unknown) => void;
 }
 
-type FynraFinanceEventHandlers = EventHandlers<typeof coreEvents.definitions, EventFeedTx>;
+/** Zdarzenia Core oraz produktów, z których korzysta raport kosztów pracy (ADR-0128). */
+const FYNRAFINANCE_FEED_CATALOG = defineEventCatalog([
+  ...coreEvents.definitions,
+  ...kivotasksEvents.definitions,
+  ...hirahrEvents.definitions,
+]);
+
+type FynraFinanceEventHandlers = EventHandlers<typeof FYNRAFINANCE_FEED_CATALOG.definitions, EventFeedTx>;
+
+function requireRawTx(tx: EventFeedTx): LaborCostEventTx {
+  if (!tx.$executeRaw || !tx.$queryRaw) {
+    throw new Error("Klient transakcji kanału zdarzeń nie udostępnia zapytań SQL");
+  }
+  return { $executeRaw: tx.$executeRaw.bind(tx), $queryRaw: tx.$queryRaw.bind(tx) };
+}
 
 /** Spóźnione zdarzenie nie może odtworzyć danych firmy, które usunięto po końcu umowy (K-26, ADR-0120). */
 function skipRemovedCompanies(handlers: FynraFinanceEventHandlers): FynraFinanceEventHandlers {
@@ -88,14 +106,16 @@ function forgetUnits(organizationId: string | null): void {
  * - `organization.data_export.requested` i `organization.data_deletion.requested` (K-26, ADR-0120): tylko budzą pętlę,
  *   która odbiera zlecenie z Core,
  * - `organization.unit.*`: zapomina jednostki i uprawnienia firmy, żeby nową jednostkę dało się od razu wybrać,
- * - `billing.invoice.created` (K-20, ADR-0127): dopisuje fakturę za Monorise do kolejki, z której robi się wydatek.
+ * - `billing.invoice.created` (K-20, ADR-0127): dopisuje fakturę za Monorise do kolejki, z której robi się wydatek,
+ * - `kivotasks.project.changed` (K-19, ADR-0128): zapisuje nazwę i stan projektu,
+ * - `hirahr.labor_cost.month_published` (K-19, ADR-0128): zapisuje sumy kosztów pracy za miesiąc.
  *
  * Zdarzenia firmy, której dane usunięto po końcu umowy, są pomijane (`skipRemovedCompanies`).
  */
 export function createCoreEventConsumer(db: EventFeedDb): EventConsumer {
-  return createEventConsumer<EventFeedTx, typeof coreEvents.definitions>({
+  return createEventConsumer<EventFeedTx, typeof FYNRAFINANCE_FEED_CATALOG.definitions>({
     consumer: CORE_EVENT_CONSUMER_NAME,
-    catalog: coreEvents,
+    catalog: FYNRAFINANCE_FEED_CATALOG,
     transaction: (work) => db.$transaction(work),
     processed: {
       isProcessed: async (tx, consumer, eventId) =>
@@ -132,18 +152,12 @@ export function createCoreEventConsumer(db: EventFeedDb): EventConsumer {
       },
       "organization.employee.anonymized": async (event, { tx }) => {
         if (!event.organizationId || event.source !== "core" || event.resourceType !== "employee") return;
-        if (!tx.$executeRaw || !tx.$queryRaw) {
-          throw new Error("Klient transakcji kanału zdarzeń nie pozwala usunąć danych osoby");
-        }
-        await removePersonInTx(
-          { $executeRaw: tx.$executeRaw.bind(tx), $queryRaw: tx.$queryRaw.bind(tx) },
-          {
-            requestId: event.data.requestId,
-            organizationId: event.organizationId,
-            employeeId: event.resourceId,
-            accountId: event.data.accountId,
-          },
-        );
+        await removePersonInTx(requireRawTx(tx), {
+          requestId: event.data.requestId,
+          organizationId: event.organizationId,
+          employeeId: event.resourceId,
+          accountId: event.data.accountId,
+        });
         invalidateDirectoryCache(event.organizationId);
         if (event.data.accountId) {
           invalidatePermissionCache({
@@ -152,6 +166,8 @@ export function createCoreEventConsumer(db: EventFeedDb): EventConsumer {
           });
         }
       },
+      "kivotasks.project.changed": (event, { tx }) => saveKivotasksProject(requireRawTx(tx), event),
+      "hirahr.labor_cost.month_published": (event, { tx }) => saveLaborCostMonthPart(requireRawTx(tx), event),
     }),
   });
 }

@@ -188,6 +188,7 @@ describe("odporność serwera FynraFinance na krótkie awarie MonoriseCore", () 
           readBudgets: boolean;
           manageBudgets: boolean;
           readReports: boolean;
+          readLaborCosts: boolean;
           manageSettings: boolean;
         };
       };
@@ -205,6 +206,7 @@ describe("odporność serwera FynraFinance na krótkie awarie MonoriseCore", () 
       readBudgets: false,
       manageBudgets: false,
       readReports: false,
+      readLaborCosts: false,
       manageSettings: false,
     });
     expect(fakeCore.calls("permissionSnapshot")).toBe(2);

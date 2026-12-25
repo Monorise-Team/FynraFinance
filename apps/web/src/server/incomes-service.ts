@@ -52,6 +52,7 @@ import { scopeCoversUnit, type ExpenseUnitScope } from "./expenses-access";
 import { putObject } from "./file-storage";
 import { fetchNbpRateForDocument } from "./nbp-rates";
 import { assertOrganizationWidePermission, assertProductAccess, getPermissionSnapshot } from "./permissions";
+import { assertSelectableProject, PROJECT_SELECT, toProjectRef, visibleProject } from "./projects-service";
 import { checkStorage, claimStorage, reportStorageChange } from "./storage-limit";
 
 export const INCOME_NOT_FOUND_MESSAGE = "Nie znaleziono przychodu";
@@ -119,6 +120,7 @@ function toBigIntOrNull(value: number | null): bigint | null {
 
 const INCOME_DETAIL_INCLUDE = {
   category: { select: { name: true } },
+  project: { select: PROJECT_SELECT },
   lines: { orderBy: { position: "asc" } },
   documents: { orderBy: [{ createdAt: "asc" }, { id: "asc" }] },
 } satisfies Prisma.IncomeInclude;
@@ -224,7 +226,10 @@ function accountName(accountId: string, context: IncomeViewContext): string | nu
   return null;
 }
 
-function toIncomeListItem(row: Omit<IncomeRow, "documents"> & { documentsCount: number }, context: IncomeViewContext) {
+function toIncomeListItem(
+  row: Omit<IncomeRow, "project" | "documents"> & { documentsCount: number },
+  context: IncomeViewContext,
+) {
   const lines = row.lines.map(lineFromRow);
   const totals = sumLines(lines);
   const canManage = canManageIncomeUnit(context.snapshot, row.unitId);
@@ -264,6 +269,7 @@ function toIncomeDto(row: IncomeRow, context: IncomeViewContext): Income {
   const { item, lines } = toIncomeListItem({ ...row, documentsCount: row.documents.length }, context);
   return {
     ...item,
+    project: visibleProject(context.snapshot, row.unitId, toProjectRef(row.project)),
     retainUntil: documentRetentionUntil(item.documentDate) ?? item.documentDate,
     lines: lines.map((line) => ({ ...line })),
     documents: row.documents.map(toDocumentDto),
@@ -578,6 +584,7 @@ export async function createIncome(caller: Caller, raw: unknown): Promise<Income
   const row = await withUser(getDb(), caller, async (tx) => {
     await ensureDefaultIncomeCategories(tx, caller.organizationId);
     await assertActiveIncomeCategory(tx, input.categoryId);
+    if (input.projectId) await assertSelectableProject(tx, input.projectId);
     const incomeId = uuidv7();
     return tx.income.create({
       data: {
@@ -585,6 +592,7 @@ export async function createIncome(caller: Caller, raw: unknown): Promise<Income
         organizationId: caller.organizationId,
         unitId: input.unitId,
         categoryId: input.categoryId,
+        projectId: input.projectId ?? null,
         customerName: input.customerName,
         customerTaxId,
         documentNumber: normalizeOptionalText(input.documentNumber),
@@ -644,11 +652,14 @@ export async function updateIncome(caller: Caller, incomeId: string, raw: unknow
     if (input.categoryId !== undefined && input.categoryId !== row.categoryId) {
       await assertActiveIncomeCategory(tx, input.categoryId);
     }
+    // Projekt zarchiwizowany w KivoTasks może zostać przy przychodzie, ale nie da się go wybrać na nowo
+    if (input.projectId && input.projectId !== row.projectId) await assertSelectableProject(tx, input.projectId);
     const result = await tx.income.updateMany({
       where: { id: incomeId, updatedAt: row.updatedAt },
       data: {
         ...(input.unitId !== undefined ? { unitId: input.unitId } : {}),
         ...(input.categoryId !== undefined ? { categoryId: input.categoryId } : {}),
+        ...(input.projectId !== undefined ? { projectId: input.projectId } : {}),
         ...(input.customerName !== undefined ? { customerName: input.customerName } : {}),
         ...(customerTaxId !== undefined ? { customerTaxId } : {}),
         ...(input.documentNumber !== undefined ? { documentNumber: normalizeOptionalText(input.documentNumber) } : {}),

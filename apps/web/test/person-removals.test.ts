@@ -231,7 +231,7 @@ describe("event-feed: organization.employee.anonymized", () => {
       resourceVersion: 1,
       data: { requestId: uuidv7(), accountId: uuidv7() },
     });
-    await expect(consumer.handle(event)).rejects.toThrow("nie pozwala usunąć danych osoby");
+    await expect(consumer.handle(event)).rejects.toThrow("nie udostępnia zapytań SQL");
   });
 
   it("ignoruje zdarzenie z nieoczekiwanym source lub resourceType", async () => {

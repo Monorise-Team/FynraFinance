@@ -10,6 +10,7 @@ import {
   markCompanyRemoved,
   Prisma,
   withCompanyRemoval,
+  withOrganizationSystem,
   withUser,
   type Tx,
 } from "@fynrafinance/db";
@@ -120,6 +121,19 @@ async function addRecords(person: Person, decider: Person, unitId: string): Prom
   memoryObjects.set(incomeDocKey, PDF_BYTES);
   memoryObjects.set(orphanKey, PDF_BYTES);
 
+  // Projekt jest przy wydatku i przychodzie, więc usuwanie musi zachować kolejność
+  const projectId = uuidv7();
+  await withOrganizationSystem(db, organizationId, async (tx) => {
+    await tx.kivotasksProject.create({
+      data: { organizationId, projectId, name: "Nowy magazyn", status: "STARTED", archived: false, resourceVersion: 1 },
+    });
+    const month = { organizationId, month: "2026-11", revision: 1 };
+    await tx.laborCostPart.create({ data: { ...month, revision: 2, part: 1, data: {} } });
+    await tx.laborCostMonth.create({
+      data: { ...month, currency: "PLN", amount: 1n, employeeCount: 3, missingCount: 0, units: [], projects: [] },
+    });
+  });
+
   await withUser(db, person, async (tx) => {
     await ensureDefaultExpenseCategories(tx, organizationId);
     await ensureDefaultIncomeCategories(tx, organizationId);
@@ -136,6 +150,7 @@ async function addRecords(person: Person, decider: Person, unitId: string): Prom
         employeeId,
         unitId,
         categoryId: expenseCategory.id,
+        projectId,
         merchantName: "Hotel Gdańsk",
         documentNumber: "FV/10/2026",
         documentDate: new Date("2026-11-27T00:00:00.000Z"),
@@ -190,6 +205,7 @@ async function addRecords(person: Person, decider: Person, unitId: string): Prom
         organizationId,
         unitId,
         categoryId: incomeCategory.id,
+        projectId,
         customerName: "Klient Sp. z o.o.",
         documentNumber: "FS/1/2026",
         documentDate: new Date("2026-11-20T00:00:00.000Z"),
@@ -334,6 +350,9 @@ async function betaRows() {
     budgetAlerts: await tx.budgetAlert.count(),
     inboxItems: await tx.inboxItem.count(),
     organizationSettings: await tx.organizationSettings.count(),
+    kivotasksProjects: await tx.kivotasksProject.count(),
+    laborCostParts: await tx.laborCostPart.count(),
+    laborCostMonths: await tx.laborCostMonth.count(),
   }));
   return {
     ...rls,

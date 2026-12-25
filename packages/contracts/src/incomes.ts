@@ -14,6 +14,7 @@ import {
   YearMonth,
 } from "./expenses.js";
 import { PageCursor, PageLimit } from "./pagination.js";
+import { ProjectRef } from "./projects.js";
 
 const CATEGORY_NAME = z
   .string()
@@ -121,6 +122,8 @@ export const IncomeList = z.array(IncomeListItem);
 export type IncomeList = z.infer<typeof IncomeList>;
 
 export const Income = IncomeListItem.extend({
+  /** Projekt z KivoTasks; `null` także wtedy, gdy zalogowana osoba nie może zobaczyć projektu (ADR-0128). */
+  project: ProjectRef.nullable(),
   lines: z.array(IncomeLine),
   documents: z.array(IncomeDocument),
   /** Ostatni dzień przechowywania dokumentów (31 grudnia szóstego roku po roku dokumentu). */
@@ -144,6 +147,7 @@ const INCOME_LINES = z
 export const CreateIncomeInput = z.object({
   unitId: z.uuid(),
   categoryId: z.uuid(),
+  projectId: z.uuid().nullable().optional(),
   customerName: CUSTOMER_NAME,
   customerTaxId: CUSTOMER_TAX_ID.optional(),
   documentNumber: DOCUMENT_NUMBER.optional(),
@@ -158,6 +162,8 @@ export const UpdateIncomeInput = z
   .object({
     unitId: z.uuid().optional(),
     categoryId: z.uuid().optional(),
+    /** Projekt z KivoTasks; `null` usuwa przypisanie. */
+    projectId: z.uuid().nullable().optional(),
     customerName: CUSTOMER_NAME.optional(),
     customerTaxId: CUSTOMER_TAX_ID.optional(),
     documentNumber: DOCUMENT_NUMBER.optional(),

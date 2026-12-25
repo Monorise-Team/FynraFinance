@@ -41,7 +41,7 @@ const CoreRegisterRoleTemplatesRequest = z
 describe("manifest uprawnień FynraFinance", () => {
   it("spełnia schemat manifestu z @monorise-team/permissions", () => {
     const parsed = permissionManifestSchema.parse(FYNRAFINANCE_PERMISSION_MANIFEST);
-    expect(parsed).toHaveLength(8);
+    expect(parsed).toHaveLength(9);
     expect(FYNRAFINANCE_PERMISSIONS.product).toBe("fynrafinance");
   });
 
@@ -54,9 +54,13 @@ describe("manifest uprawnień FynraFinance", () => {
       "fynrafinance.budgets.read",
       "fynrafinance.budgets.manage",
       "fynrafinance.reports.read",
+      "fynrafinance.labor_costs.read",
       "fynrafinance.settings.manage",
     ]);
-    expect(FYNRAFINANCE_ORGANIZATION_ONLY_PERMISSIONS).toEqual(["fynrafinance.settings.manage"]);
+    expect(FYNRAFINANCE_ORGANIZATION_ONLY_PERMISSIONS).toEqual([
+      "fynrafinance.labor_costs.read",
+      "fynrafinance.settings.manage",
+    ]);
     for (const entry of FYNRAFINANCE_PERMISSION_MANIFEST) {
       expect(entry.key.startsWith("fynrafinance.")).toBe(true);
       expect(entry.description.length).toBeGreaterThan(10);
@@ -65,7 +69,7 @@ describe("manifest uprawnień FynraFinance", () => {
 
   it("oznacza uprawnienia, które wymagają drugiego składnika logowania (ADR-0117)", () => {
     const mfa = FYNRAFINANCE_PERMISSION_MANIFEST.filter((entry) => entry.mfa === true).map((entry) => entry.key);
-    expect(mfa).toEqual(["fynrafinance.settings.manage"]);
+    expect(mfa).toEqual(["fynrafinance.labor_costs.read", "fynrafinance.settings.manage"]);
     for (const entry of FYNRAFINANCE_PERMISSION_MANIFEST) {
       if (!mfa.includes(entry.key)) expect(entry).not.toHaveProperty("mfa");
     }
@@ -120,12 +124,13 @@ describe("gotowe role (szablony) FynraFinance", () => {
       FYNRAFINANCE_PERMISSION_MANIFEST.map((entry) => entry.key).sort(),
     );
 
-    // Pracownik i Kierownik nie rozliczają, nie ustawiają budżetów i nie zmieniają ustawień
+    // Pracownik i Kierownik nie rozliczają, nie ustawiają budżetów, nie widzą kosztów pracy i nie zmieniają ustawień
     for (const key of ["fynrafinance.employee", "fynrafinance.manager"]) {
       const permissions: readonly string[] = byKey.get(key)?.permissions ?? [];
       for (const forbidden of [
         "fynrafinance.entries.manage",
         "fynrafinance.budgets.manage",
+        "fynrafinance.labor_costs.read",
         "fynrafinance.settings.manage",
       ]) {
         expect(permissions).not.toContain(forbidden);
@@ -152,6 +157,7 @@ describe("schematy kopert API i profilu Me", () => {
         readBudgets: false,
         manageBudgets: false,
         readReports: false,
+        readLaborCosts: false,
         manageSettings: false,
       },
     });
@@ -166,6 +172,7 @@ describe("schematy kopert API i profilu Me", () => {
       readBudgets: false,
       manageBudgets: false,
       readReports: false,
+      readLaborCosts: false,
       manageSettings: false,
     });
   });

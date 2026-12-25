@@ -1,30 +1,23 @@
 import "server-only";
-import {
-  FYNRAFINANCE_PERMISSIONS,
-  ReportSummaryQuery,
-  type BudgetPeriod,
-  type ReportCategoryRow,
-  type ReportMonthRow,
-  type ReportSummary,
-  type ReportTotals,
-  type ReportUnitRow,
+import type {
+  BudgetPeriod,
+  ReportCategoryRow,
+  ReportMonthRow,
+  ReportSummary,
+  ReportTotals,
+  ReportUnitRow,
 } from "@fynrafinance/contracts";
 import { withUser, type Tx } from "@fynrafinance/db";
-import { scopeOf, type PermissionSnapshot } from "@monorise-team/permissions";
-import { ApiFailure } from "./api";
 import type { Caller } from "./auth";
-import { periodEndExclusive, periodLastDay, periodStartError } from "./budget-periods";
-import { expandUnitSubtree, tryGetOrganizationUnitNames } from "./core-directory";
+import { tryGetOrganizationUnitNames } from "./core-directory";
 import { csvAmount, csvDocument, csvText, csvValue } from "./csv";
 import { getDb } from "./db";
 import { buildAttachmentContentDisposition } from "./document-helpers";
-import { scopeCoversUnit } from "./expenses-access";
-import { assertProductAccess, getPermissionSnapshot } from "./permissions";
-
-const KEYS = FYNRAFINANCE_PERMISSIONS.keys;
+import { openReport, type ReportRequest } from "./report-request";
+import { layoutUnitTree, unitWithAncestors } from "./unit-tree";
 
 /** Jedna zsumowana grupa: jednostka, kategoria, miesiąc i rodzaj kwoty. */
-export interface ReportAggregate {
+interface ReportAggregate {
   readonly kind: "INCOME" | "COST" | "PENDING_COST";
   readonly unitId: string | null;
   readonly categoryId: string | null;
@@ -35,26 +28,14 @@ export interface ReportAggregate {
   readonly missingRateCount: number;
 }
 
-interface UnitFilter {
-  /** `null`: bez ograniczenia jednostek (cała firma). */
-  readonly unitIds: readonly string[] | null;
-  /** Jednostki pokazane w raporcie (zakres osoby, zawężony do poddrzewa wybranej jednostki). */
-  readonly visibleUnitIds: readonly string[];
-}
-
 interface ReportData {
-  readonly query: { readonly period: BudgetPeriod; readonly periodStart: string; readonly unitId: string | null };
-  readonly periodEnd: string;
-  readonly filter: UnitFilter;
+  readonly request: ReportRequest;
   readonly aggregates: readonly ReportAggregate[];
   readonly unitNames: ReadonlyMap<string, string>;
   readonly costCategoryNames: ReadonlyMap<string, string>;
   readonly incomeCategoryNames: ReadonlyMap<string, string>;
-  readonly units: PermissionSnapshot["units"];
-}
-
-function validationError(field: string, message: string): ApiFailure {
-  return new ApiFailure(422, "VALIDATION_FAILED", "Niepoprawne dane", [{ field, message }]);
+  /** Czy za okres są koszty pracy z HiraHR, których ten raport nie liczy (ADR-0128). */
+  readonly laborCostsExcluded: boolean;
 }
 
 function emptyTotals(): { -readonly [K in keyof ReportTotals]: number } {
@@ -67,44 +48,6 @@ function addAggregate(totals: ReturnType<typeof emptyTotals>, row: ReportAggrega
   else totals.pendingCostAmount += row.amount;
   totals.resultAmount = totals.incomeAmount - totals.costAmount;
   totals.missingRateCount += row.missingRateCount;
-}
-
-/** Miesiące okresu `RRRR-MM` od `periodStart` do `endExclusive`. */
-function monthsBetween(periodStart: string, endExclusive: string): string[] {
-  const months: string[] = [];
-  let year = Number(periodStart.slice(0, 4));
-  let month = Number(periodStart.slice(5, 7));
-  for (;;) {
-    const key = `${year}-${String(month).padStart(2, "0")}`;
-    if (`${key}-01` >= endExclusive) break;
-    months.push(key);
-    month += 1;
-    if (month > 12) {
-      month = 1;
-      year += 1;
-    }
-  }
-  return months;
-}
-
-/** Zakres raportów osoby (`reports.read`); `403`, gdy go nie ma albo nie obejmuje wybranej jednostki. */
-function resolveUnitFilter(snapshot: PermissionSnapshot, unitId: string | null): UnitFilter {
-  const scope = scopeOf(snapshot, KEYS["reports.read"]);
-  if (scope.type === "NONE") {
-    throw new ApiFailure(403, "PERMISSION_DENIED", "Brak uprawnienia do raportów");
-  }
-  const scopeUnits = scope.type === "ORGANIZATION" ? snapshot.units.map((unit) => unit.id) : [...scope.unitIds];
-  if (!unitId) {
-    return { unitIds: scope.type === "ORGANIZATION" ? null : scopeUnits, visibleUnitIds: scopeUnits };
-  }
-  if (!scopeCoversUnit(scope, unitId)) {
-    throw new ApiFailure(403, "PERMISSION_DENIED", "Brak uprawnienia do raportów tej jednostki");
-  }
-  const allowed = new Set(scopeUnits);
-  const subtree = expandUnitSubtree(unitId, snapshot.units).filter(
-    (id) => scope.type === "ORGANIZATION" || allowed.has(id),
-  );
-  return { unitIds: subtree, visibleUnitIds: subtree };
 }
 
 interface ExpenseAggregateRow {
@@ -128,7 +71,7 @@ interface IncomeAggregateRow {
  * Sumy netto PLN wydatków (złożonych, zaakceptowanych i rozliczonych) i przychodów według jednostki,
  * kategorii i miesiąca daty dokumentu: po jednym zapytaniu SQL dla wydatków i przychodów.
  */
-export async function loadReportAggregates(
+async function loadReportAggregates(
   tx: Tx,
   from: string,
   toExclusive: string,
@@ -188,42 +131,30 @@ export async function loadReportAggregates(
 }
 
 async function loadReportData(caller: Caller, searchParams: URLSearchParams): Promise<ReportData> {
-  const snapshot = await getPermissionSnapshot(caller);
-  assertProductAccess(snapshot);
-  // Odmowa bez `reports.read` przed walidacją zapytania i przed bazą (kontrakt produktu).
-  if (scopeOf(snapshot, KEYS["reports.read"]).type === "NONE") {
-    throw new ApiFailure(403, "PERMISSION_DENIED", "Brak uprawnienia do raportów");
-  }
-  const query = ReportSummaryQuery.parse(Object.fromEntries(searchParams.entries()));
-  const startError = periodStartError(query.period, query.periodStart);
-  if (startError) throw validationError("periodStart", startError);
-  const filter = resolveUnitFilter(snapshot, query.unitId ?? null);
-  const endExclusive = periodEndExclusive(query.period, query.periodStart);
-
+  const request = await openReport(caller, searchParams);
   const unitNames = await tryGetOrganizationUnitNames(caller);
   return withUser(getDb(), caller, async (tx) => {
-    const [aggregates, costCategories, incomeCategories] = await Promise.all([
-      loadReportAggregates(tx, query.periodStart, endExclusive, filter.unitIds),
+    const [aggregates, costCategories, incomeCategories, laborCostMonths] = await Promise.all([
+      loadReportAggregates(tx, request.periodStart, request.endExclusive, request.filter.unitIds),
       tx.expenseCategory.findMany({ select: { id: true, name: true } }),
       tx.incomeCategory.findMany({ select: { id: true, name: true } }),
+      tx.laborCostMonth.count({ where: { month: { in: [...request.months] } } }),
     ]);
     return {
-      query: { period: query.period, periodStart: query.periodStart, unitId: query.unitId ?? null },
-      periodEnd: periodLastDay(query.period, query.periodStart),
-      filter,
+      request,
       aggregates,
       unitNames,
       costCategoryNames: new Map(costCategories.map((category) => [category.id, category.name])),
       incomeCategoryNames: new Map(incomeCategories.map((category) => [category.id, category.name])),
-      units: snapshot.units,
+      laborCostsExcluded: laborCostMonths > 0,
     };
   });
 }
 
 /** Jednostki raportu w kolejności drzewa z sumami własnymi i z poddrzewem. */
 function buildUnitRows(data: ReportData): ReportUnitRow[] {
-  const parentOf = new Map(data.units.map((unit) => [unit.id, unit.parentId]));
-  const shown = new Set<string>(data.filter.visibleUnitIds);
+  const { units } = data.request.snapshot;
+  const shown = new Set<string>(data.request.filter.visibleUnitIds);
   let hasNoUnit = false;
   for (const row of data.aggregates) {
     if (row.unitId === null) hasNoUnit = true;
@@ -243,49 +174,17 @@ function buildUnitRows(data: ReportData): ReportUnitRow[] {
       continue;
     }
     addAggregate(own.get(row.unitId)!, row);
-    const seen = new Set<string>();
-    for (let current: string | null | undefined = row.unitId; current && !seen.has(current);) {
-      seen.add(current);
-      const bucket = total.get(current);
+    for (const unitId of unitWithAncestors(units, row.unitId)) {
+      const bucket = total.get(unitId);
       if (bucket) addAggregate(bucket, row);
-      current = parentOf.get(current);
     }
   }
 
-  const nameOf = (unitId: string) => data.unitNames.get(unitId) ?? null;
-  const displayParent = (unitId: string): string | null => {
-    const seen = new Set<string>([unitId]);
-    for (let current = parentOf.get(unitId); current && !seen.has(current); current = parentOf.get(current)) {
-      if (shown.has(current)) return current;
-      seen.add(current);
-    }
-    return null;
-  };
-  const children = new Map<string | null, string[]>();
-  for (const unitId of shown) {
-    const parent = displayParent(unitId);
-    const list = children.get(parent) ?? [];
-    list.push(unitId);
-    children.set(parent, list);
-  }
-  const byName = (a: string, b: string) =>
-    (nameOf(a) ?? "￿").localeCompare(nameOf(b) ?? "￿", "pl") || a.localeCompare(b);
-
-  const rows: ReportUnitRow[] = [];
-  const visit = (parent: string | null, depth: number) => {
-    for (const unitId of (children.get(parent) ?? []).sort(byName)) {
-      rows.push({
-        unitId,
-        unitName: nameOf(unitId),
-        parentId: parentOf.get(unitId) ?? null,
-        depth,
-        own: own.get(unitId)!,
-        total: total.get(unitId)!,
-      });
-      visit(unitId, depth + 1);
-    }
-  };
-  visit(null, 0);
+  const rows: ReportUnitRow[] = layoutUnitTree(units, shown, data.unitNames).map((unit) => ({
+    ...unit,
+    own: own.get(unit.unitId)!,
+    total: total.get(unit.unitId)!,
+  }));
   if (hasNoUnit) {
     rows.push({ unitId: null, unitName: null, parentId: null, depth: 0, own: noUnit, total: { ...noUnit } });
   }
@@ -316,14 +215,9 @@ function buildCategoryRows(
 }
 
 function toSummary(data: ReportData): ReportSummary {
+  const { request } = data;
   const totals = emptyTotals();
-  const months = new Map<string, ReturnType<typeof emptyTotals>>();
-  for (const month of monthsBetween(
-    data.query.periodStart,
-    periodEndExclusive(data.query.period, data.query.periodStart),
-  )) {
-    months.set(month, emptyTotals());
-  }
+  const months = new Map(request.months.map((month) => [month, emptyTotals()]));
   for (const row of data.aggregates) {
     addAggregate(totals, row);
     const bucket = months.get(row.month);
@@ -331,15 +225,16 @@ function toSummary(data: ReportData): ReportSummary {
   }
   const monthRows: ReportMonthRow[] = [...months.entries()].map(([month, values]) => ({ month, ...values }));
   return {
-    period: data.query.period,
-    periodStart: data.query.periodStart,
-    periodEnd: data.periodEnd,
-    unitId: data.query.unitId,
+    period: request.period,
+    periodStart: request.periodStart,
+    periodEnd: request.periodEnd,
+    unitId: request.unitId,
     totals,
     units: buildUnitRows(data),
     costCategories: buildCategoryRows(data, "COST", data.costCategoryNames),
     incomeCategories: buildCategoryRows(data, "INCOME", data.incomeCategoryNames),
     months: monthRows,
+    laborCostsExcluded: data.laborCostsExcluded,
   };
 }
 
@@ -397,7 +292,7 @@ export async function getReportSummaryCsv(caller: Caller, searchParams: URLSearc
     headers: {
       "Content-Type": "text/csv; charset=utf-8",
       "Content-Disposition": buildAttachmentContentDisposition(
-        reportFileName(data.query.period, data.query.periodStart),
+        reportFileName(data.request.period, data.request.periodStart),
       ),
       "Cache-Control": "no-store",
       "X-Content-Type-Options": "nosniff",

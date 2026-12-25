@@ -198,6 +198,8 @@ describe("collectCompanyData na atrapach", () => {
       incomeDocument: makeTable("incomeDocument"),
       budget: makeTable("budget"),
       budgetAlert: makeTable("budgetAlert"),
+      kivotasksProject: makeTable("kivotasksProject"),
+      laborCostMonth: makeTable("laborCostMonth"),
       organizationSettings: makeTable("organizationSettings"),
     };
     const db = {
@@ -550,7 +552,7 @@ describe("collectCompanyData na atrapach", () => {
     } as unknown as CollectOptions["core"];
   }
 
-  it("oddaje 12 tabel, dokładne kwoty, zamaskowane nazwisko, pliki i ukrywa storageKey", async () => {
+  it("oddaje wszystkie tabele, dokładne kwoty, zamaskowane nazwisko, pliki i ukrywa storageKey", async () => {
     const fixture = sampleFixtures();
     const { db, executeRaw } = makeMockDb(fixture.rows);
     const { tables, files, folders } = await runCollect(
@@ -577,6 +579,10 @@ describe("collectCompanyData na atrapach", () => {
       "dokumenty-przychodow",
       "budzety",
       "ostrzezenia-budzetow",
+      "projekty-kivotasks",
+      "koszty-pracy",
+      "koszty-pracy-jednostek",
+      "koszty-pracy-projektow",
       "ustawienia-firmy",
     ]);
     expect(executeRaw).toHaveBeenCalled();

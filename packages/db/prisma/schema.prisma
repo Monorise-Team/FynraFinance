@@ -128,6 +128,9 @@ model ExpenseCategory {
   active         Boolean   @default(true)
   /// Kolejność na liście (rosnąco).
   position       Int       @default(0)
+  /// Koszty pracy wpisywane jako wydatki, np. lista płac. Wynik po kosztach pracy pomija je w miesiącach z sumami
+  /// z HiraHR, żeby nie liczyć ich dwa razy (ADR-0128).
+  laborCost      Boolean   @default(false) @map("labor_cost")
   createdAt      DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
   updatedAt      DateTime  @updatedAt @map("updated_at") @db.Timestamptz(3)
   expenses       Expense[]
@@ -169,6 +172,8 @@ model Expense {
   correction          Boolean             @default(false)
   /// Poprawiane faktury w Core (`monorise_invoice_id` ich wydatków); bez klucza obcego, bo wydatku może nie być.
   correctedInvoiceIds String[]            @default([]) @map("corrected_invoice_ids") @db.Uuid
+  /// Projekt z KivoTasks (ADR-0128). Wybiera go osoba z `entries.manage`, reszta go nie widzi.
+  projectId           String?             @map("project_id") @db.Uuid
   description         String?
   /// Kod waluty ISO 4217, np. PLN, EUR.
   currency            String              @default("PLN") @db.Char(3)
@@ -190,6 +195,7 @@ model Expense {
   createdAt           DateTime            @default(now()) @map("created_at") @db.Timestamptz(3)
   updatedAt           DateTime            @updatedAt @map("updated_at") @db.Timestamptz(3)
   category            ExpenseCategory?    @relation(fields: [organizationId, categoryId], references: [organizationId, id], onDelete: Restrict)
+  project             KivotasksProject?   @relation(fields: [organizationId, projectId], references: [organizationId, projectId], onDelete: Restrict)
   lines               ExpenseLine[]
   documents           ExpenseDocument[]
   events              ExpenseEvent[]
@@ -200,6 +206,7 @@ model Expense {
   @@index([organizationId, status, documentDate])
   @@index([organizationId, unitId, documentDate])
   @@index([organizationId, categoryId])
+  @@index([organizationId, projectId])
   @@map("expenses")
   @@schema("public")
 }
@@ -346,7 +353,10 @@ model Income {
   updatedByAccountId String              @map("updated_by_account_id") @db.Uuid
   createdAt          DateTime            @default(now()) @map("created_at") @db.Timestamptz(3)
   updatedAt          DateTime            @updatedAt @map("updated_at") @db.Timestamptz(3)
+  /// Projekt z KivoTasks (ADR-0128).
+  projectId          String?             @map("project_id") @db.Uuid
   category           IncomeCategory      @relation(fields: [organizationId, categoryId], references: [organizationId, id], onDelete: Restrict)
+  project            KivotasksProject?   @relation(fields: [organizationId, projectId], references: [organizationId, projectId], onDelete: Restrict)
   lines              IncomeLine[]
   documents          IncomeDocument[]
 
@@ -354,6 +364,7 @@ model Income {
   @@index([organizationId, documentDate, id])
   @@index([organizationId, unitId, documentDate])
   @@index([organizationId, categoryId])
+  @@index([organizationId, projectId])
   @@map("incomes")
   @@schema("public")
 }
@@ -542,5 +553,62 @@ model MonoriseInvoiceImport {
   @@index([nextAttemptAt])
   @@index([organizationId])
   @@map("monorise_invoice_imports")
+  @@schema("public")
+}
+
+/// Projekt z KivoTasks (K-19, ADR-0128): nazwa i stan do wyboru przy wydatku i przychodzie. Zapisuje go tylko odbiór
+/// zdarzeń; starsza wersja zasobu nie nadpisuje nowszej.
+model KivotasksProject {
+  organizationId  String    @map("organization_id") @db.Uuid
+  projectId       String    @map("project_id") @db.Uuid
+  name            String
+  status          String
+  archived        Boolean
+  resourceVersion Int       @map("resource_version")
+  createdAt       DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt       DateTime  @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
+  expenses        Expense[]
+  incomes         Income[]
+
+  @@id([organizationId, projectId])
+  @@map("kivotasks_projects")
+  @@schema("public")
+}
+
+/// Część miesiąca kosztów pracy z HiraHR, który nie doszedł jeszcze w całości (duża firma wysyła go w kilku częściach).
+model LaborCostPart {
+  organizationId String   @map("organization_id") @db.Uuid
+  /// `RRRR-MM`.
+  month          String
+  revision       Int
+  part           Int
+  data           Json
+  receivedAt     DateTime @default(now()) @map("received_at") @db.Timestamptz(3)
+
+  @@id([organizationId, month, revision, part])
+  @@map("labor_cost_parts")
+  @@schema("public")
+}
+
+/// Koszty pracy miesiąca z HiraHR (K-19, ADR-0128): ostatnia kompletna wersja, same sumy co najmniej trzech osób.
+model LaborCostMonth {
+  organizationId String   @map("organization_id") @db.Uuid
+  /// `RRRR-MM`.
+  month          String
+  revision       Int
+  currency       String   @db.Char(3)
+  /// Koszt pracy całej firmy w groszach.
+  amount         BigInt
+  employeeCount  Int      @map("employee_count")
+  /// Ile osób pominięto, bo w HiraHR brakuje danych.
+  missingCount   Int      @map("missing_count")
+  /// Sumy jednostek (`HirahrLaborCostUnitRow[]`), każda bez jednostek podległych.
+  units          Json
+  /// Sumy projektów (`HirahrLaborCostProjectRow[]`).
+  projects       Json
+  receivedAt     DateTime @default(now()) @map("received_at") @db.Timestamptz(3)
+
+  @@id([organizationId, month])
+  @@map("labor_cost_months")
   @@schema("public")
 }

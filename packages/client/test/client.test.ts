@@ -25,6 +25,7 @@ const SAMPLE_ME: Me = {
     readBudgets: false,
     manageBudgets: false,
     readReports: false,
+    readLaborCosts: false,
     manageSettings: false,
   },
 };

@@ -1,7 +1,9 @@
 import "server-only";
 import { BUDGET_PERIOD_LABELS } from "@/app/app/budget-ui";
 import { EXPENSE_EVENT_LABELS, EXPENSE_STATUS_LABELS, VAT_RATE_LABELS } from "@/app/app/expense-ui";
+import { LABOR_COST_PROJECT_LABELS } from "@/app/app/report-ui";
 import { MONORISE_AUTHOR_NAME } from "@fynrafinance/contracts";
+import type { HirahrLaborCostProjectRow, HirahrLaborCostUnitRow } from "@monorise-team/events";
 import type { ExportColumn, ExportWriter } from "@monorise-team/sdk/exports";
 import type {
   BudgetAlertModel,
@@ -16,6 +18,8 @@ import type {
   IncomeDocumentModel,
   IncomeLineModel,
   IncomeModel,
+  KivotasksProjectModel,
+  LaborCostMonthModel,
   OrganizationSettingsModel,
   PrismaClient,
   Tx,
@@ -62,6 +66,7 @@ interface LineAmountRow {
 
 type ExpenseExportRow = ExpenseModel & {
   category: { name: string } | null;
+  project: { name: string } | null;
   lines: LineAmountRow[];
 };
 
@@ -79,6 +84,7 @@ type ExpenseDocumentExportRow = ExpenseDocumentModel & {
 
 type IncomeExportRow = IncomeModel & {
   category: { name: string };
+  project: { name: string } | null;
   lines: LineAmountRow[];
 };
 
@@ -245,6 +251,10 @@ async function* readPages<T>(
   } while (after);
 }
 
+async function* flatten<T, R>(rows: AsyncIterable<T>, toRows: (row: T) => readonly R[]): AsyncGenerator<R> {
+  for await (const row of rows) yield* toRows(row);
+}
+
 async function readStreamBytes(stream: ReadableStream<Uint8Array>): Promise<Uint8Array> {
   const chunks: Uint8Array[] = [];
   let totalLength = 0;
@@ -314,7 +324,7 @@ async function collectDocumentsAndFiles<T extends { id: string; fileName: string
   });
 }
 
-/** Zapisuje wszystkie 12 tabel i pliki dokumentów firmy do archiwum eksportu. */
+/** Zapisuje wszystkie tabele z `EXPORTED_MODELS` i pliki dokumentów firmy do archiwum eksportu. */
 export async function writeCompanyTables(writer: ExportWriter, context: TableExportContext): Promise<void> {
   const { organizationId, people } = context;
   const accountName = (accountId: string | null) =>
@@ -334,6 +344,7 @@ export async function writeCompanyTables(writer: ExportWriter, context: TableExp
       { key: "id", label: "Identyfikator", value: (row) => row.id },
       { key: "name", label: "Nazwa", value: (row) => row.name },
       { key: "active", label: "Aktywna", value: (row) => row.active },
+      { key: "laborCost", label: "Koszty pracy", value: (row) => row.laborCost },
       { key: "position", label: "Kolejność", value: (row) => row.position },
       { key: "createdAt", label: "Data utworzenia", value: (row) => row.createdAt },
       { key: "updatedAt", label: "Ostatnia zmiana", value: (row) => row.updatedAt },
@@ -365,6 +376,8 @@ export async function writeCompanyTables(writer: ExportWriter, context: TableExp
       { key: "unitId", label: "Identyfikator jednostki", value: (row) => row.unitId },
       { key: "category", label: "Kategoria", value: (row) => row.category?.name },
       { key: "categoryId", label: "Identyfikator kategorii", value: (row) => row.categoryId },
+      { key: "project", label: "Projekt", value: (row) => row.project?.name },
+      { key: "projectId", label: "Identyfikator projektu", value: (row) => row.projectId },
       { key: "merchantName", label: "Kontrahent", value: (row) => row.merchantName },
       { key: "merchantTaxId", label: "NIP kontrahenta", value: (row) => row.merchantTaxId },
       { key: "description", label: "Opis", value: (row) => row.description },
@@ -420,6 +433,7 @@ export async function writeCompanyTables(writer: ExportWriter, context: TableExp
           where: { organizationId, ...(after && { id: { gt: after.id } }) },
           include: {
             category: { select: { name: true } },
+            project: { select: { name: true } },
             lines: {
               select: {
                 netAmount: true,
@@ -567,6 +581,8 @@ export async function writeCompanyTables(writer: ExportWriter, context: TableExp
       { key: "unitId", label: "Identyfikator jednostki", value: (row) => row.unitId },
       { key: "category", label: "Kategoria", value: (row) => row.category.name },
       { key: "categoryId", label: "Identyfikator kategorii", value: (row) => row.categoryId },
+      { key: "project", label: "Projekt", value: (row) => row.project?.name },
+      { key: "projectId", label: "Identyfikator projektu", value: (row) => row.projectId },
       { key: "customerName", label: "Klient", value: (row) => row.customerName },
       { key: "customerTaxId", label: "NIP klienta", value: (row) => row.customerTaxId },
       { key: "description", label: "Opis", value: (row) => row.description },
@@ -618,6 +634,7 @@ export async function writeCompanyTables(writer: ExportWriter, context: TableExp
           where: { organizationId, ...(after && { id: { gt: after.id } }) },
           include: {
             category: { select: { name: true } },
+            project: { select: { name: true } },
             lines: {
               select: {
                 netAmount: true,
@@ -776,6 +793,84 @@ export async function writeCompanyTables(writer: ExportWriter, context: TableExp
           take,
         }),
       context,
+    ),
+  });
+
+  await writer.addTable<KivotasksProjectModel>({
+    name: "projekty-kivotasks",
+    description: "Projekty z KivoTasks używane przy wydatkach, przychodach i kosztach pracy",
+    columns: [
+      { key: "projectId", label: "Identyfikator projektu", value: (row) => row.projectId },
+      { key: "name", label: "Nazwa", value: (row) => row.name },
+      { key: "archived", label: "W archiwum", value: (row) => row.archived },
+      { key: "updatedAt", label: "Ostatnia zmiana", value: (row) => row.updatedAt },
+    ],
+    rows: readPages(
+      (tx, after, take) =>
+        tx.kivotasksProject.findMany({
+          where: { organizationId, ...(after && { projectId: { gt: after.projectId } }) },
+          orderBy: { projectId: "asc" },
+          take,
+        }),
+      context,
+    ),
+  });
+
+  const laborCostMonths = () =>
+    readPages<LaborCostMonthModel>(
+      (tx, after, take) =>
+        tx.laborCostMonth.findMany({
+          where: { organizationId, ...(after && { month: { gt: after.month } }) },
+          orderBy: { month: "asc" },
+          take,
+        }),
+      context,
+    );
+  await writer.addTable<LaborCostMonthModel>({
+    name: "koszty-pracy",
+    description: "Szacunkowe koszty pracy całej firmy w miesiącu, przekazane z HiraHR",
+    columns: [
+      { key: "month", label: "Miesiąc", value: (row) => row.month },
+      { key: "amount", label: "Koszt pracy", value: (row) => minorToMajor(row.amount) },
+      { key: "currency", label: "Waluta", value: (row) => row.currency },
+      { key: "employeeCount", label: "Liczba osób", value: (row) => row.employeeCount },
+      { key: "missingCount", label: "Liczba osób bez danych", value: (row) => row.missingCount },
+      { key: "revision", label: "Wersja", value: (row) => row.revision },
+      { key: "receivedAt", label: "Data odbioru", value: (row) => row.receivedAt },
+    ],
+    rows: laborCostMonths(),
+  });
+
+  // Kształt wierszy sprawdził już odbiór zdarzenia (`labor-cost-events.ts`)
+  await writer.addTable<{ month: string; row: HirahrLaborCostUnitRow }>({
+    name: "koszty-pracy-jednostek",
+    description: "Koszty pracy jednostek w miesiącu, każda bez jednostek podległych",
+    columns: [
+      { key: "month", label: "Miesiąc", value: ({ month }) => month },
+      { key: "unitId", label: "Identyfikator jednostki", value: ({ row }) => row.unitId },
+      { key: "amount", label: "Koszt pracy", value: ({ row }) => minorToMajor(row.amountMinor) },
+      { key: "employeeCount", label: "Liczba osób", value: ({ row }) => row.employeeCount },
+      { key: "includesSmaller", label: "W tym mniejsze zespoły", value: ({ row }) => row.includesSmaller },
+    ],
+    rows: flatten(laborCostMonths(), (month) =>
+      (month.units as unknown as HirahrLaborCostUnitRow[]).map((row) => ({ month: month.month, row })),
+    ),
+  });
+
+  await writer.addTable<{ month: string; row: HirahrLaborCostProjectRow }>({
+    name: "koszty-pracy-projektow",
+    description: "Koszty pracy projektów w miesiącu z czasem pracy z KivoTasks",
+    columns: [
+      { key: "month", label: "Miesiąc", value: ({ month }) => month },
+      { key: "kind", label: "Rodzaj", value: ({ row }) => LABOR_COST_PROJECT_LABELS[row.kind] },
+      { key: "projectId", label: "Identyfikator projektu", value: ({ row }) => row.projectId },
+      { key: "amount", label: "Koszt pracy", value: ({ row }) => minorToMajor(row.amountMinor) },
+      { key: "minutes", label: "Czas pracy (minuty)", value: ({ row }) => row.minutes },
+      { key: "employeeCount", label: "Liczba osób", value: ({ row }) => row.employeeCount },
+      { key: "includesSmaller", label: "W tym mniejsze projekty", value: ({ row }) => row.includesSmaller },
+    ],
+    rows: flatten(laborCostMonths(), (month) =>
+      (month.projects as unknown as HirahrLaborCostProjectRow[]).map((row) => ({ month: month.month, row })),
     ),
   });
 

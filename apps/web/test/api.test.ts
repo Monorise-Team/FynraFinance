@@ -255,6 +255,7 @@ describe("API: sesja, Core SDK, uprawnienia i ochrona CSRF", () => {
         readBudgets: false,
         manageBudgets: false,
         readReports: false,
+        readLaborCosts: false,
         manageSettings: false,
       },
     });
@@ -279,6 +280,7 @@ describe("API: sesja, Core SDK, uprawnienia i ochrona CSRF", () => {
       readBudgets: false,
       manageBudgets: false,
       readReports: false,
+      readLaborCosts: false,
       manageSettings: true,
     });
     expect(fakeCore.calls.permissionSnapshot).toBe(2);
@@ -308,6 +310,7 @@ describe("API: sesja, Core SDK, uprawnienia i ochrona CSRF", () => {
       readBudgets: false,
       manageBudgets: false,
       readReports: false,
+      readLaborCosts: false,
       manageSettings: false,
     });
 
@@ -327,6 +330,7 @@ describe("API: sesja, Core SDK, uprawnienia i ochrona CSRF", () => {
       readBudgets: false,
       manageBudgets: false,
       readReports: false,
+      readLaborCosts: false,
       manageSettings: false,
     });
   });

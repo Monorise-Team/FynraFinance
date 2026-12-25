@@ -335,11 +335,13 @@ describe("tryb wsparcia w FynraFinance", () => {
   it("nie daje plików, eksportów ani skrzynki i nie zostawia po nich wpisu", async () => {
     const { grant, send } = await enterAsOperator();
     expect(CLOSED_ROUTES).toEqual([
+      ROUTES.listProjects,
       ROUTES.downloadExpenseDocument,
       ROUTES.downloadIncomeDocument,
       ROUTES.listInbox,
       ROUTES.getInboxSummary,
       ROUTES.downloadReportSummaryCsv,
+      ROUTES.getLaborCostReport,
       ROUTES.exportAccountingMonth,
       ROUTES.getCompanySettings,
     ]);

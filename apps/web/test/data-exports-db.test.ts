@@ -10,6 +10,7 @@ import {
   ensureDefaultIncomeCategories,
   Prisma,
   withCompanyExport,
+  withOrganizationSystem,
   withUser,
 } from "@fynrafinance/db";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
@@ -418,6 +419,51 @@ describe("eksport danych firmy", () => {
       });
     });
 
+    const projectId = uuidv7();
+    await withOrganizationSystem(db, acme.id, async (tx) => {
+      await tx.kivotasksProject.create({
+        data: {
+          organizationId: acme.id,
+          projectId,
+          name: "Nowy magazyn",
+          status: "STARTED",
+          archived: false,
+          resourceVersion: 1,
+        },
+      });
+      await tx.laborCostMonth.create({
+        data: {
+          organizationId: acme.id,
+          month: "2026-11",
+          revision: 1,
+          currency: "PLN",
+          amount: 2_310_000n,
+          employeeCount: 3,
+          missingCount: 0,
+          units: [{ unitId: acmeUnitId, amountMinor: 2_310_000, employeeCount: 3, includesSmaller: false }],
+          projects: [
+            {
+              kind: "PROJECT",
+              projectId,
+              amountMinor: 790_000,
+              minutes: 7_680,
+              employeeCount: 3,
+              includesSmaller: false,
+            },
+            {
+              kind: "OUTSIDE_PROJECTS",
+              projectId: null,
+              amountMinor: 1_520_000,
+              minutes: 20_640,
+              employeeCount: 3,
+              includesSmaller: true,
+            },
+          ],
+        },
+      });
+    });
+    await withUser(db, anna, (tx) => tx.income.update({ where: { id: incomeId }, data: { projectId } }));
+
     await db.session.create({
       data: {
         id: uuidv7(),
@@ -455,6 +501,10 @@ describe("eksport danych firmy", () => {
       "dokumenty-przychodow",
       "budzety",
       "ostrzezenia-budzetow",
+      "projekty-kivotasks",
+      "koszty-pracy",
+      "koszty-pracy-jednostek",
+      "koszty-pracy-projektow",
       "ustawienia-firmy",
     ]);
     expect(tables.get("wydatki")).toEqual(
@@ -470,6 +520,20 @@ describe("eksport danych firmy", () => {
         }),
       ]),
     );
+    expect(tables.get("przychody")).toMatchObject([
+      { documentNumber: "FS/1/2026", project: "Nowy magazyn", projectId },
+    ]);
+    expect(tables.get("projekty-kivotasks")).toMatchObject([{ projectId, name: "Nowy magazyn", archived: false }]);
+    expect(tables.get("koszty-pracy")).toMatchObject([
+      { month: "2026-11", amount: 23_100, currency: "PLN", employeeCount: 3, missingCount: 0 },
+    ]);
+    expect(tables.get("koszty-pracy-jednostek")).toMatchObject([
+      { month: "2026-11", unitId: acmeUnitId, amount: 23_100, employeeCount: 3, includesSmaller: false },
+    ]);
+    expect(tables.get("koszty-pracy-projektow")).toMatchObject([
+      { month: "2026-11", kind: "Projekt", projectId, amount: 7_900, minutes: 7_680, includesSmaller: false },
+      { month: "2026-11", kind: "Poza projektami", projectId: null, amount: 15_200, includesSmaller: true },
+    ]);
     expect(files.map((file) => file.path).sort()).toEqual([
       "dokumenty/przychody/FS-1-2026/sprzedaz.pdf",
       "dokumenty/wydatki/BIL-2026/bilet.pdf",

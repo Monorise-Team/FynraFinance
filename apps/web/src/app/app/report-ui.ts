@@ -1,4 +1,10 @@
-import type { Capabilities } from "@fynrafinance/client";
+import type {
+  Capabilities,
+  LaborCostMonthRow,
+  LaborCostProjectKind,
+  LaborCostProjectRow,
+  LaborCostUnitRow,
+} from "@fynrafinance/client";
 import { todayInPoland } from "./expense-ui";
 
 const MONTH_NAMES = [
@@ -64,4 +70,50 @@ export function itemsCountLabel(count: number): string {
   if (count === 1) return "1 pozycja";
   if (last >= 2 && last <= 4 && (lastTwo < 12 || lastTwo > 14)) return `${count} pozycje`;
   return `${count} pozycji`;
+}
+
+/** Rodzaj wiersza w rentowności projektów. Małych projektów HiraHR nie podaje osobno (ADR-0128). */
+export const LABOR_COST_PROJECT_LABELS: Readonly<Record<LaborCostProjectKind, string>> = {
+  PROJECT: "Projekt",
+  OTHER_PROJECTS: "Inne projekty",
+  OUTSIDE_PROJECTS: "Poza projektami",
+};
+
+export function laborCostProjectName(row: Pick<LaborCostProjectRow, "kind" | "projectName">): string {
+  if (row.kind !== "PROJECT") return LABOR_COST_PROJECT_LABELS[row.kind];
+  return row.projectName ?? "Nieznany projekt";
+}
+
+export function laborCostUnitName(row: Pick<LaborCostUnitRow, "unitId" | "unitName">): string {
+  return row.unitId === null ? "Cała firma, bez jednostki" : (row.unitName ?? "Jednostka");
+}
+
+/** „1 osoba”, „3 osoby”, „12 osób”. */
+export function peopleCountLabel(count: number): string {
+  const lastTwo = count % 100;
+  const last = count % 10;
+  if (count === 1) return "1 osoba";
+  if (last >= 2 && last <= 4 && (lastTwo < 12 || lastTwo > 14)) return `${count} osoby`;
+  return `${count} osób`;
+}
+
+/** Stan miesiąca w raporcie, np. „12 osób. Bez 2 osób, brakuje danych.” Sumy z HiraHR dotyczą całej firmy. */
+export function laborCostMonthNote(received: LaborCostMonthRow["received"]): string {
+  if (!received) return "Kadry nie przekazały jeszcze sum z HiraHR";
+  const missing =
+    received.missingCount > 0
+      ? ` Bez ${received.missingCount} ${received.missingCount === 1 ? "osoby" : "osób"}, brakuje danych.`
+      : "";
+  return `${peopleCountLabel(received.employeeCount)}.${missing}`;
+}
+
+/** Dopiski przy projekcie: czas pracy, niepełny okres i połączone małe projekty. */
+export function laborCostProjectNotes(row: LaborCostProjectRow, receivedMonths: number): string[] {
+  const notes: string[] = [];
+  if (row.laborMinutes) notes.push(`${Math.round(row.laborMinutes / 60)} godz. pracy`);
+  if (row.laborCostMonths > 0 && row.laborCostMonths < receivedMonths) {
+    notes.push(`koszt pracy za ${row.laborCostMonths} z ${receivedMonths} miesięcy`);
+  }
+  if (row.includesSmaller) notes.push("w tym mniejsze projekty");
+  return notes;
 }
